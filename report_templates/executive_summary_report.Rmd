@@ -1,0 +1,1143 @@
+---
+title: "`r params$report_title`"
+date: "`r format(as.Date(params$report_date), '%B %d, %Y')`"
+output: 
+  pdf_document:
+    includes:
+      in_header: "header.tex"
+    latex_engine: lualatex
+    keep_tex: false
+    fig_width: 7
+    fig_height: 4
+params:
+  report_title: "Cholera Genomic Analysis - Executive Summary"
+  report_date: !r Sys.Date()
+  metadata: NULL
+  tree_data: NULL
+  tree_metadata: NULL
+  country_name: "Country"
+  organisation_name: "Ministry of Public Health and Population"
+  advisor_name: "Genomic Surveillance Team"
+  custom_header_image: NULL
+  custom_header_image_name: NULL
+  include_genomic_epi_background: TRUE
+  additional_observations: ""
+  sample_data:
+    value:
+      species: NULL
+      typing: NULL
+      amr: NULL
+      vir: NULL
+      snp_matrix: NULL
+      df_stats: NULL
+      df_mlst: NULL
+      score_matrix: NULL
+      amr_genes: NULL
+      snp_data: NULL
+      df_inctyper: NULL
+---
+
+```{r setup, include=FALSE}
+#################################
+### EXECUTIVE REPORT TEMPLATE ###
+#################################
+#
+# if you are running the app in the RStudio IDE you need to install all of the packages listed below in order for the app to run. Use the install.packages function to install these packages. Some packages MAY need to be installed via bioconductor and not install.packages().
+#
+# knitr setup.
+knitr::opts_chunk$set(
+  echo = FALSE, 
+  warning = FALSE, 
+  message = FALSE, 
+  results = 'hide',  
+  fig.align = 'center',
+  fig.show = 'hold'
+)
+
+
+# load the libraries we need for this report.
+suppressPackageStartupMessages({
+  library(dplyr)
+  library(ggplot2)
+  library(knitr)
+  library(janitor)
+  library(tidyr)
+  library(rnaturalearth)
+  library(sf)
+})
+
+
+# source our utility functions in utils.R.
+tryCatch({
+  source("utils.R")
+}, error = function(e) {
+  message("utils.R not found, using fallback functions")
+})
+
+
+# need to globally suppress sf messages here.    
+options(sf_use_s2 = FALSE)         
+sf::sf_use_s2(FALSE)        
+
+
+# HELPER FUNCTIONS.
+pluralise <- function(count, singular, plural = NULL) {
+  if (is.null(plural)) {
+    plural <- paste0(singular, "s")
+  }
+  if (count == 1) singular else plural
+}
+
+
+find_name_column <- function(df) {
+  if (is.null(df)) return(NULL)
+  possible_names <- c("name", "NAME", "Name", "genome_name", "Genome.Name", 
+                      "Genome Name", "sample", "Sample", "id", "ID")
+  for (col in possible_names) {
+    if (col %in% names(df)) return(col)
+  }
+  cleaned_names <- tolower(gsub("[^a-z0-9]", "", names(df)))
+  for (target in c("name", "genomename", "sample", "id")) {
+    match_idx <- which(cleaned_names == target)
+    if (length(match_idx) > 0) return(names(df)[match_idx[1]])
+  }
+  return(NULL)
+}
+
+
+# INITIAL DATA LOADING & PROCESSING.
+df_metadata <- params$metadata %>% 
+  clean_names() %>%
+  add_parsed_dates()
+
+
+total_samples_submitted <- nrow(df_metadata)
+
+
+if (!exists("create_date_range_summary")) {
+  create_date_range_summary <- function(df) {
+    if ("parsed_date" %in% names(df)) {
+      valid_dates <- df$parsed_date[!is.na(df$parsed_date)]
+      if (length(valid_dates) > 0) {
+        min_date <- min(valid_dates)
+        max_date <- max(valid_dates)
+        if (min_date == max_date) {
+          return(format(min_date, '%d %B %Y'))
+        } else {
+          return(paste(format(min_date, '%d %B %Y'), "to", 
+                      format(max_date, '%d %B %Y')))
+        }
+      }
+    }
+    return("Date range unavailable")
+  }
+}
+
+
+date_range <- create_date_range_summary(df_metadata)
+
+
+# GEOGRAPHIC ANALYSIS.
+if (all(c("latitude", "longitude") %in% names(df_metadata))) {
+  unique_coords <- df_metadata %>%
+    filter(!is.na(latitude) & !is.na(longitude)) %>%
+    filter(latitude >= -90 & latitude <= 90) %>%
+    filter(longitude >= -180 & longitude <= 180) %>%
+    distinct(latitude, longitude)
+  n_unique_locations <- nrow(unique_coords)
+  world <- ne_countries(scale = "medium", returnclass = "sf")
+  get_country_from_coords <- function(lat, lon) {
+    tryCatch({
+      point <- st_point(c(lon, lat)) %>% st_sfc(crs = 4326)
+      country_index <- st_intersects(point, world, sparse = FALSE)
+      if (any(country_index)) {
+        return(world$name[which(country_index)[1]])
+      }
+      # if theres no match, well try with small buffer for near-shore points (10km)
+      point_buffered <- st_buffer(point, dist = 0.1)  
+      country_index_buffered <- st_intersects(point_buffered, world, sparse = FALSE)
+      if (any(country_index_buffered)) {
+        return(world$name[which(country_index_buffered)[1]])
+      }
+      return(NA)
+    }, error = function(e) { return(NA) })
+  }
+  unique_coords$country <- mapply(get_country_from_coords, 
+                                  unique_coords$latitude, 
+                                  unique_coords$longitude)
+  countries <- unique(unique_coords$country[!is.na(unique_coords$country)])
+  if (length(countries) == 0) {
+    countries_list <- NULL  
+  } else if (length(countries) == 1) {
+    countries_list <- countries[1]
+  } else if (length(countries) <= 3) {
+    countries_list <- paste(countries, collapse = ", ")
+  } else {
+    countries_list <- paste0(length(countries), " countries")
+  }
+  unique_locations <- n_unique_locations
+} else {
+  unique_locations <- NA
+  countries_list <- "location data unavailable"
+}
+
+
+# LOAD IN GENOMIC DATA.
+df_species <- params$sample_data$value$species
+df_typing <- params$sample_data$value$typing  
+vir <- params$sample_data$value$vir
+amr <- params$sample_data$value$amr
+snp_matrix <- params$sample_data$value$snp_matrix
+df_inctyper <- params$sample_data$value$df_inctyper
+if (!is.null(df_typing)) {
+  df_typing <- df_typing %>% clean_names()
+}
+
+
+# DATA QUALITY ASSESSMENT - PHASE 1: IDENTIFY FAILING SAMPLES.
+# define the quality thresholds.
+thresholds <- list(
+  n50 = list(excellent = 250000, good = 150000),
+  contigs = list(excellent = 700, good = 800),
+  length = list(min_good = 3300000, max_good = 5300000, min_acceptable = 3100000, max_acceptable = 5500000),
+  gc = list(min_good = 41.3, max_good = 48.6, min_acceptable = 40, max_acceptable = 50)
+)
+
+
+failing_samples <- character(0)
+samples_passing_quality <- character(0)
+
+
+if (!is.null(params$sample_data$value$df_stats)) {
+  df_stats <- params$sample_data$value$df_stats
+  sample_name_col <- NULL
+  possible_name_cols <- c("NAME", "name", "Name", "Sample", "sample", "ID", "id", "Genome.Name", "genome_name")
+  for (col in possible_name_cols) {
+    if (col %in% names(df_stats)) {
+      sample_name_col <- col
+      break
+    }
+  }
+  if (is.null(sample_name_col)) {
+    df_stats$Sample_ID <- paste0("Sample_", 1:nrow(df_stats))
+    sample_name_col <- "Sample_ID"
+  }
+  genome_length_col <- if("GENOME LENGTH" %in% names(df_stats)) {
+    "GENOME LENGTH"
+  } else if("genome_length" %in% names(df_stats)) {
+    "genome_length"
+  } else {
+    NULL
+  }
+  for (i in 1:nrow(df_stats)) {
+    suboptimal_count <- 0
+    if (!is.na(df_stats$N50[i]) && df_stats$N50[i] < thresholds$n50$good) {
+      suboptimal_count <- suboptimal_count + 1
+    }
+    if ("NO. CONTIGS" %in% names(df_stats)) {
+      if (!is.na(df_stats$`NO. CONTIGS`[i]) && df_stats$`NO. CONTIGS`[i] > thresholds$contigs$good) {
+        suboptimal_count <- suboptimal_count + 1
+      }
+    }
+    if (!is.null(genome_length_col) && !is.na(df_stats[[genome_length_col]][i])) {
+      length_val <- df_stats[[genome_length_col]][i]
+      if (length_val < thresholds$length$min_acceptable || length_val > thresholds$length$max_acceptable) {
+        suboptimal_count <- suboptimal_count + 1
+      }
+    }
+    if ("% GC CONTENT" %in% names(df_stats)) {
+      if (!is.na(df_stats$`% GC CONTENT`[i])) {
+        gc_val <- df_stats$`% GC CONTENT`[i]
+        if (gc_val < thresholds$gc$min_acceptable || gc_val > thresholds$gc$max_acceptable) {
+          suboptimal_count <- suboptimal_count + 1
+        }
+      }
+    }
+    if (suboptimal_count >= 3) {
+      failing_samples <- c(failing_samples, df_stats[[sample_name_col]][i])
+    } else {
+      samples_passing_quality <- c(samples_passing_quality, df_stats[[sample_name_col]][i])
+    }
+  }
+}
+
+
+n_failing_samples <- length(failing_samples)
+n_passing_samples <- total_samples_submitted - n_failing_samples
+isolate_count <- n_passing_samples
+
+
+# DATA QUALITY ASSESSMENT - PHASE 2: CALCULATE QUALITY SCORE ON PASSING SAMPLES.
+data_quality_acceptable <- FALSE
+assembly_quality_score <- 0
+total_samples_assessed <- 0
+
+
+if (!is.null(params$sample_data$value$df_stats) && length(samples_passing_quality) > 0) {
+  df_stats <- params$sample_data$value$df_stats
+  sample_name_col <- NULL
+  possible_name_cols <- c("NAME", "name", "Name", "Sample", "sample", "ID", "id", "Genome.Name", "genome_name")
+  for (col in possible_name_cols) {
+    if (col %in% names(df_stats)) {
+      sample_name_col <- col
+      break
+    }
+  }
+  if (is.null(sample_name_col)) {
+    df_stats$Sample_ID <- paste0("Sample_", 1:nrow(df_stats))
+    sample_name_col <- "Sample_ID"
+  }
+  df_stats_filtered <- df_stats %>% filter(.data[[sample_name_col]] %in% samples_passing_quality)
+  total_samples_assessed <- nrow(df_stats_filtered)
+  genome_length_col <- if("GENOME LENGTH" %in% names(df_stats_filtered)) {
+    "GENOME LENGTH"
+  } else if("genome_length" %in% names(df_stats_filtered)) {
+    "genome_length"
+  } else {
+    NULL
+  }
+  if (total_samples_assessed > 0) {
+    excellent_n50 <- sum(df_stats_filtered$N50 >= thresholds$n50$excellent, na.rm = TRUE)
+    good_n50 <- sum(df_stats_filtered$N50 >= thresholds$n50$good & df_stats_filtered$N50 < thresholds$n50$excellent, na.rm = TRUE)
+    poor_n50 <- sum(df_stats_filtered$N50 < thresholds$n50$good, na.rm = TRUE)
+    n50_score <- (excellent_n50 * 1.0 + good_n50 * 0.5 + poor_n50 * 0.0) / total_samples_assessed
+    excellent_contigs <- sum(df_stats_filtered$`NO. CONTIGS` <= thresholds$contigs$excellent, na.rm = TRUE)
+    good_contigs <- sum(df_stats_filtered$`NO. CONTIGS` > thresholds$contigs$excellent & 
+                        df_stats_filtered$`NO. CONTIGS` <= thresholds$contigs$good, na.rm = TRUE)
+    poor_contigs <- sum(df_stats_filtered$`NO. CONTIGS` > thresholds$contigs$good, na.rm = TRUE)
+    contigs_score <- (excellent_contigs * 1.0 + good_contigs * 0.5 + poor_contigs * 0.0) / total_samples_assessed
+    if (!is.null(genome_length_col)) {
+      valid_lengths <- df_stats_filtered[[genome_length_col]][!is.na(df_stats_filtered[[genome_length_col]])]
+      good_length <- sum(valid_lengths >= thresholds$length$min_good & 
+                         valid_lengths <= thresholds$length$max_good, na.rm = TRUE)
+      acceptable_length <- sum((valid_lengths >= thresholds$length$min_acceptable & 
+                               valid_lengths < thresholds$length$min_good) |
+                              (valid_lengths > thresholds$length$max_good & 
+                               valid_lengths <= thresholds$length$max_acceptable), na.rm = TRUE)
+      poor_length <- sum(valid_lengths < thresholds$length$min_acceptable | 
+                         valid_lengths > thresholds$length$max_acceptable, na.rm = TRUE)
+      length_score <- if(length(valid_lengths) > 0) {
+        (good_length * 1.0 + acceptable_length * 0.5 + poor_length * 0.0) / length(valid_lengths)
+      } else { 0.5 }
+    } else {
+      length_score <- 0.5
+    }
+    good_gc <- sum(df_stats_filtered$`% GC CONTENT` >= thresholds$gc$min_good & 
+                   df_stats_filtered$`% GC CONTENT` <= thresholds$gc$max_good, na.rm = TRUE)
+    acceptable_gc <- sum((df_stats_filtered$`% GC CONTENT` >= thresholds$gc$min_acceptable & 
+                         df_stats_filtered$`% GC CONTENT` < thresholds$gc$min_good) |
+                        (df_stats_filtered$`% GC CONTENT` > thresholds$gc$max_good & 
+                         df_stats_filtered$`% GC CONTENT` <= thresholds$gc$max_acceptable), na.rm = TRUE)
+    poor_gc <- sum(df_stats_filtered$`% GC CONTENT` < thresholds$gc$min_acceptable | 
+                   df_stats_filtered$`% GC CONTENT` > thresholds$gc$max_acceptable, na.rm = TRUE)
+    gc_score <- (good_gc * 1.0 + acceptable_gc * 0.5 + poor_gc * 0.0) / total_samples_assessed
+    
+    assembly_quality_score <- round((n50_score + contigs_score + length_score + gc_score) / 4 * 3, 2)
+    data_quality_acceptable <- assembly_quality_score >= 1.5
+  }
+}
+
+
+# FILTER DATA TO SAMPLES MEETING QUALITY THRESHOLDS.
+df_typing_filtered <- df_typing
+if (!is.null(df_typing) && length(samples_passing_quality) > 0 && n_failing_samples > 0) {
+  name_col <- find_name_column(df_typing)
+  if (!is.null(name_col)) {
+    df_typing_filtered <- df_typing %>% filter(.data[[name_col]] %in% samples_passing_quality)
+  }
+}
+
+
+vir_filtered <- vir
+if (!is.null(vir) && length(samples_passing_quality) > 0 && n_failing_samples > 0) {
+  name_col <- find_name_column(vir)
+  if (!is.null(name_col)) {
+    vir_filtered <- vir %>% filter(.data[[name_col]] %in% samples_passing_quality)
+  }
+}
+
+
+# GTFCC ASSESSMENT - IDENTIFY WHICH SAMPLES MEET THE DEFINITION.
+gtfcc_meeting_samples <- character(0)
+non_gtfcc_samples <- character(0)
+
+
+if (exists("enhanced_gtfcc_lineage_assessment") && !is.null(df_typing_filtered)) {
+  enhanced_results <- enhanced_gtfcc_lineage_assessment(df_typing_filtered, vir_filtered, quality_data = NULL)
+  if (!is.null(enhanced_results) && length(enhanced_results$detailed_results) > 0) {
+    for (isolate_name in names(enhanced_results$detailed_results)) {
+      isolate_data <- enhanced_results$detailed_results[[isolate_name]]
+      # check if this isolate has complete cholera toxin genes (ctxA + ctxB).
+      has_complete_toxigenic <- (!is.null(isolate_data$supporting_markers) && 
+                                !is.null(isolate_data$supporting_markers$has_toxigenic) && 
+                                isolate_data$supporting_markers$has_toxigenic)
+      # now apply the inclusion criteria:
+      # only count as GTFCC if we have high confidence in the 7PET lineage assignment.
+      if (has_complete_toxigenic) {
+        # DEFINITIVE: clean VC1 cluster assignment - always include.
+        if (isolate_data$category == "definitive") {
+          gtfcc_meeting_samples <- c(gtfcc_meeting_samples, isolate_name)
+        # PROBABLE: merged/novel cluster BUT strong supporting evidence - always include. 
+        } else if (isolate_data$category == "probable") {
+          gtfcc_meeting_samples <- c(gtfcc_meeting_samples, isolate_name)
+        # POSSIBLE: borderline evidence - only include if high confidence.
+        } else if (isolate_data$category == "possible") {
+          # check if this is a high-confidence novel cluster case.
+          if (isolate_name %in% names(enhanced_results$quality_concerns)) {
+            concern <- enhanced_results$quality_concerns[[isolate_name]]
+            # only include novel clusters with Very High or High confidence -
+            # this excludes borderline cases that lack strong supporting evidence.
+            if (!is.null(concern$concern_type) && concern$concern_type == "novel" &&
+                !is.null(concern$confidence) && !is.null(concern$confidence$category) &&
+                concern$confidence$category %in% c("Very High", "High")) {
+              gtfcc_meeting_samples <- c(gtfcc_meeting_samples, isolate_name)
+            } else {
+              # low confidence possible case - exclude from GTFCC count.
+              non_gtfcc_samples <- c(non_gtfcc_samples, isolate_name)
+            }
+          } else {
+            # possible case without quality concerns info - exclude from GTFCC count.
+            non_gtfcc_samples <- c(non_gtfcc_samples, isolate_name)
+          }
+        } else {
+          # not definitive, probable, or possible - exclude from GTFCC count.
+          non_gtfcc_samples <- c(non_gtfcc_samples, isolate_name)
+        }
+      } else {
+        # incomplete toxigenic profile - exclude from GTFCC count.
+        non_gtfcc_samples <- c(non_gtfcc_samples, isolate_name)
+      }
+    }
+  }
+} else {
+  # fallback method when enhanced assessment isnt avail -
+  # this is a simpler approach that only looks at VC1 cluster + toxigenic profile:
+  if (!is.null(df_typing_filtered) && !is.null(vir_filtered)) {
+    # find the PopPUNK cluster column.
+    poppunk_col <- NULL
+    for (col in c("poppunk_cluster", "PopPUNK Cluster", "poppunk", "PopPUNK", "cluster")) {
+      if (col %in% names(df_typing_filtered)) {
+        poppunk_col <- col
+        break
+      }
+    }
+    typing_name_col <- find_name_column(df_typing_filtered)
+    vir_name_col <- find_name_column(vir_filtered)
+    if (!is.null(poppunk_col) && !is.null(typing_name_col)) {
+      # identify samples w/ 7PET lineage markers.
+      # look for VC1 or cluster 1, including merged clusters containing 1.
+      seven_pet_samples <- df_typing_filtered %>%
+        filter(.data[[poppunk_col]] %in% c("1", "VC1") | 
+               grepl("^1_|_1_|_1$", as.character(.data[[poppunk_col]]))) %>%
+        pull(.data[[typing_name_col]])
+      # find the cholera toxin gene columns.
+      ctxA_col <- NULL
+      ctxB_col <- NULL
+      for (col in c("ctxA", "ctxa", "CTxA", "CTXA")) {
+        if (col %in% names(vir_filtered)) { ctxA_col <- col; break }
+      }
+      for (col in c("ctxB", "ctxb", "CTxB", "CTXB")) {
+        if (col %in% names(vir_filtered)) { ctxB_col <- col; break }
+      }
+      if (!is.null(ctxA_col) && !is.null(ctxB_col) && !is.null(vir_name_col)) {
+        # identify samples w/ complete toxigenic profile (both ctxA & ctxB present).
+        toxigenic_samples <- vir_filtered %>%
+          filter(.data[[ctxA_col]] == "Present" & .data[[ctxB_col]] == "Present") %>%
+          pull(.data[[vir_name_col]])
+        # GTFCC-meeting samples = intersection of 7PET markers & complete toxigenic profile.
+        gtfcc_meeting_samples <- intersect(seven_pet_samples, toxigenic_samples)
+        non_gtfcc_samples <- setdiff(samples_passing_quality, gtfcc_meeting_samples)
+      }
+    }
+  }
+}
+
+
+total_gtfcc_cases <- length(gtfcc_meeting_samples)
+total_non_gtfcc_cases <- length(non_gtfcc_samples)
+gtfcc_pct <- if(isolate_count > 0) round((total_gtfcc_cases/isolate_count)*100, 1) else 0
+public_health_concern <- data_quality_acceptable && total_gtfcc_cases > 0
+
+
+# 7PET SNP DISTANCE QUALITY CHECK:
+# the 7PET lineage is highly clonal - pairwise distances >=104 SNPs may indicate sequencing quality issues rather than true genetic divergence.
+snp_quality_warning <- FALSE
+high_snp_pairs <- 0
+total_7pet_pairs <- 0
+total_7pet_for_snp <- 0
+pct_high_snp <- 0
+
+
+if (!is.null(snp_matrix) && !is.null(df_typing_filtered)) {
+  tryCatch({
+    # find the VC / PopPUNK column to identify 7PET isolates.
+    vc_col_name <- NULL
+    possible_vc_names <- c("vc", "VC", "Vc", "vC", "poppunk_cluster", "PopPUNK Cluster")
+    for (col_name in possible_vc_names) {
+      if (col_name %in% names(df_typing_filtered)) {
+        vc_col_name <- col_name
+        break
+      }
+    }
+    if (!is.null(vc_col_name)) {
+      # identify 7PET isolates - cluster "1", "VC1", or merged clusters starting with "1_".
+      pet_isolates <- df_typing_filtered %>%
+        filter(!is.na(.data[[vc_col_name]])) %>%
+        filter(
+          .data[[vc_col_name]] == "1" | 
+          .data[[vc_col_name]] == "VC1" |
+          grepl("^1_", as.character(.data[[vc_col_name]]))
+        )
+      total_7pet_for_snp <- nrow(pet_isolates)
+      # we need at least 2 isolates for pairwise comparisons.
+      if (total_7pet_for_snp > 1) {
+        # get isolate names.
+        name_col_snp <- find_name_column(pet_isolates)
+        if (!is.null(name_col_snp) && is.data.frame(snp_matrix) && ncol(snp_matrix) > 1) {
+          pet_names <- pet_isolates[[name_col_snp]]
+          isolate_col <- names(snp_matrix)[1]
+          # filter SNP matrix to 7PET isolates ONLY.
+          pet_snp_matrix <- snp_matrix %>%
+            filter(.data[[isolate_col]] %in% pet_names) %>%
+            select(all_of(isolate_col), any_of(pet_names))
+          if (nrow(pet_snp_matrix) > 1 && ncol(pet_snp_matrix) > 1) {
+            # count pairwise comparisons w/ SNP distance >= 104.
+            snp_values_check <- as.matrix(pet_snp_matrix[, -1])
+            # count pairs with high SNP distances (divide by 2 for a symmetric matrix).
+            high_snp_pairs <- sum(snp_values_check >= 104, na.rm = TRUE) / 2
+            # calculate total possible pairwise comparisons.
+            n_isolates <- nrow(pet_snp_matrix)
+            total_7pet_pairs <- (n_isolates * (n_isolates - 1)) / 2
+            if (total_7pet_pairs > 0 && high_snp_pairs > 0) {
+              snp_quality_warning <- TRUE
+              pct_high_snp <- round((high_snp_pairs / total_7pet_pairs) * 100, 1)
+            }
+          }
+        }
+      }
+    }
+    # if error:
+  }, error = function(e) {
+    message("Error in 7PET SNP distance check: ", e$message)
+  })
+}
+
+
+# 7PET AND CHOLERA TOXIN COUNTS 
+seven_pet_count <- 0
+maybe_7pet_count <- 0
+
+
+if (!is.null(df_typing_filtered)) {
+  poppunk_col <- NULL
+  for (col in c("poppunk_cluster", "PopPUNK Cluster", "poppunk", "PopPUNK", "cluster", "vc", "VC")) {
+    if (col %in% names(df_typing_filtered)) {
+      poppunk_col <- col
+      break
+    }
+  }
+  if (!is.null(poppunk_col)) {
+    poppunk_values <- df_typing_filtered[[poppunk_col]]
+    seven_pet_count <- sum(poppunk_values %in% c("1", "VC1"), na.rm = TRUE)
+    merged_pattern <- grepl("^1_", as.character(poppunk_values))
+    maybe_7pet_count <- sum(merged_pattern & !poppunk_values %in% c("1", "VC1"), na.rm = TRUE)
+  }
+}
+
+
+total_7pet <- seven_pet_count + maybe_7pet_count
+ctx_complete_count <- 0
+
+
+if (!is.null(vir_filtered)) {
+  ctxA_col <- NULL
+  ctxB_col <- NULL
+  for (col in c("ctxA", "ctxa", "CTxA", "CTXA")) {
+    if (col %in% names(vir_filtered)) { ctxA_col <- col; break }
+  }
+  for (col in c("ctxB", "ctxb", "CTxB", "CTXB")) {
+    if (col %in% names(vir_filtered)) { ctxB_col <- col; break }
+  }
+  if (!is.null(ctxA_col) && !is.null(ctxB_col)) {
+    ctx_complete_count <- sum(
+      vir_filtered[[ctxA_col]] == "Present" & vir_filtered[[ctxB_col]] == "Present",
+      na.rm = TRUE
+    )
+  }
+}
+
+
+# AMR ANALYSIS - WITH INTERMEDIATE/PARTIAL RESISTANCE SUPPORT:
+# if no GTFCC samples, basically analyse all samples meeting quality thresholds instead.
+doxy_resistant <- 0
+doxy_intermediate <- 0
+azithro_resistant <- 0
+azithro_intermediate <- 0
+cipro_resistant <- 0
+cipro_intermediate <- 0
+amr_data_source <- "genotypic"
+
+
+# determine which samples to analyse for AMR - if we have GTFCC samples, use those; otherwise use all samples that meet quality thresholds.
+amr_sample_set <- if (length(gtfcc_meeting_samples) > 0) {
+  gtfcc_meeting_samples
+} else {
+  samples_passing_quality
+}
+
+
+amr_analysis_count <- length(amr_sample_set)
+
+
+possible_phenotype_names <- c(
+  "amr_phenotype", "AMR_PHENOTYPE", "AMR.PHENOTYPE", "amr.phenotype", "AMR.Phenotype",
+  "AMR PHENOTYPE", "AMR Phenotype", "amr phenotype", "Amr Phenotype",
+  "AMR_STATUS_PHENOTYPE", "amr_status_phenotype", "AMR.STATUS.PHENOTYPE",
+  "PHENOTYPE", "phenotype", "Phenotype", "AMR_PROFILE", "amr_profile",
+  "resistance_profile", "RESISTANCE_PROFILE", "resistance.profile",
+  "antimicrobial_phenotype", "ANTIMICROBIAL_PHENOTYPE"
+)
+
+
+phenotype_col <- NULL
+for (col_name in possible_phenotype_names) {
+  if (col_name %in% names(df_metadata)) {
+    if (!all(is.na(df_metadata[[col_name]]))) {
+      phenotype_col <- col_name
+      message("Found AMR phenotype column in metadata: ", col_name)
+      break
+    }
+  }
+}
+
+
+if (!is.null(phenotype_col) && length(amr_sample_set) > 0) {
+  amr_data_source <- "phenotypic"
+  meta_name_col <- find_name_column(df_metadata)
+  if (!is.null(meta_name_col)) {
+    df_metadata_amr <- df_metadata %>% 
+      filter(.data[[meta_name_col]] %in% amr_sample_set)
+    amr_analysis_count <- nrow(df_metadata_amr)
+    phenotype_data <- df_metadata_amr[[phenotype_col]]
+    doxy_resistant <- sum(grepl("DOX", phenotype_data, ignore.case = TRUE), na.rm = TRUE)
+    azithro_resistant <- sum(grepl("AZM", phenotype_data, ignore.case = TRUE), na.rm = TRUE)
+    cipro_resistant <- sum(grepl("CIP", phenotype_data, ignore.case = TRUE), na.rm = TRUE)
+  }
+} else if (!is.null(amr) && length(amr_sample_set) > 0) {
+  amr_data_source <- "genotypic"
+  amr_clean <- amr %>% janitor::clean_names()
+  amr_name_col <- find_name_column(amr_clean)
+  if (!is.null(amr_name_col)) {
+    amr_filtered <- amr_clean %>% filter(.data[[amr_name_col]] %in% amr_sample_set)
+    amr_analysis_count <- nrow(amr_filtered)
+    if (nrow(amr_filtered) > 0) {
+      find_antibiotic_col <- function(df, patterns) {
+        all_cols <- names(df)
+        for (pattern in patterns) {
+          exact_matches <- all_cols[tolower(all_cols) == tolower(pattern)]
+          if (length(exact_matches) > 0) return(exact_matches[1])
+          partial_matches <- grep(pattern, all_cols, ignore.case = TRUE, value = TRUE)
+          if (length(partial_matches) > 0) return(partial_matches[1])
+        }
+        return(NULL)
+      }
+      doxy_col <- find_antibiotic_col(amr_filtered, c("doxycycline", "doxy", "dox"))
+      azithro_col <- find_antibiotic_col(amr_filtered, c("azithromycin", "azithro", "azm", "azi"))
+      cipro_col <- find_antibiotic_col(amr_filtered, c("ciprofloxacin", "cipro", "cip"))
+      if (!is.null(doxy_col)) {
+        doxy_resistant <- sum(toupper(amr_filtered[[doxy_col]]) == "RESISTANT", na.rm = TRUE)
+        doxy_intermediate <- sum(toupper(amr_filtered[[doxy_col]]) == "INTERMEDIATE", na.rm = TRUE)
+      }
+      if (!is.null(azithro_col)) {
+        azithro_resistant <- sum(toupper(amr_filtered[[azithro_col]]) == "RESISTANT", na.rm = TRUE)
+        azithro_intermediate <- sum(toupper(amr_filtered[[azithro_col]]) == "INTERMEDIATE", na.rm = TRUE)
+      }
+      if (!is.null(cipro_col)) {
+        cipro_resistant <- sum(toupper(amr_filtered[[cipro_col]]) == "RESISTANT", na.rm = TRUE)
+        cipro_intermediate <- sum(toupper(amr_filtered[[cipro_col]]) == "INTERMEDIATE", na.rm = TRUE)
+      }
+    }
+  }
+}
+
+
+doxy_resistant_pct <- if(amr_analysis_count > 0) round((doxy_resistant/amr_analysis_count)*100, 1) else 0
+doxy_intermediate_pct <- if(amr_analysis_count > 0) round((doxy_intermediate/amr_analysis_count)*100, 1) else 0
+azithro_resistant_pct <- if(amr_analysis_count > 0) round((azithro_resistant/amr_analysis_count)*100, 1) else 0
+azithro_intermediate_pct <- if(amr_analysis_count > 0) round((azithro_intermediate/amr_analysis_count)*100, 1) else 0
+cipro_resistant_pct <- if(amr_analysis_count > 0) round((cipro_resistant/amr_analysis_count)*100, 1) else 0
+cipro_intermediate_pct <- if(amr_analysis_count > 0) round((cipro_intermediate/amr_analysis_count)*100, 1) else 0
+
+
+# PLASMID ANALYSIS:
+# if no GTFCC samples, analyse all samples meeting quality thresholds instead.
+plasmids_detected <- FALSE
+isolates_with_plasmids <- 0
+plasmid_types <- character(0)
+
+
+# use same sample set as AMR analysis:
+plasmid_sample_set <- if (length(gtfcc_meeting_samples) > 0) {
+  gtfcc_meeting_samples
+} else {
+  samples_passing_quality
+}
+
+
+if (!is.null(df_inctyper) && length(plasmid_sample_set) > 0) {
+  tryCatch({
+    inctyper_clean <- df_inctyper %>% janitor::clean_names()
+    if ("inc_match" %in% names(inctyper_clean)) {
+      inc_name_col <- find_name_column(inctyper_clean)
+      if (!is.null(inc_name_col)) {
+        inctyper_filtered <- inctyper_clean %>% 
+          filter(.data[[inc_name_col]] %in% plasmid_sample_set)
+        plasmid_data <- inctyper_filtered %>%
+          filter(!is.na(inc_match) & inc_match != "" & inc_match != "No" & inc_match != "-")
+        if (nrow(plasmid_data) > 0) {
+          plasmids_detected <- TRUE
+          isolates_with_plasmids <- length(unique(plasmid_data[[inc_name_col]]))
+          plasmid_types <- unique(plasmid_data$inc_match)
+        }
+      }
+    }
+  }, error = function(e) {
+    message("Error in plasmid analysis: ", e$message)
+  })
+}
+
+
+# GENETIC DIVERSITY ANALYSIS:
+# calculate for ALL samples meeting quality thresholds (not just GTFCC) - THEN calculate identical/closely-related counts for GTFCC samples separately.
+genetic_diversity_level <- "unknown"
+median_snps <- NA
+q25_snps <- NA
+q75_snps <- NA
+total_snp_samples <- 0
+median_snp_gtfcc <- NA
+q25_gtfcc <- NA
+q75_gtfcc <- NA
+gtfcc_diversity_level <- "unknown"
+# counts for GTFCC samples specifically.
+identical_count <- 0
+closely_related_count <- 0
+gtfcc_snp_count <- 0
+
+
+if (!is.null(snp_matrix) && length(samples_passing_quality) > 1) {
+  tryCatch({
+    # convert SNP matrix to a usable format:
+    if (is.data.frame(snp_matrix) && ncol(snp_matrix) > 1) {
+      snp_row_names <- snp_matrix[[1]]
+      snp_values_matrix <- as.matrix(snp_matrix[, -1])
+      rownames(snp_values_matrix) <- snp_row_names
+      colnames(snp_values_matrix) <- snp_row_names
+    } else {
+      snp_values_matrix <- as.matrix(snp_matrix)
+      snp_row_names <- rownames(snp_values_matrix)
+    }
+    # part 1: calculate overall diversity for ALL samples meeting quality thresholds.
+    all_samples_in_matrix <- intersect(samples_passing_quality, snp_row_names)
+    if (length(all_samples_in_matrix) > 1) {
+      snp_matrix_all <- snp_values_matrix[all_samples_in_matrix, all_samples_in_matrix]
+      snp_matrix_all <- apply(snp_matrix_all, 2, as.numeric)
+      rownames(snp_matrix_all) <- all_samples_in_matrix
+      colnames(snp_matrix_all) <- all_samples_in_matrix
+      total_snp_samples <- nrow(snp_matrix_all)
+      # get pairwise SNP values (upper triangle only to avoid double-counting!!).
+      snp_values <- snp_matrix_all[upper.tri(snp_matrix_all)]
+      snp_values <- snp_values[!is.na(snp_values)]
+      if (length(snp_values) > 0) {
+        median_snps <- median(snp_values, na.rm = TRUE)
+        q25_snps <- quantile(snp_values, 0.25, na.rm = TRUE)
+        q75_snps <- quantile(snp_values, 0.75, na.rm = TRUE)
+        genetic_diversity_level <- if (median_snps <= 2) {
+          "very low"
+        } else if (median_snps <= 5) {
+          "low"
+        } else if (median_snps <= 20) {
+          "moderate"
+        } else if (median_snps <= 50) {
+          "high"
+        } else {
+          "very high"
+        }
+      }
+    }
+    # part 2: calculate identical / closely-related counts for GTFCC samples ONLY.
+    if (length(gtfcc_meeting_samples) > 1) {
+      gtfcc_in_matrix <- intersect(gtfcc_meeting_samples, snp_row_names)
+      if (length(gtfcc_in_matrix) > 1) {
+        snp_matrix_gtfcc <- snp_values_matrix[gtfcc_in_matrix, gtfcc_in_matrix]
+        snp_matrix_gtfcc <- apply(snp_matrix_gtfcc, 2, as.numeric)
+        rownames(snp_matrix_gtfcc) <- gtfcc_in_matrix
+        colnames(snp_matrix_gtfcc) <- gtfcc_in_matrix
+        gtfcc_snp_count <- nrow(snp_matrix_gtfcc)
+        gtfcc_snp_values <- snp_matrix_gtfcc[upper.tri(snp_matrix_gtfcc)]
+        gtfcc_snp_values <- gtfcc_snp_values[!is.na(gtfcc_snp_values)]
+        if (length(gtfcc_snp_values) > 0) {
+          median_snp_gtfcc <- median(gtfcc_snp_values, na.rm = TRUE)
+          q25_gtfcc <- quantile(gtfcc_snp_values, 0.25, na.rm = TRUE)
+          q75_gtfcc <- quantile(gtfcc_snp_values, 0.75, na.rm = TRUE)
+          # determining diversity level for GTFCC samples.
+          gtfcc_diversity_level <- case_when(
+            median_snp_gtfcc <= 2 ~ "very low (median ≤ 2 SNPs)",
+            median_snp_gtfcc <= 5 ~ "low (median ≤ 5 SNPs)",
+            median_snp_gtfcc <= 20 ~ "moderate (median ≤ 20 SNPs)",
+            median_snp_gtfcc <= 50 ~ "high (median ≤ 50 SNPs)",
+            TRUE ~ "very high (median > 50 SNPs)"
+          )
+        } else {
+          median_snp_gtfcc <- NA
+          q25_gtfcc <- NA
+          q75_gtfcc <- NA
+          gtfcc_diversity_level <- "unknown"
+        }
+        # count isolates that are identical or closely-related to at least one other isolate.
+        for (i in 1:nrow(snp_matrix_gtfcc)) {
+          isolate_snps <- snp_matrix_gtfcc[i, ]
+          isolate_snps <- isolate_snps[-i]  # NB!! remove self-comparison!!
+          isolate_snps <- isolate_snps[!is.na(isolate_snps)]
+          if (length(isolate_snps) > 0) {
+            if (any(isolate_snps == 0, na.rm = TRUE)) {
+              identical_count <- identical_count + 1
+            } else if (any(isolate_snps >= 1 & isolate_snps <= 5, na.rm = TRUE)) {
+              closely_related_count <- closely_related_count + 1
+            }
+          }
+        }
+      }
+    }
+  }, error = function(e) {
+    message("SNP diversity analysis failed: ", e$message)
+  })
+}
+
+
+if (total_snp_samples == 0) total_snp_samples <- isolate_count
+if (gtfcc_snp_count == 0) gtfcc_snp_count <- total_gtfcc_cases
+
+
+# DETECT IF WE NEED COMPACT MODE (lots of content that might overflow and we would prefer to keep all info on one page report):
+# get length of additional observations text.
+additional_obs_length <- nchar(trimws(params$additional_observations))
+# counting how many optional / conditional elements will be shown.
+content_elements <- sum(c(
+  !is.null(params$include_genomic_epi_background) && params$include_genomic_epi_background,  # background bullet.
+  snp_quality_warning,  # sequencing quality concern bullet.
+  n_failing_samples > 0,  # longer data quality text when samples excluded.
+  additional_obs_length > 100  # moderately long additional observations - set to 100 but can be changed if needed.
+))
+
+
+# basically use compact mode if:
+# 1. we have 3+ extra content elements, OR
+# 2. additional observations text is quite long by itself (>100 characters)
+use_compact_mode <- (content_elements >= 3) || (additional_obs_length > 100)
+```
+
+```{r title-page-layout, echo=FALSE, results='asis'}
+# TITLE PAGE FORMATTING:
+if (!is.null(params$custom_header_image) && 
+    params$custom_header_image != "" && 
+    nchar(trimws(params$custom_header_image)) > 0 &&
+    file.exists(params$custom_header_image)) {
+  image_path <- gsub("\\\\", "/", params$custom_header_image)
+  cat("\\begin{textblock*}{6cm}(10.5cm,-0.6cm)\n") 
+  cat("\\raggedleft\n")
+  cat("\\includegraphics[width=5.5cm,height=4cm,keepaspectratio]{", image_path, "}\n")
+  cat("\\end{textblock*}\n\n")
+} else if (!is.null(params$custom_header_image_name) && 
+           nchar(trimws(params$custom_header_image_name)) > 0) {
+  cat("\\begin{textblock*}{6cm}(10.5cm,-0.6cm)\n")
+  cat("\\raggedleft\n")
+  cat("\\includegraphics[width=5.5cm,height=4cm,keepaspectratio]{", params$custom_header_image_name, "}\n")
+  cat("\\end{textblock*}\n\n")
+}
+
+
+cat("\\vspace{-0.6cm}\n") 
+cat("\\noindent\n")
+cat("\\begin{minipage}[t]{0.65\\textwidth}\n")
+cat("\\raggedright\n")
+cat("{\\LARGE\\bfseries ", params$report_title, "}\\par\n")
+cat("\\vspace{0.3cm}\n")
+cat("{\\large\\textbf{", params$organisation_name, "}}\\par\n")
+cat("\\vspace{0.1cm}\n")
+cat("{\\large\\textbf{", params$country_name, "}}\\par\n")
+cat("\\vspace{0.3cm}\n")
+cat("{\\normalsize ", format(as.Date(params$report_date), '%B %d, %Y'), "}\\par\n")
+cat("\\vspace{0.2cm}\n")
+cat("\\textit{\\small Sample Isolation Period: ", date_range, "}\\par\n")
+cat("\\textit{\\small Analysis carried out by: ", params$advisor_name, "}\\par\n")
+cat("\\end{minipage}\n\n")
+cat("\\vspace{0.5cm}\n\n")
+
+
+if (use_compact_mode) {
+  cat("\\small\n")
+}
+```
+
+\section{EXECUTIVE SUMMARY}
+
+```{r alert-banner, results='asis'}
+# GTFCC ALERT BANNER:
+if (data_quality_acceptable) {  
+  if (public_health_concern) {
+    header_title <- paste0(toupper(pluralise(total_gtfcc_cases, "ISOLATE")), " OF PUBLIC HEALTH CONCERN")
+    box_color <- "red!10"
+    frame_color <- "red!50!black"
+    concern_word <- pluralise(total_gtfcc_cases, "Isolate")
+    meets_word <- if(total_gtfcc_cases == 1) "meets" else "meet"
+    cat("\\begin{tcolorbox}[colback=", box_color, ",colframe=", frame_color, ",title=", header_title, "]\n", sep="")
+    cat("\\textbf{", concern_word, " of concern detected - ", total_gtfcc_cases, " of ", isolate_count,
+        " ", pluralise(isolate_count, "isolate"), " meeting quality thresholds (", gtfcc_pct, 
+        "\\%) ", meets_word, " the GTFCC definition for cholera}\n", sep="")
+    cat("\\end{tcolorbox}\n\n")
+  } else {
+    header_title <- "\\textit{IN SILICO} PUBLIC HEALTH ASSESSMENT RESULTS"
+    box_color <- "green!10"
+    frame_color <- "green!50!black"
+    cat("\\begin{tcolorbox}[colback=", box_color, ",colframe=", frame_color, ",title=", header_title, "]\n", sep="")
+    cat("\\textbf{No isolates of public health concern detected - ", 
+        pluralise(isolate_count, "isolate"), " meeting quality thresholds do not meet GTFCC definition for cholera}\n", sep="")
+    cat("\\end{tcolorbox}\n\n")
+  }
+} else {
+  header_title <- "\\textit{IN SILICO} PUBLIC HEALTH ASSESSMENT STATUS"
+  box_color <- "orange!10"
+  frame_color <- "orange!50!black"
+  cat("\\begin{tcolorbox}[colback=", box_color, ",colframe=", frame_color, ",title=", header_title, "]\n", sep="")
+  cat("\\textbf{Results inconclusive due to data quality concerns (score: ", assembly_quality_score, "/3.0, threshold $\\geq$ 1.5)}\n", sep="")
+  cat("\\end{tcolorbox}\n\n")
+}
+```
+
+\vspace{0.3cm}
+
+```{r executive-bullets, results='asis'}
+# EXECUTIVE REPOT BULLETPOINTS FORMATTING:
+cat("\\begin{itemize}\n")
+
+
+# BULLET 1: genomic epidemiology context (optional checkbox in-app).
+if (!is.null(params$include_genomic_epi_background) && params$include_genomic_epi_background) {
+  cat("\\item Genomic epidemiology is a powerful tool for tracking the importation and transmission of cholera, identifying outbreak sources, monitoring antimicrobial resistance patterns, and assessing the effectiveness of public health interventions.\n\n")
+}
+
+
+# BULLET 2: what/who/where/when?
+cat("\\item A total of \\textbf{", total_samples_submitted, " \\textit{Vibrio cholerae} ", 
+    pluralise(total_samples_submitted, "sample"), "}, the bacterium responsible for cholera disease, ", 
+    if(total_samples_submitted == 1) "was" else "were", " isolated from ", sep="")
+if (!is.na(unique_locations)) {
+  cat("\\textbf{", unique_locations, " unique ", pluralise(unique_locations, "location"), "}", sep="")
+} else {
+  cat("multiple locations")
+}
+# only add "across X" if we have the country information - otherwise it duplicates the location count.
+if (!is.null(countries_list)) {
+  cat(" across \\textbf{", countries_list, "}", sep="")
+}
+cat(" from \\textbf{", date_range, "}.\n\n", sep="")
+
+
+# BULLET 3: data quality assessment.
+cat("\\item \\textbf{Data Quality Assessment:} ")
+if (n_failing_samples == 0) {
+  cat("All ", total_samples_submitted, " ", pluralise(total_samples_submitted, "sample"), 
+      " met established genomic data quality thresholds (overall quality score: ", 
+      round(assembly_quality_score, 2), "/3.0). ", 
+      "The genomic findings presented below are based on analysis of all ", 
+      pluralise(total_samples_submitted, "sample"), ".\n\n", sep="")
+} else {
+  cat(n_failing_samples, " of ", total_samples_submitted, " ", 
+      pluralise(total_samples_submitted, "sample"), 
+      " did not meet established genomic data quality thresholds and ", 
+      if(n_failing_samples == 1) "has" else "have", 
+      " been excluded from subsequent genomic analysis. ", sep="")
+  
+  cat("The genomic findings presented below are based on analysis of the remaining \\textbf{", 
+      isolate_count, " ", pluralise(isolate_count, "sample"), " meeting quality thresholds",
+      "} (overall quality score: ", round(assembly_quality_score, 2), "/3.0).\n\n", sep="")
+}
+
+
+# CONDITIONAL BULLET: 7PET SNP Distance Warning (only appears if high distances are detected).
+if (snp_quality_warning && total_7pet_for_snp > 1) {
+  cat("\\item \\textbf{Sequencing Quality Concern:} ")
+  cat("The genetic data shows large differences between isolates that are expected to be similar. ")
+  cat("Pandemic cholera isolates (7PET lineage) are normally almost genetically identical to each other (0-20 SNPs), but ", 
+      pct_high_snp, "\\% of comparisons between pandemic cholera isolates in this dataset show greater variation than expected ($\\geq$ 104 SNPs). ", sep="")
+  cat("This may reflect errors introduced during the sequencing process rather than true biological differences. ")
+  cat("The genetic relationship findings in this report should be interpreted with caution.\n\n")
+}
+
+
+# BULLET 4: GTFCC definition.
+cat("\\item \\textbf{GTFCC Definition:} According to the Global Task Force for Cholera Control (GTFCC), cholera is defined as `a disease caused by toxigenic \\textit{Vibrio cholerae} O1 or O139, carrying the \\textit{ctxAB} genes encoding the cholera toxin, linked to the seventh pandemic lineage [7PET]' (GTFCC (2024), Guidance Document: Public Health Surveillance for Cholera \\& GTFCC (2022), Cholera-Free Status Documentation, Recognition, Maintenance By The GTFCC). ")
+cat("Of the ", isolate_count, " ", pluralise(isolate_count, "sample"), " meeting quality thresholds, ", sep="")
+if (total_gtfcc_cases > 0) {
+  cat("\\textbf{", total_gtfcc_cases, " (", gtfcc_pct, "\\%) ", 
+      if(total_gtfcc_cases == 1) "meets" else "meet", 
+      " this definition} \\textit{(See high- and mid-level reports for GTFCC inclusion/exclusion criteria).}\n\n", sep="")
+} else {
+  cat("\\textbf{none ", if(isolate_count == 1) "meets" else "meet", " this definition} \\textit{(See high- and mid-level reports for GTFCC inclusion/exclusion criteria).}\n\n", sep="")
+}
+
+
+# BULLET 5: AMR.
+cat("\\item \\textbf{Antimicrobial Resistance (", amr_data_source, " data):} ", sep="")
+cat("Samples were assessed for resistance to WHO and GTFCC recommended frontline antibiotics for cholera treatment. ")
+# adjust intro text based on whether were reporting GTFCC samples or ALL samples.
+if (total_gtfcc_cases == 0) {
+  cat("As no samples met the GTFCC definition for cholera, resistance profiles are reported for all ", 
+      amr_analysis_count, " ", pluralise(amr_analysis_count, "sample"), " meeting quality thresholds: ", sep="")
+} else {
+  cat("Of the ", total_gtfcc_cases, " ", pluralise(total_gtfcc_cases, "sample"), 
+      " meeting the GTFCC definition for cholera: ", sep="")
+}
+build_amr_text <- function(resistant_count, resistant_pct, intermediate_count, intermediate_pct, 
+                           antibiotic, is_genotypic, total) {
+  parts <- c()
+  if (resistant_count > 0) {
+    if (is_genotypic) {
+      parts <- c(parts, paste0(resistant_count, " (", resistant_pct, "\\%) ",
+                               if(resistant_count == 1) "has" else "have", 
+                               " predicted resistance to ", antibiotic))
+    } else {
+      parts <- c(parts, paste0(resistant_count, " (", resistant_pct, "\\%) showed resistance to ", antibiotic))
+    }
+  }
+  if (intermediate_count > 0) {
+    if (is_genotypic) {
+      parts <- c(parts, paste0(intermediate_count, " (", intermediate_pct, "\\%) ",
+                               if(intermediate_count == 1) "has" else "have", 
+                               " predicted partial resistance to ", antibiotic))
+    } else {
+      parts <- c(parts, paste0(intermediate_count, " (", intermediate_pct, "\\%) showed intermediate resistance to ", antibiotic))
+    }
+  }
+  if (resistant_count == 0 && intermediate_count == 0) {
+    if (is_genotypic) {
+      return(paste0("none ", if(total == 1) "has" else "have", " predicted resistance to ", antibiotic))
+    } else {
+      return(paste0("none showed resistance to ", antibiotic))
+    }
+  }
+  return(paste(parts, collapse = " and "))
+}
+
+
+is_genotypic <- (amr_data_source == "genotypic")
+doxy_text <- build_amr_text(doxy_resistant, doxy_resistant_pct, doxy_intermediate, doxy_intermediate_pct, 
+                            "doxycycline", is_genotypic, amr_analysis_count)
+azithro_text <- build_amr_text(azithro_resistant, azithro_resistant_pct, azithro_intermediate, azithro_intermediate_pct, 
+                               "azithromycin", is_genotypic, amr_analysis_count)
+cipro_text <- build_amr_text(cipro_resistant, cipro_resistant_pct, cipro_intermediate, cipro_intermediate_pct, 
+                             "ciprofloxacin", is_genotypic, amr_analysis_count)
+cat(paste(c(doxy_text, azithro_text, cipro_text), collapse = "; "), ".", sep="")
+# plasmid info - also adjusted for the sample set being used:
+if (plasmids_detected && isolates_with_plasmids > 0) {
+  cat(" Additionally, mobile genetic elements (plasmids) capable of transmitting drug resistance genes were detected genotypically in ", 
+      isolates_with_plasmids, " ", pluralise(isolates_with_plasmids, "isolate"), ".", sep="")
+}
+cat("\n\n")
+
+
+# BULLET 6: genetic diversity.
+cat("\\item \\textbf{Genetic Relationships:} ")
+if (!is.na(median_snps) && total_snp_samples > 1) {
+  # firstly - report overall diversity for ALL samples meeting quality thresholds.
+  cat("Overall genetic diversity between all ", total_snp_samples, " ", 
+      pluralise(total_snp_samples, "isolate"), " meeting quality thresholds is \\textbf{", 
+      genetic_diversity_level, "} (median ", round(median_snps), " ", 
+      pluralise(round(median_snps), "SNP"), " between isolate pairs (SNPs = Single nucleotide polymorphisms: single-letter changes in the DNA sequence)", sep="")
+  if (!is.na(q25_snps) && !is.na(q75_snps)) {
+    cat("; ", round(q25_snps), "-", round(q75_snps), " SNPs (IQR)", sep="")
+  }
+  cat("). ")
+  # secondly - report GTFCC-specific relationships w/ detail.
+  if (total_gtfcc_cases > 1 && (identical_count > 0 || closely_related_count > 0)) {
+    cat("Of the ", total_gtfcc_cases, " ", pluralise(total_gtfcc_cases, "sample"), 
+        " meeting the GTFCC definition for cholera, ", sep="")
+    relationship_parts <- c()
+    if (identical_count > 0) {
+      relationship_parts <- c(relationship_parts, 
+        paste0(identical_count, " ", pluralise(identical_count, "isolate"), " ", 
+               if(identical_count == 1) "is" else "are", 
+               " genetically identical (0 SNPs) to at least one other isolate"))
+    }
+    if (closely_related_count > 0) {
+      relationship_parts <- c(relationship_parts, 
+        paste0(closely_related_count, " ", pluralise(closely_related_count, "isolate"), " ", 
+               if(closely_related_count == 1) "differs" else "differ",
+               " by 1-5 SNPs from at least one other isolate (but ", 
+               if(closely_related_count == 1) "is" else "are", 
+               " not genetically identical to any isolate)"))
+    }
+    cat(paste(relationship_parts, collapse = "; "), ". ", sep="")
+    # adding GTFCC-specific diversity stats - but only if GTFCC sample count differs from total quality-passing samples.
+    if (!is.na(median_snp_gtfcc) && gtfcc_snp_count != total_snp_samples) {
+      cat("Overall genetic diversity between these isolates is \\textbf{", gtfcc_diversity_level, "}, with typical SNP differences of ", 
+          round(q25_gtfcc), "-", round(q75_gtfcc), " SNPs (IQR; median: ", round(median_snp_gtfcc), " SNPs). ", sep="")
+    }
+  } else if (total_gtfcc_cases == 1) {
+    cat("Only one sample meets the GTFCC definition for cholera, so pairwise comparisons between GTFCC isolates are not possible. ")
+  }
+  # thirdly - interpretations at the END (covering both overall diversity AND the  close relationships).
+  if (genetic_diversity_level %in% c("very low", "low")) {
+    cat("Low genetic diversity between isolates might be suggestive of recent transmission or a common source outbreak. ")
+  } else if (genetic_diversity_level == "moderate") {
+    cat("Moderate genetic diversity between isolates might be suggestive of multiple introductions or ongoing local evolution. ")
+  } else {
+    cat("High genetic diversity between isolates might be suggestive of multiple independent introductions from different sources, presence of non-7PET isolates, or potential sequencing errors. ")
+  }
+  # adding close relationship interpretation (if applicable).
+  if (total_gtfcc_cases > 1 && (identical_count > 0 || closely_related_count > 0)) {
+    cat("Identical isolates and/or isolates differing by few SNPs can indicate recent transmission or potential common sources.")
+  } else if (total_gtfcc_cases == 0) {
+    cat(" ")
+  }
+} else if (total_snp_samples == 1) {
+  cat("Only one sample meets quality thresholds; genetic diversity assessment requires multiple samples.")
+} else {
+  cat("Genetic diversity analysis was not available for this dataset.")
+}
+cat("\n\n")
+
+
+# BULLET 7: additional observations (user-provided in-app).
+if (!is.null(params$additional_observations) && nchar(trimws(params$additional_observations)) > 0) {
+  obs_text <- params$additional_observations
+  obs_text <- gsub("&", "\\\\&", obs_text)
+  obs_text <- gsub("%", "\\\\%", obs_text)
+  obs_text <- gsub("\\$", "\\\\$", obs_text)
+  obs_text <- gsub("#", "\\\\#", obs_text)
+  obs_text <- gsub("_", "\\\\_", obs_text)
+  cat("\\item \\textbf{Additional Observations:} ", obs_text, "\n\n", sep="")
+}
+
+
+cat("\\end{itemize}\n")
+```
+
+```{r reset-font, results='asis', echo=FALSE}
+# COMPACT MODE:
+if (use_compact_mode) {
+  cat("\\normalsize\n")
+}
+```
+
+\vfill
+
+\begin{center}
+\rule{0.8\textwidth}{0.5pt}
+
+\vspace{0.2cm}
+
+\small
+\textit{This report was generated using VibReport, a custom R Shiny application developed for automated cholera genomic surveillance reporting.}
+
+\end{center}
