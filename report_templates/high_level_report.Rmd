@@ -828,6 +828,10 @@ outlier_samples <- character(0)
 data_quality_acceptable <- FALSE
 public_health_concern <- FALSE
 
+total_confident_gtfcc <- 0
+definitive_gtfcc_cases <- 0
+quality_impacted_gtfcc <- 0
+
 
 # store total samples submitted (before any exclusions).
 total_samples_submitted <- isolate_count  # this should already be set from metadata.
@@ -2724,6 +2728,17 @@ tryCatch({
   }
   verb_have_has <- function(count) {
     if (count == 1) "has" else "have"
+  }
+  # making sure that enhanced_results only contains quality-passing samples before we start counting 
+  if (exists("samples_passing_quality") && length(samples_passing_quality) > 0) {
+    enhanced_results$detailed_results <- enhanced_results$detailed_results[
+      names(enhanced_results$detailed_results) %in% samples_passing_quality
+    ]
+    if (length(enhanced_results$quality_concerns) > 0) {
+      enhanced_results$quality_concerns <- enhanced_results$quality_concerns[
+        names(enhanced_results$quality_concerns) %in% samples_passing_quality
+      ]
+    }
   }
   # assessment focusing on definitive vs quality-impacted cases.
   if (exists("enhanced_results") && !is.null(enhanced_results) && length(enhanced_results$detailed_results) > 0) {
