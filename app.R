@@ -4,11 +4,18 @@
 ###                                                                 ###
 #######################################################################
 #
-# if you are running the app in the RStudio IDE you need to install all of the packages listed below and in each of the other files in order for the app to run. Use the install.packages function to install these packages.
+# this application is hosted on Wellcome Sanger Institute servers and can be run by copying and pasting this link into your browser: LINK.
 #
-# e.g. install.packages("tinytex")
+# the other way in which this application can be run is via Docker. Users can pull the Docker image and run VibReport on a local host. Instructions on how to do this are in the GitHub README and the VibReport User Manual.
+# 
+# Lastly, if you would prefer to run this app in the RStudio IDE, you will need to install all of the packages listed below and in each of the other files in the app directory. 
+# you could do this manually, however this takes quite a lot of time and patience - system-level dependencies also need to be installed which can make this process taxing.
+# the easiest way to do this is to run the two install scripts in the VibReport GitHub repository - install_system_dependencies.sh and then install_R_dependencies.R.
+# HOWEVER, a caveat of this approach is the chances of dependencies clashing with current package versions already installed in your R environment.
+# this method works best if you run the installation scripts in a vanilla R environment. This minimises the chance of dependencies clashing.
+# one way that you could create a vanilla R environment whilst maintaining your current R working environment is to spin up a VirtualBox Virtual Machine, install R and RStudio, clone the VibReport GitHub repository, and then run the installation scripts.
+# this approach would ensure that all VibReport package dependencies do not clash with existing packages in your working R environment.
 #
-# NOTE that some packages MAY need to be installed via bioconductor and not install.packages().
 #
 # load required libraries:
 library(shiny)
@@ -28,6 +35,14 @@ library(shinycssloaders)
 library(shinyWidgets)
 library(tinytex)
 library(fresh)
+
+
+# setting lualatex.
+if (nchar(Sys.which("lualatex")) == 0) {
+  warning("lualatex not found on PATH - PDF report generation will fail.")
+} else {
+  message("lualatex found at: ", Sys.which("lualatex"))
+}
 
 
 # source utility functions.
@@ -1759,10 +1774,6 @@ server <- function(input, output, session) {
       report_name <- if(input$report_type == "high") "High-level" else "Executive summary"
       showNotification(paste(report_name, "reports are generated as PDF documents"), 
                        type = "message", duration = 3)
-    } else {
-      # technical & mid-level reports are always HTML - no radio buttons needed.
-      showNotification("Technical and Mid-level reports are generated as interactive HTML documents", 
-                       type = "message", duration = 3)
     }
   })
   # show missing dependencies.
@@ -1989,59 +2000,28 @@ server <- function(input, output, session) {
         output_format <- "html_document"
         latex_engine <- NULL  # LaTeX Not needed for HTML.
       }
-      # SMART LaTeX setup - only for high-level & executive summary reports.
-      if(input$report_type == "high" || input$report_type == "executive") {
+      # SMART LATEX For PDF reports, verify that LaTeX is actually available before attempting to render . TinyTeX should have been installed at Docker build time - we deliberately do not try to install anything here because that requires outbound internet access which wont be available in a container at runtime.
+      if (input$report_type == "high" || input$report_type == "executive") {
         showNotification("Checking LaTeX setup...", duration = NULL, type = "message", id = "check_latex")
-        # check if tinytex package is avail?
-        if (!requireNamespace("tinytex", quietly = TRUE)) {
-          showNotification("Installing tinytex package...", type = "message")
-          install.packages("tinytex")
+        lualatex_on_path <- nchar(Sys.which("lualatex")) > 0
+        tinytex_present  <- tinytex::is_tinytex()
+        if (!lualatex_on_path && !tinytex_present) {
+          # Neither TinyTeX nor a system lualatex was found.
+          removeNotification("check_latex")
+          showNotification(
+            "LaTeX (lualatex) not found. PDF reports require LaTeX to be present in the Docker image. Please rebuild the image.",
+            type = "error",
+            duration = 15
+          )
+          stop("LaTeX not available - cannot render PDF report.")
         }
-        # check if TinyTeX distribution is installed?
-        if (!tinytex::is_tinytex()) {
-          showNotification("Installing TinyTeX distribution (one-time setup)...", 
-                           duration = NULL, type = "message", id = "install_tinytex")
-          tryCatch({
-            tinytex::install_tinytex()
-            showNotification("TinyTeX installed successfully!", type = "message")
-          }, error = function(e) {
-            showNotification(paste("Error installing TinyTeX:", e$message), 
-                             type = "error", duration = 10)
-            stop("TinyTeX installation failed")
-          })
-          removeNotification("install_tinytex")
-        }
-        # check which essential packages are actually missing?
-        required_packages <- c("luatex85", "ctablestack", "emoji", "environ", "trimspaces", "collectbox")
-        missing_packages <- c()
-        for (pkg in required_packages) {
-        # quick check if package is available?
-          tryCatch({
-            result <- system2("tlmgr", c("info", "--only-installed", pkg), 
-                              stdout = TRUE, stderr = TRUE)
-            if (length(result) == 0 || any(grepl("not installed", result, ignore.case = TRUE))) {
-              missing_packages <- c(missing_packages, pkg)
-            }
-          }, error = function(e) {
-            missing_packages <- c(missing_packages, pkg)
-          })
-        }
-        # ONLY install packages that are missing.
-        if (length(missing_packages) > 0) {
-          showNotification(paste("Installing", length(missing_packages), "missing LaTeX packages:", 
-                                 paste(missing_packages, collapse = ", ")), 
-                           duration = NULL, type = "message", id = "install_missing")
-          tryCatch({
-            tinytex::tlmgr_install(missing_packages)
-            showNotification("Missing packages installed successfully!", type = "message")
-          }, error = function(e) {
-            showNotification(paste("Warning: Some packages could not be installed:", e$message), 
-                             type = "warning", duration = 10)
-          })
-          removeNotification("install_missing")
+        # Log which LaTeX installation were using so its visible in the server logs.
+        if (tinytex_present) {
+          message("Using TinyTeX installation at: ", tinytex::tinytex_root())
         } else {
-          showNotification("All LaTeX packages are ready!", type = "message")
+          message("TinyTeX not detected - using system lualatex at: ", Sys.which("lualatex"))
         }
+        showNotification("LaTeX ready.", type = "message", duration = 2)
         removeNotification("check_latex")
       }
       # make sure all resources are properly copied to the output dir.
