@@ -53,7 +53,7 @@ Open the Wellcome Sanger Institute-hosted instance in your browser:
 
 > *LINK TO BE ADDED*
 
-This is the recommended route for most users — no setup, no dependencies, and the latest stable build.
+This is the recommended route for most users - no setup, no dependencies, and the latest stable build.
 
 ### Option 2: Docker (run locally)
 
@@ -61,7 +61,7 @@ If you would rather host VibReport yourself, the cleanest approach is via Docker
 
 #### 2a. Pull the pre-built image from Docker Hub *(NOT LIVE YET)*
 
-Once the image is published, this will be the fastest route — no local build required.
+Once the image is published, this will be the fastest route - no local build required.
 
 1. Pull the image:
    ```bash
@@ -147,12 +147,12 @@ In some Vibriowatch collections, it may not be possible to download the AMR gene
 | 9  | PlasmidFinder                    | `pathogenwatch-...-plasmidfinder.csv`        | Pathogenwatch                     |
 | 10 | Score Matrix                     | `score-matrix-....csv`                       | Pathogenwatch                     |
 | 11 | Difference Matrix                | `difference-matrix-....csv`                  | Pathogenwatch                     |
-| 12 | Phylogenetic Tree                | `pathogenwatch-....nwk`                      | Pathogenwatch                     |
+| 12 | Phylogenetic Tree                | `Tree.nwk`                                   | Pathogenwatch                     |
 | 13 | Contextual Collection Metadata   | `Metadata.csv`                               | Pathogenwatch                     |
 
 > **A note on metadata files.** Pathogenwatch exports its own collection metadata as `Metadata.csv` (item 13). Your *private* isolate metadata (item 1) must be a separate CSV with any other filename ('private_metadata.csv' is RECOMMENDED), and must contain `latitude` and `longitude` columns to enable geographic mapping. The Smart File Upload routine in the app uses filename pattern matching to assign files automatically, so the naming convention matters.
 
-All files can be dropped into the app's Smart File Upload zone in a single batch — VibReport will sort them into the correct slots automatically. Individual file inputs are also provided as a fallback.
+All files can be dropped into the app's Smart File Upload zone in a single batch - VibReport will sort them into the correct slots automatically. Individual file inputs are also provided as a fallback.
 
 ## Local Installation
 
