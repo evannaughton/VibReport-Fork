@@ -20,7 +20,6 @@ params:
   tree_metadata: NULL
   sample_data:
     value:
-      species: NULL
       typing: NULL
       amr: NULL
       vir: NULL
@@ -112,7 +111,7 @@ h3 {
 ### TECHNICAL REPORT TEMPLATE ###
 #################################
 #
-# if you are running the app in the RStudio IDE you need to install all of the packages listed below in order for the app to run. Use the install.packages function to install these packages. Some packages MAY need to be installed via bioconductor and not install.packages().
+# load packages:
 knitr::opts_chunk$set(echo = FALSE, warning = FALSE, message = FALSE)
 library(DT)
 library(readr)  
@@ -147,7 +146,7 @@ tryCatch({
 })
 
 
-# fallback definitions in case utils.R didn't load properly.
+# fallback definitions in case utils.R didnt load properly.
 if (!exists("get_dataset_date_precision")) {
   get_dataset_date_precision <- function(df) {
     if (!"date_precision" %in% names(df)) {
@@ -235,14 +234,18 @@ if (!exists("add_parsed_dates") || !("date_precision" %in% names(formals(add_par
 # Executive Summary
 
 ```{r quick-summary, results='asis'}
-# load in data from params & create summary.
+# Load metadata and prepare it for use in the report: the prepare_metadata_for_report() adds lowercase column aliases so we can refer to
+# columns like "isolation" and "latitude" without calling clean_names(), which would mess up the uppercase names that the utils functions rely on downstream.
 df_metadata <- params$metadata %>%
-  clean_names() %>%
-  add_parsed_dates() 
+  prepare_metadata_for_report() %>%
+  add_parsed_dates()
+
 
 isolate_count <- nrow(df_metadata)
 
+
 date_range <- create_date_range_summary(df_metadata)
+
 
 # create location text.
 if (all(c("latitude", "longitude") %in% names(df_metadata))) {
@@ -304,7 +307,7 @@ if (all(c("latitude", "longitude") %in% names(df_metadata))) {
 cat('<div class="summary-box">')
 cat(paste0('<p>This report provides a detailed genomic investigation of <b>', location_text, '</b>.</p>'))
 cat('<p>The goal of this report is to accurately and effectively summarise all data generated from Vibriowatch analyses, and to critically inform public health scientists, bioinformaticians, and laboratory technicians about the current genomic trends in cholera outbreaks - including lineage information, transmission, AMR and virulence characteristics. **According to the Global Task Force for Cholera Control (GTFCC), cholera is defined as a disease caused by toxigenic *Vibrio cholerae* O1 or O139, carrying the ctxAB genes encoding the cholera toxin (CT), linked to the seventh pandemic lineage or any lineage that might emerge with similar properties** [1].</p>')
-cat('<p>Pathogenwatch is a genomic surveillance platform that enables rapid analysis and visualisation of bacterial pathogen genomes. It helps public health labs, researchers, and epidemiologists monitor disease outbreaks by providing tools for identifying lineages, tracking antimicrobial resistance (AMR), and comparing isolates with global datasets and closest relatives. Many of the descriptions provided within this report derive from the Pathogenwatch website. Find out more here - <a href="https://cgps.gitbook.io/pathogenwatch" target="_blank">Pathogenwatch</a></p>')
+cat('<p>Pathogenwatch-v.80+ is a genomic surveillance platform that enables rapid analysis and visualisation of bacterial pathogen genomes. It helps public health labs, researchers, and epidemiologists monitor disease outbreaks by providing tools for identifying lineages, tracking antimicrobial resistance (AMR), and comparing isolates with global datasets and closest relatives. Many of the descriptions provided within this report derive from the Pathogenwatch website. Find out more here - <a href="https://cgps.gitbook.io/pathogenwatch" target="_blank">Pathogenwatch</a></p>')
 cat('<p>Vibriowatch represents the *Vibrio cholerae* specific instance of Pathogenwatch. There are over 6000 *V. cholerae* genomes within the Vibriowatch database. These isolates were collected between 1916 and 2023. For detailed instructions on how to analyse your *V. cholerae* genomic data using the Vibriowatch database, please visit <a href="https://vibriowatch.readthedocs.io/en/latest/vibriogenomes.html#" target="_blank">Vibriowatch</a>. Additionally, if you would like to learn more about cholera genomics, please visit <a href="https://cholerabook.readthedocs.io/en/latest/" target="_blank">CholeraBook</a>.</p>')
 cat('</div>')
 ```
@@ -332,97 +335,12 @@ if (!is.null(params$sample_data$value$snp_matrix) &&
       rownames(snp_matrix) <- row_ids
       colnames(snp_matrix) <- row_ids
     }
-    # PRIORITY #1: if amr_phenotype exists, use it to calculate AMR_STATUS.
-    if ("amr_phenotype" %in% names(df_metadata)) {
-      message("Found amr_phenotype, calculating AMR_STATUS from phenotype data")
-      df_metadata <- df_metadata %>%
-        mutate(
-          AMR_STATUS = case_when(
-            grepl("DOX", amr_phenotype, ignore.case = TRUE) &
-              grepl("AZM", amr_phenotype, ignore.case = TRUE) &
-              grepl("CIP", amr_phenotype, ignore.case = TRUE) ~ "CRITICAL-STATUS",
-            (
-              grepl("DOX", amr_phenotype, ignore.case = TRUE) &
-              (grepl("AZM", amr_phenotype, ignore.case = TRUE) | grepl("CIP", amr_phenotype, ignore.case = TRUE))
-            ) |
-            (
-              grepl("AZM", amr_phenotype, ignore.case = TRUE) &
-              grepl("CIP", amr_phenotype, ignore.case = TRUE)
-            ) ~ "HIGH-STATUS",
-            grepl("DOX", amr_phenotype, ignore.case = TRUE) |
-              grepl("AZM", amr_phenotype, ignore.case = TRUE) |
-              grepl("CIP", amr_phenotype, ignore.case = TRUE) ~ "LOW-STATUS",
-            TRUE ~ "UNKNOWN"
-          )
-        )
-    } 
-    # PRIORITY #2: if amr_phenotype doesn't exist but AMR_STATUS does (from app), use the existing AMR_STATUS.
-    else if (any(toupper(names(df_metadata)) == "AMR_STATUS")) {
-      # if it exists but with different casing, standardise to AMR_STATUS.
-      amr_risk_col <- names(df_metadata)[toupper(names(df_metadata)) == "AMR_STATUS"][1]
-      if (amr_risk_col != "AMR_STATUS") {
-        message("Using existing ", amr_risk_col, " from genotype data")
-        df_metadata <- df_metadata %>%
-          rename(AMR_STATUS = !!sym(amr_risk_col))
-      } else {
-        message("Using existing AMR_STATUS from genotype data")
-      }
-    }
-    # FALLBACK: if neither exists, set it to UNKNOWN.
-    else {
-      message("No AMR data available, setting AMR_STATUS to UNKNOWN")
-      df_metadata$AMR_STATUS <- "UNKNOWN"
-    }
-    # making sure the column has proper case.
-    df_metadata <- df_metadata %>%
-      mutate(AMR_STATUS = toupper(as.character(AMR_STATUS)))
+    df_metadata <- resolve_amr_status(df_metadata)
     message("Distinct AMR_STATUS values: ", paste(unique(df_metadata$AMR_STATUS), collapse=", "))
   }, error = function(e) {
-    # PRIORITY #1: if amr_phenotype exists, use it to calculate AMR_STATUS.
-    if ("amr_phenotype" %in% names(df_metadata)) {
-      message("Error handler: Found amr_phenotype, calculating AMR_STATUS from phenotype data")
-      df_metadata <- df_metadata %>%
-        mutate(
-          AMR_STATUS = case_when(
-            grepl("DOX", amr_phenotype, ignore.case = TRUE) &
-              grepl("AZM", amr_phenotype, ignore.case = TRUE) &
-              grepl("CIP", amr_phenotype, ignore.case = TRUE) ~ "CRITICAL-STATUS",
-            (
-              grepl("DOX", amr_phenotype, ignore.case = TRUE) &
-              (grepl("AZM", amr_phenotype, ignore.case = TRUE) | grepl("CIP", amr_phenotype, ignore.case = TRUE))
-            ) |
-            (
-              grepl("AZM", amr_phenotype, ignore.case = TRUE) &
-              grepl("CIP", amr_phenotype, ignore.case = TRUE)
-            ) ~ "HIGH-STATUS",
-            grepl("DOX", amr_phenotype, ignore.case = TRUE) |
-              grepl("AZM", amr_phenotype, ignore.case = TRUE) |
-              grepl("CIP", amr_phenotype, ignore.case = TRUE) ~ "LOW-STATUS",
-            TRUE ~ "UNKNOWN"
-          )
-        )
-    } 
-    # PRIORITY #2: if amr_phenotype doesn't exist but AMR_STATUS does, use the existing AMR_STATUS.
-    else if (any(toupper(names(df_metadata)) == "AMR_STATUS")) {
-      # if it exists but with different casing, standardise to AMR_STATUS.
-      amr_risk_col <- names(df_metadata)[toupper(names(df_metadata)) == "AMR_STATUS"][1]
-      if (amr_risk_col != "AMR_STATUS") {
-        message("Error handler: Using existing ", amr_risk_col, " from genotype data")
-        df_metadata <- df_metadata %>%
-          rename(AMR_STATUS = !!sym(amr_risk_col))
-      } else {
-        message("Error handler: Using existing AMR_STATUS from genotype data")
-      }
-    }
-    # FALLBACK: if neither exists, set it to UNKNOWN.
-    else {
-      message("Error handler: No AMR data available, setting AMR_STATUS to UNKNOWN")
-      df_metadata$AMR_STATUS <- "UNKNOWN"
-    }
-    # making sure the column has proper case.
-    df_metadata <- df_metadata %>%
-      mutate(AMR_STATUS = toupper(as.character(AMR_STATUS)))
-  })  
+    message("Error resolving AMR status: ", e$message, " - falling back to UNKNOWN")
+    df_metadata$AMR_STATUS <<- "UNKNOWN"
+  })
 } else {
   cat("Required data for map is not available (SNP matrix or geographic coordinates).")
 }
@@ -430,21 +348,17 @@ if (!is.null(params$sample_data$value$snp_matrix) &&
 
 # creating a sample timeline w/ AMR status colouring.
 if (exists("df_metadata") && !is.null(df_metadata) && "parsed_date" %in% names(df_metadata)) {
-  # needs to figure out what precision the user's dates have -
-  # if they only gave us years, we aggregate by year instead of showing everything stacked on Jan 1st.
   dataset_precision <- get_dataset_date_precision(df_metadata)
   message("Detected date precision for timeline: ", dataset_precision)
   # create the appropriate grouping BASED ON precision level.
   df_for_timeline <- df_metadata %>%
     filter(!is.na(parsed_date)) %>%
     mutate(
-      # group dates to the appropriate level of precision.
       timeline_group = case_when(
-        dataset_precision == "year" ~ as.Date(paste0(format(parsed_date, "%Y"), "-07-01")),
-        dataset_precision == "month" ~ as.Date(paste0(format(parsed_date, "%Y-%m"), "-15")),
-        TRUE ~ parsed_date  # keep exact date for day precision,
+        dataset_precision == "year" ~ as.Date(paste0(format(parsed_date, "%Y"), "-01-01")),
+        dataset_precision == "month" ~ as.Date(paste0(format(parsed_date, "%Y-%m"), "-01")),
+        TRUE ~ parsed_date
       ),
-      # create human-readable labels matching the precision.
       date_label = case_when(
         dataset_precision == "year" ~ format(parsed_date, "%Y"),
         dataset_precision == "month" ~ format(parsed_date, "%b %Y"),
@@ -455,7 +369,6 @@ if (exists("df_metadata") && !is.null(df_metadata) && "parsed_date" %in% names(d
   basic_timeline <- df_for_timeline %>%
     count(timeline_group, date_label) %>%
     rename(parsed_date = timeline_group)
-  # checking if we have usable AMR data.
   amr_available <- FALSE
   if ("AMR_STATUS" %in% colnames(df_metadata)) {
     amr_test <- df_metadata$AMR_STATUS
@@ -592,7 +505,7 @@ if (exists("df_metadata") && !is.null(df_metadata) && "parsed_date" %in% names(d
       p <- p %>% layout(
         title = "Sample Collection Timeline by AMR Status",
         xaxis = list(title = "Collection Date", type = "date", range = x_axis_range),
-        yaxis = list(title = "Number of Samples", rangemode = "tozero"),
+        yaxis = list(title = "Number of Samples", rangemode = "tozero", dtick = 1),
         showlegend = TRUE
       )
     } else {
@@ -667,7 +580,7 @@ if (exists("df_metadata") && !is.null(df_metadata) && "parsed_date" %in% names(d
       p <- p %>% layout(
         title = "Sample Collection Timeline by AMR Status",
         xaxis = x_axis_config,
-        yaxis = list(title = "Number of Samples"),
+        yaxis = list(title = "Number of Samples", dtick = 1),
         barmode = "stack"
       )
     }
@@ -715,7 +628,7 @@ if (exists("df_metadata") && !is.null(df_metadata) && "parsed_date" %in% names(d
       p <- p %>% layout(
         title = "Sample Collection Timeline",
         xaxis = list(title = "Collection Date", type = "date", range = x_axis_range),
-        yaxis = list(title = "Number of Samples", rangemode = "tozero")
+        yaxis = list(title = "Number of Samples", rangemode = "tozero", dtick = 1)
       )
     } else {
       x_tick_format <- case_when(
@@ -753,7 +666,7 @@ if (exists("df_metadata") && !is.null(df_metadata) && "parsed_date" %in% names(d
       layout(
         title = "Sample Collection Timeline",
         xaxis = x_axis_config,
-        yaxis = list(title = "Number of Samples")
+        yaxis = list(title = "Number of Samples", dtick = 1)
       )
     }
   }
@@ -773,7 +686,6 @@ generate_report_summary_table <- function(params) {
     df_metadata = params$metadata,
     tree = params$tree_data,
     tree_metadata = params$tree_metadata,
-    df_species = params$sample_data$value$species,
     df_typing = params$sample_data$value$typing,
     amr = params$sample_data$value$amr,
     vir = params$sample_data$value$vir,
@@ -826,15 +738,15 @@ tryCatch({
 
 ------------------------------------------------------------------------
 
-# Sample Metadata
+# Complete Sample Metadata
 
-> This table shows metadata associated with each isolate.
+> This table shows metadata associated with each isolate analysed. It is important to understand that Pathogenwatch does not carry out analysis on genomes >1000 contigs and so only isolates with <1000 contigs proceed to analysis with Vibriowatch.
 
 ```{r sample_metadata, results='asis', echo=FALSE, message=FALSE, warning=FALSE}
-# load in data & make table:
+# Load and prepare metadata for display in the table: Using prepare_metadata_for_report() rather than clean_names() again which keeps the normalised uppercase column names intact for any utils functions that run later.
 df_metadata <- params$metadata %>%
-  clean_names() %>%
-  add_parsed_dates() 
+  prepare_metadata_for_report() %>%
+  add_parsed_dates()
 
 
 if (!is.null(df_metadata) && nrow(df_metadata) > 0) {
@@ -868,9 +780,9 @@ if (!is.null(df_metadata) && nrow(df_metadata) > 0) {
 >
 > 🟥 **Red =** outside acceptable thresholds for *V. cholerae*, indicating potential data quality issues
 >
-> Colour-coding is applied per cell for each metric in the table(not per row), allowing users to pinpoint exact quality weaknesses for each genome. The thresholds used here derive from the Vibriowatch Handbook - more information can be found at <a href="https://vibriowatch.readthedocs.io/en/latest/assemblies.html" target="_blank">Vibriowatch/assemblies</a>.
+> Colour-coding is applied per cell for each metric in the table (not per row), allowing users to pinpoint exact quality weaknesses for each genome. The thresholds used here derive from the Vibriowatch Handbook - more information can be found at <a href="https://vibriowatch.readthedocs.io/en/latest/assemblies.html" target="_blank">Vibriowatch/assemblies</a>.
 
-> **⚠️ Important Note on Assembly Metrics and SNP Accuracy:** Traditional assembly metrics (N50, contig count, genome length, GC content) assess the structural quality of genome assemblies but do not detect systematic sequencing errors that can introduce spurious single nucleotide polymorphisms (SNPs). Long-read sequencing technologies (e.g., Oxford Nanopore) can produce assemblies with excellent traditional metrics while potentially harbouring high error rates that generate false SNPs. This can be particularly problematic for phylogenetic analysis and outbreak investigation in highly clonal lineages such as *V. cholerae* 7PET, where true isolates typically differ by only 0-20 SNPs. **If your assemblies show good traditional metrics but the phylogenetic tree (see below) displays unusually long branch lengths or high SNP distances between epidemiologically linked isolates, this could indicate sequencing errors rather than true genetic variation.** In such cases, consider validating key findings through independent sequencing methods or alternative assembly approaches. Always critically evaluate the phylogenetic tree in conjunction with assembly statistics when interpreting genomic relationships.
+> **⚠️ Important Note on Assembly Metrics and SNP Accuracy:** Traditional assembly metrics (N50, contig count, genome length, GC content) assess the structural quality of genome assemblies but do not detect systematic sequencing errors that can introduce spurious single nucleotide polymorphisms (SNPs). Older chemistries pertaining to some long-read sequencing technologies (e.g., Oxford Nanopore) may produce assemblies with excellent traditional metrics while potentially harbouring high error rates that generate false SNPs. This can be particularly problematic for phylogenetic analysis and outbreak investigation in highly clonal lineages such as *V. cholerae* 7PET, where true isolates typically differ by only 0-20 SNPs. **If your assemblies show good traditional metrics but the phylogenetic tree (see below) displays unusually long branch lengths or high SNP distances between epidemiologically linked isolates, this could indicate sequencing errors rather than true genetic variation.** In such cases, consider validating key findings through alternative assembly approaches. Always critically evaluate the phylogenetic tree in conjunction with assembly statistics when interpreting genomic relationships.
 
 > Other statistics shown here include:
 >
@@ -885,65 +797,60 @@ if (!is.null(df_metadata) && nrow(df_metadata) > 0) {
 > In addition to the quality checks being carried out here, it is highly recommended that a user runs their samples through other completeness/contamination tools such as **CheckM**. CheckM provides a set of tools that were developed specifically to assess the quality of isolate genomes in terms of their completeness and presence/absence of contamination. More information on CheckM can be found here - <a href="https://github.com/Ecogenomics/CheckM" target="_blank">Ecogenomics/CheckM</a>
 
 ```{r, echo=FALSE, message=FALSE, warning=FALSE}
-# load in data & make datatable:
+# Load assembly stats and build the QC table.
 if (!is.null(params$sample_data$value$df_stats)) {
-  df_stats <- params$sample_data$value$df_stats 
-  colnames(df_stats) <- make.names(colnames(df_stats))  
+  df_stats <- params$sample_data$value$df_stats
+  # Strip the % sign from the GC content column.
+  gc_col <- names(df_stats)[toupper(names(df_stats)) == "% GC CONTENT" |
+                             toupper(names(df_stats)) == "%_GC_CONTENT" |
+                             toupper(names(df_stats)) == "% GC CONTENT"]
+  if (length(gc_col) == 0) {
+    gc_col <- names(df_stats)[names(df_stats) == "% GC CONTENT"]
+  }
+  # normalise_assembly_stats() maps it to "% GC CONTENT" - cover that and any make.names() variant.
+  if ("% GC CONTENT" %in% names(df_stats)) {
+    df_stats[["% GC CONTENT"]] <- as.numeric(
+      gsub("%", "", df_stats[["% GC CONTENT"]], fixed = TRUE)
+    )
+  }
+  # Drop the two Pathogenwatch internal columns that are not meaningful.
+  cols_to_drop <- c("assemblyStats/QC", "assemblyStats/Core reference",
+                    "assemblyStats.QC", "assemblyStats.Core.reference",
+                    "QC", "Core reference", "Core.reference")
+  df_stats <- df_stats[, !names(df_stats) %in% cols_to_drop, drop = FALSE]
+  # Standardise column names for datatable (make.names handles spaces/slashes).
+  colnames(df_stats) <- make.names(colnames(df_stats))
+  # Reorder so the four QC columns sit immediately after the isolate name column, making them easy to read without horizontal scrolling. The name column is always first after normalise_assembly_stats().
+  name_col  <- names(df_stats)[1]
+  qc_cols   <- c("NO..CONTIGS", "N50", "GENOME.LENGTH", "X..GC.CONTENT")
+  qc_cols   <- qc_cols[qc_cols %in% names(df_stats)]   
+  other_cols <- setdiff(names(df_stats), c(name_col, qc_cols))
+  df_stats  <- df_stats[, c(name_col, qc_cols, other_cols), drop = FALSE]
   datatable(df_stats,
-          options = list(scrollX = TRUE, pageLength = 10),
-          caption = "Assembly Statistics (coloured per metric)") %>%
-  formatStyle(
-    'N50',
-    backgroundColor = styleInterval(c(150000, 250000), c('#f8d7da', '#fff3cd', '#d4edda'))
-  ) %>%
-  formatStyle(
-    'NO..CONTIGS',
-    backgroundColor = styleInterval(c(700, 800), c('#d4edda', '#fff3cd', '#f8d7da'))
-  ) %>%
-  formatStyle(
-    'GENOME.LENGTH',
-    backgroundColor = styleInterval(c(3100000, 3300000, 5300000, 5500000),
-                                    c('#f8d7da', '#fff3cd', '#d4edda', '#fff3cd', '#f8d7da'))
-  ) %>%
-  formatStyle(
-    'X..GC.CONTENT',
-    backgroundColor = styleInterval(c(40, 41.3, 48.6, 50),
-                                    c('#f8d7da', '#fff3cd', '#d4edda', '#fff3cd', '#f8d7da'))
-  )
+            options = list(scrollX = TRUE, pageLength = 10),
+            caption = "Assembly Statistics (coloured per metric)") %>%
+    formatStyle(
+      'N50',
+      backgroundColor = styleInterval(c(150000, 250000),
+                                      c('#f8d7da', '#fff3cd', '#d4edda'))
+    ) %>%
+    formatStyle(
+      'NO..CONTIGS',
+      backgroundColor = styleInterval(c(700, 800),
+                                      c('#d4edda', '#fff3cd', '#f8d7da'))
+    ) %>%
+    formatStyle(
+      'GENOME.LENGTH',
+      backgroundColor = styleInterval(c(3100000, 3300000, 5300000, 5500000),
+                                      c('#f8d7da', '#fff3cd', '#d4edda', '#fff3cd', '#f8d7da'))
+    ) %>%
+    formatStyle(
+      'X..GC.CONTENT',
+      backgroundColor = styleInterval(c(40, 41.3, 48.6, 50),
+                                      c('#f8d7da', '#fff3cd', '#d4edda', '#fff3cd', '#f8d7da'))
+    )
 } else {
   cat("No stats data available.")
-}
-```
-
-------------------------------------------------------------------------
-
-# Species Prediction
-
-> This table shows the taxonomic and species prediction for each isolate included in the analysis.
-
-> **METHOD:** <a href="https://github.com/marbl/Mash" target="_blank">Mash</a> is used for all searches between query assemblies and reference libraries using a kmer size (-k) of 21 and sketch size (-s) of 1000.
->
-> **1)** The query genome is searched against curated library with distance threshold (-d) of 0.04 (Kleborate default) and the nearest match used to assign the species.
->
-> **2)** If no match is found, the assembly is assigned to a kingdom or bacterial genus by searching the Genus Finder library with a distance threshold (-d) of 0.15 and the top 20 matches used to identify the genus.
->
-> **3)** The selected genus (-d 0.05) or kingdom (-d 0.075) library is searched and the top 20 matches used to identify the species.
->
-> **4)** If no genus is identified in step 2 or no species is identified in step 3 then a final search is carried out against the No Genus library with a distance threshold (-d) of 0.05 and the top 20 matches used to identify the species.
->
-> **5)** If no species is assigned in the previous steps, then it is considered "unclassified".
-
-> This assignment is then passed on to downstream tools that require a species identifier, such as MLST, or which are species-specific, such as Genotyphi.
-
-```{r species-prediction, echo=FALSE, message=FALSE, warning=FALSE}
-# load in data & print table:
-if (!is.null(params$sample_data$value$species)) {
-  df_species <- params$sample_data$value$species %>%
-  clean_names()
-  df_species <- subset(df_species, select = -c(genome_id, version, organism_name, organism_id, reference_library))
-  datatable(head(df_species, 100), options = list(pageLength = 10, scrollX = TRUE), caption = 'Species Prediction')
-} else {
-  cat("No species prediction data available.")
 }
 ```
 
@@ -1018,11 +925,11 @@ if (!is.null(params$sample_data$value$species)) {
 <br>
 
 ```{r typing, echo=FALSE, message=FALSE, warning=FALSE}
-# load in data & print table:
+# load in data & print table: clean_names() here is intentional - this is purely for display purposes and the the typing data used for GTFCC logic elsewhere comes directly from params - not from this local df_typing variable.
 if (!is.null(params$sample_data$value$typing)) {
   df_typing <- params$sample_data$value$typing %>%
     clean_names()
-  # remove the REFERENCE column as this is not used for sublineage determination anymore - to be replaced in near future.
+  # remove REFERENCE column as this is not used for sublineage determination anymore.
   if ("reference" %in% names(df_typing)) {
     df_typing <- df_typing %>% select(-reference)
   }
@@ -1032,27 +939,36 @@ if (!is.null(params$sample_data$value$typing)) {
 }
 ```
 
-> In addition to this, **Inctyper** results are given in the table below. Inctyper is an in-house Pathogenwatch tool that uses the PlasmidFinder database and BLAST to identify the contigs containing an Inc reference gene. The genus assignment from Speciator is used to select which PlasmidFinder library to search and a threshold of \>=90% identity with E-value \<1e-35 used to gather matches. If there is no plasmid detected by Inctyper in the isolates, this table will notify that no plasmid activity has been detected. It is highly recommended that a user runs their samples through a comprehensive exhaustive database such as **PlasmidFinder** to be completely certain of plasmid presence/absence. PlasmidFinder documentation can be found here - <a href="https://journals.asm.org/doi/10.1128/aac.02412-14?url_ver=Z39.88-2003&rfr_id=ori%3Arid%3Acrossref.org&rfr_dat=cr_pub++0pubmed" target="_blank">PlasmidFinder</a>. It is also important to note here that Vibriowatch and its Inctyper component only detects plasmids. Other mobile genetic elements of interest (such as ICE/SXT which are important vectors for AMR genes in *V. cholerae*) are not specifically tested for, and should be determined through methods external to Vibriowatch.
+> In addition to this, **PlasmidFinder** results are given in the table below. PlasmidFinder is a tool used by Pathogenwatch that uses the PlasmidFinder database and BLAST to identify the contigs containing an Inc reference gene. The genus assignment from Speciator is used to select which PlasmidFinder library to search and a threshold of \>=90% identity with E-value \<1e-35 used to gather matches. If there is no plasmid detected by PlasmidFinder in the isolates, this table will notify that no plasmid activity has been detected. PlasmidFinder documentation can be found here - <a href="https://journals.asm.org/doi/10.1128/aac.02412-14?url_ver=Z39.88-2003&rfr_id=ori%3Arid%3Acrossref.org&rfr_dat=cr_pub++0pubmed" target="_blank">PlasmidFinder</a>. It is important to note here that Vibriowatch and its PlasmidFinder component only detect plasmids. Other mobile genetic elements of interest (such as ICE/SXT which are important vectors for AMR genes in *V. cholerae*) are not specifically tested for, and should be determined through methods external to Vibriowatch.
 
-```{r inctyper, echo=FALSE, message=FALSE, warning=FALSE}
-# load in data & print table:
+```{r inctyper, results='asis', echo=FALSE, message=FALSE, warning=FALSE}
+# PlasmidFinder results table (previously called Inctyper in previous Pathogenwatch V).
 tryCatch({
   if (!is.null(params$sample_data$value$df_inctyper)) {
     df_inctyper <- params$sample_data$value$df_inctyper %>%
       clean_names()
-    df_inctyper <- subset(df_inctyper, select = -c(genome_id))
-    datatable(head(df_inctyper, 100), options = list(pageLength = 10, scrollX = TRUE), caption = 'Inctyper')
+    cols_to_drop <- c("genome_id", "group")
+    cols_to_drop <- cols_to_drop[cols_to_drop %in% names(df_inctyper)]
+    if (length(cols_to_drop) > 0) {
+      df_inctyper <- df_inctyper[, !names(df_inctyper) %in% cols_to_drop, drop = FALSE]
+    }
+    # Rename genome_name.
+    if ("genome_name" %in% names(df_inctyper)) {
+      df_inctyper <- df_inctyper %>% rename(name = genome_name)
+    }
+    datatable(head(df_inctyper, 100),
+              options = list(pageLength = 10, scrollX = TRUE),
+              caption = 'PlasmidFinder Results')
   } else {
-    cat("Inctyper table is empty indicating no observed plasmid activity in the samples. However, it is highly recommended to run your samples through the aforementioned additional databases for higher confidence.")
+    cat("PlasmidFinder table is empty, indicating no plasmid activity was detected in the samples. However, it is highly recommended to run your samples through additional databases for higher confidence.")
   }
 }, error = function(e) {
-  cat("> No Inctyper data available\n\n")
-})  
+  cat("> No PlasmidFinder data available\n\n")
+})
 ```
 
 ```{r, inctyper-2, results='asis', echo=FALSE, message=FALSE, warning=FALSE}
-# prints straight out.
-cat(glue("> Given at least one analysis isolate possesses plasmid (fragment or complete), the full Inctyper table includes the following fields and has one line per matched reference gene: \n>\n> **Genome Name** - The name of the assembly. \n>\n> **Contig** - The name of the contig with the Inc/Rep match as according to the original BLAST file. \n>\n> **Match ID** - The name of the matched representative gene. \n>\n> **Group Inc Match** - The Inc/Rep group of the match. \n>\n> **Percent Identity** - The percent identity of the two matches as calculated by BLAST. \n>\n> **Match Coverage** - the percentage coverage of the reference gene that has been matched. \n>\n> **Contig Start** - start location of the BLAST match in the query contig \n>\n> **Contig End** - end location of the BLAST match in the query contig \n>\n> **Reference Start** - Start location of the BLAST match in the reference Inc/Rep gene. \n>\n> **Reference End** - End location of the BLAST match in the reference Inc/Rep gene."), "\n")
+cat(glue("> Given at least one analysis isolate possesses a plasmid (fragment or complete), the PlasmidFinder table includes the following fields with one row per matched reference gene: \n>\n> **name** - The name of the assembly. \n>\n> **Contig** - The name of the contig containing the Inc/Rep match. \n>\n> **Match ID** - The name of the matched representative gene. \n>\n> **Inc Match** - The Inc/Rep group of the match. \n>\n> **Percent Identity** - The percent identity of the match as calculated by BLAST. \n>\n> **Match Coverage** - The percentage coverage of the reference gene that has been matched. \n>\n> **Contig Start** - Start location of the BLAST match in the query contig. \n>\n> **Contig End** - End location of the BLAST match in the query contig. \n>\n> **Reference Start** - Start location of the BLAST match in the reference Inc/Rep gene. \n>\n> **Reference End** - End location of the BLAST match in the reference Inc/Rep gene."), "\n")
 ```
 
 ------------------------------------------------------------------------
@@ -1066,12 +982,21 @@ cat(glue("> Given at least one analysis isolate possesses plasmid (fragment or c
 > It is important to recall here that **ST69** is one of the STs representative of the 7PET lineage of *V. cholerae*, along with **ST515**, however less frequently.
 
 ```{r mlst, echo=FALSE, message=FALSE, warning=FALSE}
-# load in data & print table:
+# Load MLST data for display: clean_names() converts "Genome ID" -> "genome_id", "Genome Name" -> "genome_name", "Version" -> "version". Only the hash ID % software version are dropped - genome_name is the isolate identifier & must be kept.
 if (!is.null(params$sample_data$value$df_mlst)) {
   df_mlst <- params$sample_data$value$df_mlst %>%
     clean_names()
-  df_mlst <- subset(df_mlst, select = -c(genome_id, version))
-  datatable(head(df_mlst, 100), options = list(pageLength = 10, scrollX = TRUE), caption = 'MLST')
+  cols_to_drop <- c("genome_id", "version")
+  cols_to_drop <- cols_to_drop[cols_to_drop %in% names(df_mlst)]
+  if (length(cols_to_drop) > 0) {
+    df_mlst <- df_mlst[, !names(df_mlst) %in% cols_to_drop, drop = FALSE]
+  }
+  if ("genome_name" %in% names(df_mlst)) {
+    df_mlst <- df_mlst %>% rename(name = genome_name)
+  }
+  datatable(head(df_mlst, 100),
+            options = list(pageLength = 10, scrollX = TRUE),
+            caption = 'MLST')
 } else {
   cat("No MLST data available.")
 }
@@ -1156,88 +1081,146 @@ if (!is.null(params$sample_data$value$score_matrix)) {
 
 > Vista is a virulence and genotype annotation tool for *V. cholerae*. The Vista tool provides biotype, and serogroup assignments, along with identification of virulence markers and functionally associated clusters of virulence genes.
 >
-> **How it works:** Submitted genomes are searched against a library of representative genes using blastn along with curated E-value and percent identity thresholds. These matches are then used to infer the genotypes and presence of known virulence factors in *V. cholerae*. For more information about how Pathogenwatch calculates virulence, please see here - <a href="https://cgps.gitbook.io/pathogenwatch/technical-descriptions/typing-methods/vista" target="_blank">Pathogenwatch/Vista</a>. 
+> **How it works:** Submitted genomes are searched against a library of representative genes using blastn along with curated E-value and percent identity thresholds. These matches are then used to infer the genotypes and presence of known virulence factors in *V. cholerae*. For more information about how Pathogenwatch calculates virulence, please see here - <a href="https://cgps.gitbook.io/pathogenwatch/technical-descriptions-of-analysis-tools/lineage-and-genotyping/vista" target="_blank">Pathogenwatch/Vista</a>. 
 >
 > The below heatmap and table represent virulence genes/clusters that are either present, incomplete, or not found in the isolates. Present indicates that the virulence gene or gene cluster is present in its entirety. Incomplete indicates that the virulence gene in question may be truncated or interrupted and thus only partly present, or in the case of a virulence gene cluster it may be missing some key genes within that cluster. Not found indicates that the virulence gene or the entirity of the virulence gene cluster has not been found in the isolate.
 Important *V. cholerae* virulence genes/clusters such as **ctxA**, **ctxB**, and **TCP Cluster** are listed first. *ctxA* and *ctxB* each encode the subunits required to produce the cholera toxin. *TCP* (toxin-coregulated pilus) genes form a cluster on the chromosome and are also crucial for *V. cholerae* colonisation and virulence. These genes encode proteins involved in the production of TCP, a type IV pilus that allows the bacteria to attach to intestinal cells and act as a receptor for the cholera toxin. The information presented in the heatmap derives from the table given below (click to expand).
 
 
 ```{r virulence, echo=FALSE, message=FALSE, warning=FALSE, fig.width=12, fig.height=10}
-# load in data & design heatmap for virulence:
+# Virulence heatmap.
 if (!is.null(params$sample_data$value$vir)) {
-  vir <- params$sample_data$value$vir
-  virulence_clean <- vir %>%
-    select(NAME, everything()) %>%
-    column_to_rownames("NAME")
-  priority_columns <- c("ctxA", "ctxB", "TCP cluster")
-  all_columns <- colnames(virulence_clean)
-  remaining_columns <- setdiff(all_columns, priority_columns)
-  new_column_order <- c(priority_columns, remaining_columns)
-  virulence_clean <- virulence_clean[, new_column_order]
-  virulence_numeric <- virulence_clean %>%
-    mutate_all(~ case_when(
-      . == "Present" ~ 2,
-      . == "Incomplete" ~ 1,
-      . == "Not found" ~ 0,
-      TRUE ~ NA_real_
-    )) %>%
-    as.matrix()
-  x_labels <- colnames(virulence_numeric)
-  # create heatmap. 
-  p <- heatmaply(
-    virulence_numeric,
-    xlab = "Virulence Factors",
-    ylab = "Genomes",
-    main = "Virulence Profile",
-    colors = c("#e0e0e0", "#ffd700", "#d32f2f"),
-    row_dend_left = FALSE,
-    dendrogram = "none",
-    showticklabels = c(TRUE, TRUE),
-    grid_color = "white",
-    hide_colorbar = TRUE,
-    plot_width = NULL,
-    plot_height = NULL,
-    custom_hovertext = NULL,
-    margins = c(60, 100, 40, 120)
-  )
-  # adding custom legend using annotations.
-  p$x$layout$annotations <- c(
-    p$x$layout$annotations,
-    list(
-      # title for legend.
-      list(x = 1.02, y = 1.05, xref = "paper", yref = "paper", 
-           text = "<b>Legend</b>", showarrow = FALSE, 
-           xanchor = "left", font = list(size = 12)),
-      # PRESENT - red box.
-      list(x = 1.02, y = 0.95, xref = "paper", yref = "paper",
-           text = "■", showarrow = FALSE, xanchor = "left",
-           font = list(size = 20, color = "#d32f2f")),
-      list(x = 1.05, y = 0.95, xref = "paper", yref = "paper",
-           text = "Present", showarrow = FALSE, xanchor = "left",
-           font = list(size = 11)),
-      # incomplete - yellow box.
-      list(x = 1.02, y = 0.88, xref = "paper", yref = "paper",
-           text = "■", showarrow = FALSE, xanchor = "left",
-           font = list(size = 20, color = "#ffd700")),
-      list(x = 1.05, y = 0.88, xref = "paper", yref = "paper",
-           text = "Incomplete", showarrow = FALSE, xanchor = "left",
-           font = list(size = 11)),
-      # not found - grey box.
-      list(x = 1.02, y = 0.81, xref = "paper", yref = "paper",
-           text = "■", showarrow = FALSE, xanchor = "left",
-           font = list(size = 20, color = "#e0e0e0")),
-      list(x = 1.05, y = 0.81, xref = "paper", yref = "paper",
-           text = "Not found", showarrow = FALSE, xanchor = "left",
-           font = list(size = 11))
+  tryCatch({
+    vir <- params$sample_data$value$vir
+    exclude_cols <- c()
+    meta_patterns <- c("genome.*name", "genome.*id", "library.*version", "version", "name", "id", "Genome Name", "Genome ID", "Library Version", "Version", "genome.name", "genome.id", "library.version", "Genome.Name", "Genome.Id", "Library.Version")
+    for (col in names(vir)) {
+      if (any(sapply(meta_patterns, function(pattern) grepl(pattern, col, ignore.case = TRUE)))) {
+        exclude_cols <- c(exclude_cols, col)
+      }
+    }
+    # Find the isolate-name column:
+    name_col <- NULL
+    for (pattern in c("Genome Name", "Genome.Name", "genome.name", "name", "NAME")) {
+      matches <- grep(pattern, names(vir), ignore.case = TRUE)
+      if (length(matches) > 0) {
+        name_col <- names(vir)[matches[1]]
+        break
+      }
+    }
+    if (is.null(name_col)) {
+      name_col <- names(vir)[1]
+      message("No name column identified, using first column: ", name_col)
+    } else {
+      message("Using name column: ", name_col)
+    }
+    # Make sure the name column itself isnt on the exclude list.
+    exclude_cols <- setdiff(exclude_cols, name_col)
+    message("Columns to exclude from virulence heatmap: ", paste(exclude_cols, collapse = ", "))
+    # Reduce to just the virulence-gene columns and set row names from the isolate name column.
+    virulence_clean <- vir %>%
+      select(all_of(name_col), everything()) %>%
+      select(-any_of(exclude_cols)) %>%
+      column_to_rownames(var = name_col)
+    if (ncol(virulence_clean) == 0) {
+      stop("No virulence-gene columns found after excluding metadata columns")
+    }
+    message("Virulence columns retained: ", paste(names(virulence_clean), collapse = ", "))
+    # reorder so the key virulence factors come first.
+    priority_columns <- c("ctxA", "ctxB", "TCP cluster")
+    all_columns <- colnames(virulence_clean)
+    remaining_columns <- setdiff(all_columns, priority_columns)
+    new_column_order <- intersect(c(priority_columns, remaining_columns), all_columns)
+    virulence_clean <- virulence_clean[, new_column_order]
+    # Recode the categorical values to numeric for the heatmap. 
+    virulence_numeric <- virulence_clean
+    for (col in names(virulence_numeric)) {
+      virulence_numeric[[col]] <- case_when(
+        toupper(as.character(virulence_numeric[[col]])) == "PRESENT"    ~ 2,
+        toupper(as.character(virulence_numeric[[col]])) == "INCOMPLETE" ~ 1,
+        toupper(as.character(virulence_numeric[[col]])) == "NOT FOUND"  ~ 0,
+        TRUE ~ NA_real_
+      )
+    }
+    virulence_numeric <- as.matrix(virulence_numeric)
+    # colour scheme 
+    present_vals   <- sort(unique(as.vector(virulence_numeric[!is.na(virulence_numeric)])))
+    has_present    <- 2 %in% present_vals
+    has_incomplete <- 1 %in% present_vals
+    has_not_found  <- 0 %in% present_vals
+    if (has_present && has_incomplete && has_not_found) {
+      hm_colours <- c("#e0e0e0", "#ffd700", "#d32f2f"); hm_limits <- c(0, 2); override_colour <- NULL
+    } else if (has_present && has_incomplete) {
+      hm_colours <- c("#ffd700", "#d32f2f"); hm_limits <- c(1, 2); override_colour <- NULL
+    } else if (has_present && has_not_found) {
+      hm_colours <- c("#e0e0e0", "#d32f2f"); hm_limits <- c(0, 2); override_colour <- NULL
+    } else if (has_incomplete && has_not_found) {
+      hm_colours <- c("#e0e0e0", "#ffd700"); hm_limits <- c(0, 1); override_colour <- NULL
+    } else if (has_present) {
+      hm_colours <- c("#e0e0e0", "#ffd700", "#d32f2f"); hm_limits <- c(0, 2); override_colour <- "#d32f2f"
+    } else if (has_incomplete) {
+      hm_colours <- c("#e0e0e0", "#ffd700", "#d32f2f"); hm_limits <- c(0, 2); override_colour <- "#ffd700"
+    } else {
+      hm_colours <- c("#e0e0e0", "#ffd700", "#d32f2f"); hm_limits <- c(0, 2); override_colour <- "#e0e0e0"
+    }
+    p <- heatmaply(
+      virulence_numeric,
+      xlab = "Virulence Factors",
+      ylab = "Genomes",
+      main = "Virulence Profile",
+      colors = hm_colours,
+      limits = hm_limits,
+      row_dend_left = FALSE,
+      dendrogram = "none",
+      showticklabels = c(TRUE, TRUE),
+      grid_color = "white",
+      hide_colorbar = TRUE,
+      plot_width = NULL,
+      plot_height = NULL,
+      custom_hovertext = NULL,
+      margins = c(60, 100, 40, 120)
     )
-  )
-  p
+    if (!is.null(override_colour)) {
+      p$x$data[[1]]$colorscale <- list(c(0, override_colour), c(1, override_colour))
+    }
+    # legend annotations.
+    p$x$layout$annotations <- c(
+      p$x$layout$annotations,
+      list(
+        list(x = 1.02, y = 1.05, xref = "paper", yref = "paper",
+             text = "<b>Legend</b>", showarrow = FALSE,
+             xanchor = "left", font = list(size = 12)),
+        list(x = 1.02, y = 0.95, xref = "paper", yref = "paper",
+             text = "■", showarrow = FALSE, xanchor = "left",
+             font = list(size = 20, color = "#d32f2f")),
+        list(x = 1.05, y = 0.95, xref = "paper", yref = "paper",
+             text = "Present", showarrow = FALSE, xanchor = "left",
+             font = list(size = 11)),
+        list(x = 1.02, y = 0.88, xref = "paper", yref = "paper",
+             text = "■", showarrow = FALSE, xanchor = "left",
+             font = list(size = 20, color = "#ffd700")),
+        list(x = 1.05, y = 0.88, xref = "paper", yref = "paper",
+             text = "Incomplete", showarrow = FALSE, xanchor = "left",
+             font = list(size = 11)),
+        list(x = 1.02, y = 0.81, xref = "paper", yref = "paper",
+             text = "■", showarrow = FALSE, xanchor = "left",
+             font = list(size = 20, color = "#e0e0e0")),
+        list(x = 1.05, y = 0.81, xref = "paper", yref = "paper",
+             text = "Not found", showarrow = FALSE, xanchor = "left",
+             font = list(size = 11))
+      )
+    )
+    p
+  }, error = function(e) {
+    message("Error in virulence heatmap creation: ", e$message)
+    cat("Unable to create virulence heatmap due to an error: ", e$message,
+        ". Please check the format of your virulence data.")
+  })
 } else {
   cat("No virulence data available.")
 }
 
 
-# print table:
 if (!is.null(vir)) {
   vir_dt <- DT::datatable(
     head(vir, 100),
@@ -1279,11 +1262,8 @@ if (!is.null(vir)) {
 if (!is.null(params$sample_data$value$amr)) {
   tryCatch({
     amr <- params$sample_data$value$amr
-    # firstly, identify columns that should be excluded from visualisation.
     exclude_cols <- c()
-    # some common metadata column patterns for exclusion:
     meta_patterns <- c("genome.*name", "genome.*id", "library.*version", "version", "name", "id", "Genome Name", "Genome ID", "Library Version", "Version", "genome.name", "genome.id", "library.version", "Genome.Name", "Genome.Id", "Library.Version")
-    # find columns that match these patterns.
     for (col in names(amr)) {
       if (any(sapply(meta_patterns, function(pattern) grepl(pattern, col, ignore.case = TRUE)))) {
         exclude_cols <- c(exclude_cols, col)
@@ -1334,15 +1314,48 @@ if (!is.null(params$sample_data$value$amr)) {
         TRUE ~ NA_real_
       )
     }
-    # convert -> matrix.
+  # convert -> matrix.
     amr_numeric <- as.matrix(amr_numeric)
-      # create heatmap.
+    present_vals    <- sort(unique(as.vector(amr_numeric[!is.na(amr_numeric)])))
+    has_resistant   <- 2 %in% present_vals
+    has_intermediate <- 1 %in% present_vals
+    has_not_found   <- 0 %in% present_vals
+    if (has_resistant && has_intermediate && has_not_found) {
+      hm_colours <- c("#e0e0e0", "#ffd700", "#d32f2f")
+      hm_limits <- c(0, 2)
+      override_colour <- NULL
+    } else if (has_resistant && has_intermediate) {
+      hm_colours <- c("#ffd700", "#d32f2f")
+      hm_limits <- c(1, 2)
+      override_colour <- NULL
+    } else if (has_resistant && has_not_found) {
+      hm_colours <- c("#e0e0e0", "#d32f2f")
+      hm_limits <- c(0, 2)
+      override_colour <- NULL
+    } else if (has_intermediate && has_not_found) {
+      hm_colours <- c("#e0e0e0", "#ffd700")
+      hm_limits <- c(0, 1)
+      override_colour <- NULL
+    } else if (has_resistant) {
+      hm_colours <- c("#e0e0e0", "#ffd700", "#d32f2f")
+      hm_limits <- c(0, 2)
+      override_colour <- "#d32f2f"
+    } else if (has_intermediate) {
+      hm_colours <- c("#e0e0e0", "#ffd700", "#d32f2f")
+      hm_limits <- c(0, 2)
+      override_colour <- "#ffd700"
+    } else {
+      hm_colours <- c("#e0e0e0", "#ffd700", "#d32f2f")
+      hm_limits <- c(0, 2)
+      override_colour <- "#e0e0e0"
+    }
     p <- heatmaply(
       amr_numeric,
       xlab = "Antibiotics",
       ylab = "Genomes",
       main = "AMR Profile",
-      colors = c("#e0e0e0", "#ffd700", "#d32f2f"),
+      colors = hm_colours,
+      limits = hm_limits,
       row_dend_left = FALSE,
       dendrogram = "none",
       showticklabels = c(TRUE, TRUE),
@@ -1350,31 +1363,30 @@ if (!is.null(params$sample_data$value$amr)) {
       hide_colorbar = TRUE,
       plot_width = NULL,
       plot_height = NULL,
-      margins = c(60, 100, 40, 120)  
+      margins = c(60, 100, 40, 120)
     )
+    if (!is.null(override_colour)) {
+      p$x$data[[1]]$colorscale <- list(c(0, override_colour), c(1, override_colour))
+    }
     # add custom legend using annotations.
     p$x$layout$annotations <- c(
       p$x$layout$annotations,
       list(
-        # title for the legend.
-        list(x = 1.02, y = 1.05, xref = "paper", yref = "paper", 
-             text = "<b>Legend</b>", showarrow = FALSE, 
+        list(x = 1.02, y = 1.05, xref = "paper", yref = "paper",
+             text = "<b>Legend</b>", showarrow = FALSE,
              xanchor = "left", font = list(size = 12)),
-        # RESISTANT - red box.
         list(x = 1.02, y = 0.95, xref = "paper", yref = "paper",
              text = "■", showarrow = FALSE, xanchor = "left",
              font = list(size = 20, color = "#d32f2f")),
         list(x = 1.05, y = 0.95, xref = "paper", yref = "paper",
              text = "Resistant", showarrow = FALSE, xanchor = "left",
              font = list(size = 11)),
-        # INTERMEDIATE - yellow box.
         list(x = 1.02, y = 0.88, xref = "paper", yref = "paper",
              text = "■", showarrow = FALSE, xanchor = "left",
              font = list(size = 20, color = "#ffd700")),
         list(x = 1.05, y = 0.88, xref = "paper", yref = "paper",
              text = "Intermediate", showarrow = FALSE, xanchor = "left",
              font = list(size = 11)),
-        # NOT FOUND - grey box.
         list(x = 1.02, y = 0.81, xref = "paper", yref = "paper",
              text = "■", showarrow = FALSE, xanchor = "left",
              font = list(size = 20, color = "#e0e0e0")),
@@ -1399,7 +1411,14 @@ if (!is.null(params$sample_data$value$amr)) {
 if (!is.null(amr)) {
   amr <- params$sample_data$value$amr %>%
     clean_names()
-  amr <- subset(amr, select = -c(genome_id, version, library_version))
+  cols_to_drop <- c("genome_id", "version", "library_version")
+  cols_to_drop <- cols_to_drop[cols_to_drop %in% names(amr)]
+  if (length(cols_to_drop) > 0) {
+    amr <- amr[, !names(amr) %in% cols_to_drop, drop = FALSE]
+  }
+  if ("genome_name" %in% names(amr)) {
+    amr <- amr %>% rename(NAME = genome_name)
+  }
   amr_dt <- DT::datatable(
     head(amr, 100),
     options = list(pageLength = 10, scrollX = TRUE),
@@ -1425,48 +1444,227 @@ if (!is.null(amr)) {
 }
 ```
 
-------------------------------------------------------------------------
 
-# AMR Single Nucleotide Polymorphisms (SNPs)
+```{r amr-concordance-header, results='asis', echo=FALSE}
+# ONLY emit the concordance section if the metadata actually contains a phenotype column AND we have genotype data to compare against. Otherwise the whole section vanishes - same pattern as the AMR SNPs / Genes sections below...
+.amr_data       <- params$sample_data$value$amr
+.metadata_df    <- params$metadata
+.pheno_col_candidates <- c(
+  "amr_phenotype", "AMR_PHENOTYPE", "AMR.PHENOTYPE", "amr.phenotype",
+  "AMR PHENOTYPE", "AMR Phenotype", "amr phenotype", "Amr Phenotype",
+  "PHENOTYPE", "phenotype", "Phenotype",
+  "AMR_PROFILE", "amr_profile",
+  "resistance_profile", "RESISTANCE_PROFILE",
+  "antimicrobial_phenotype", "ANTIMICROBIAL_PHENOTYPE"
+)
+.tested_col_candidates <- c(
+  "amr_phenotype_tested", "AMR_PHENOTYPE_TESTED",
+  "AMR.PHENOTYPE.TESTED", "amr.phenotype.tested",
+  "AMR PHENOTYPE TESTED", "AMR Phenotype Tested",
+  "tested_panel", "TESTED_PANEL",
+  "phenotype_tested", "PHENOTYPE_TESTED"
+)
+.found_pheno_col  <- NULL
+.found_tested_col <- NULL
+if (!is.null(.metadata_df)) {
+  for (cn in .pheno_col_candidates) {
+    if (cn %in% names(.metadata_df)) { .found_pheno_col <- cn; break }
+  }
+  for (cn in .tested_col_candidates) {
+    if (cn %in% names(.metadata_df)) { .found_tested_col <- cn; break }
+  }
+}
+.show_concordance <- !is.null(.amr_data) &&
+                     !is.null(.metadata_df) &&
+                     !is.null(.found_pheno_col)
+if (.show_concordance) {
+  cat("\n------------------------------------------------------------------------\n\n")
+  cat("# AMR Phenotype-Genotype Concordance\n\n")
+  cat("> This section compares the AMR phenotype data supplied in the private metadata against the genotypic resistance markers detected by Pathogenwatch/Vibriowatch. Discordance is **informative, not erroneous**: a phenotype-only resistance may indicate a novel or uncharacterised resistance mechanism (or potential laboratory testing artefacts), while a genotype-only resistance may indicate a silent gene (e.g. the *catB9* note in the AMR Genes section below), potential regulatory disruption, or a potential laboratory testing artefact.\n>\n")
+  cat("> AMR_STATUS classification is unchanged - phenotype data still takes precedence where provided. The concordance assessment below is supplementary evidence intended for senior bioinformaticians and lab directors.\n\n")
+  if (is.null(.found_tested_col)) {
+    cat("> **Note on test panel:** No 'AMR_PHENOTYPE_TESTED' column was found in the metadata. The standard frontline panel (DOX, AZM, CIP) is assumed to have been tested for every isolate. Provide an 'AMR_PHENOTYPE_TESTED' column to specify per-isolate test panels for an airtight comparison.\n\n")
+  }
+}
+```
 
-> The presence/absence profile of AMR-associated sequence variants or SNPs is shown in the following heatmap and associated table. For more information about the SNPs shown below, please visit the Vibriowatch manual here - <a href="https://vibriowatch.readthedocs.io/en/latest/AMR.html" target="_blank">Vibriowatch/AMR</a>. If sample number is large (> 50), please use the interactive tools available to zoom in to particular samples of interest
+```{r amr-concordance-summary-box, results='asis', echo=FALSE, message=FALSE, warning=FALSE}
+if (exists(".show_concordance") && isTRUE(.show_concordance)) {
+  tryCatch({
+    concordance_df <- build_concordance_table(
+      amr_data   = .amr_data,
+      metadata   = .metadata_df,
+      pheno_col  = .found_pheno_col,
+      tested_col = .found_tested_col
+    )
+    if (!is.null(concordance_df) && nrow(concordance_df) > 0) {
+      # summary box (counts).
+      smry <- summarise_concordance(concordance_df)
+      if (!is.null(smry) && smry$total > 0) {
+        cat(glue::glue(
+          "<div style='background:#f0f4f8; border-left:4px solid #036A99; ",
+          "padding:12px 16px; margin:10px 0;'>",
+          "<strong>Concordance summary:</strong> ",
+          "{smry$total} phenotype-genotype antibiotic pairs evaluated across ",
+          "{smry$n_isolates} isolate(s). ",
+          "{smry$concordant} pairs ({smry$pct}%) were concordant. ",
+          "<strong>{smry$pheno_only}</strong> showed phenotype-only resistance. ",
+          "<strong>{smry$geno_only}</strong> showed genotype-only resistance. ",
+          if (smry$partial > 0) glue::glue(" {smry$partial} showed partial discordance with intermediate genotype calls.") else "",
+          "</div>\n"
+        ))
+      }
+      # discordant-rows-only table by default - users can clear the filter to see concordant rows too. This keeps the default view focused on whats actionable.
+      discordant_only <- concordance_df %>%
+        dplyr::filter(category %in% c("Phenotype-only R",
+                                      "Genotype-only R",
+                                      "Possible discordance (S/I)",
+                                      "Concordant (R/I)"))
+      display_df <- if (nrow(discordant_only) > 0) discordant_only else concordance_df
+      conc_dt <- DT::datatable(
+        display_df %>%
+          dplyr::select(Isolate = isolate, Antibiotic = full_name,
+                        Abbreviation = abbr, Class = class,
+                        `Phenotype` = phenotype_call,
+                        `Genotype`  = genotype_call,
+                        Category = category, Notes = notes),
+        options = list(
+          pageLength = 15, scrollX = TRUE,
+          dom = 'Bfrtip', buttons = c('copy', 'csv', 'excel'),
+          columnDefs = list(list(className = 'dt-center', targets = 4:6))
+        ),
+        extensions = 'Buttons',
+        rownames = FALSE,
+        caption = htmltools::tags$caption(
+          style = 'caption-side: top; text-align: left; color: #036A99; font-weight: bold;',
+          if (nrow(discordant_only) > 0)
+            "Discordant antibiotic-isolate pairs (concordant pairs hidden by default; use search to see all)"
+          else
+            "All antibiotic-isolate pairs (no discordance detected)"
+        )
+      ) %>%
+        DT::formatStyle('Category',
+          backgroundColor = DT::styleEqual(
+            c("Phenotype-only R", "Genotype-only R",
+              "Possible discordance (S/I)", "Concordant (R/I)"),
+            c("#ffe5e5",          "#fff3cd",
+              "#fff3cd",          "#e8f4f8")
+          )
+        ) %>%
+        DT::formatStyle('Phenotype',
+          backgroundColor = DT::styleEqual(c("R", "S", "NT"),
+                                           c("#f8d7da", "#d4edda", "#e9ecef"))
+        ) %>%
+        DT::formatStyle('Genotype',
+          backgroundColor = DT::styleEqual(
+            c("Resistant", "Intermediate", "Not found", "Absent from panel"),
+            c("#f8d7da",   "#fff3cd",      "#d4edda",   "#e9ecef")
+          )
+        )
+      htmltools::browsable(
+        htmltools::tagList(
+          tags$div(class = "panel panel-default",
+            tags$div(class = "panel-heading", role = "tab", id = "headingConc",
+              tags$h4(class = "panel-title",
+                tags$a("📋 Phenotype-Genotype Concordance Table (click to expand)",
+                       "data-toggle" = "collapse",
+                       href = "#collapseConc",
+                       `aria-expanded` = "true",
+                       `aria-controls` = "collapseConc")
+              )
+            ),
+            tags$div(id = "collapseConc", class = "panel-collapse collapse in",
+                     role = "tabpanel", `aria-labelledby` = "headingConc",
+              tags$div(class = "panel-body", conc_dt)
+            )
+          )
+        )
+      )
+    } else {
+      cat("Concordance table could not be built - check that the AMR data and ",
+          "metadata share an isolate-name column and that the phenotype field ",
+          "contains recognised antibiotic abbreviations.\n")
+    }
+  }, error = function(e) {
+    message("Error building concordance table: ", e$message)
+    cat("Unable to compute phenotype-genotype concordance due to an error: ",
+        e$message, "\n")
+  })
+}
+```
+
+
+```{r amr-snps-section-header, results='asis', echo=FALSE}
+if (!is.null(params$sample_data$value$snp_data)) {
+  cat("\n------------------------------------------------------------------------\n\n")
+  cat("# AMR Single Nucleotide Polymorphisms (SNPs)\n\n")
+  cat("> The presence/absence profile of AMR-associated sequence variants or SNPs is shown in the following heatmap and associated table. For more information about the SNPs shown below, please visit the Vibriowatch manual here - <a href=\"https://vibriowatch.readthedocs.io/en/latest/AMR.html\" target=\"_blank\">Vibriowatch/AMR</a>. If sample number is large (> 50), please use the interactive tools available to zoom in to particular samples of interest.\n\n")
+}
+```
 
 ```{r interactive-amr-snps, echo=FALSE, message=FALSE, warning=FALSE, fig.width=12, fig.height=10}
-# load in data & create heatmap:
 if (!is.null(params$sample_data$value$snp_data)) {
   tryCatch({
     snp_data <- params$sample_data$value$snp_data
-    # find name column.
     name_col <- NULL
     for (pattern in c("NAME", "name", "Genome.Name", "Genome Name", "genome.name")) {
-      if (pattern %in% names(snp_data)) {
-        name_col <- pattern
-        break
-      }
+      if (pattern %in% names(snp_data)) { name_col <- pattern; break }
     }
-    # ff theres no name column found, use first column.
-    if (is.null(name_col)) {
-      name_col <- names(snp_data)[1]
-    }
-    # clean data & create matrix.
+    if (is.null(name_col)) name_col <- names(snp_data)[1]
     snps_clean <- snp_data %>%
       select(all_of(name_col), everything()) %>%
       column_to_rownames(var = name_col)
-    # convert to numeric (1 = Present, 0 = Absent).
     snps_numeric <- snps_clean %>%
-      mutate_all(~ as.numeric(.)) %>%
+      mutate_all(~ case_when(
+        toupper(.) == "RESISTANCE"  ~ 2,
+        toupper(.) == "CONTRIBUTES" ~ 1,
+        toupper(.) == "NOT_FOUND"   ~ 0,
+        TRUE ~ NA_real_
+      )) %>%
       as.matrix()
-    # check if all the values are identical.
-    all_same <- length(unique(as.vector(snps_numeric))) == 1
-    single_value <- if (all_same) unique(as.vector(snps_numeric))[1] else NULL
-    # create heatmap using exact same way as AMR Profile.
+    present_vals    <- sort(unique(as.vector(snps_numeric[!is.na(snps_numeric)])))
+    has_resistance  <- 2 %in% present_vals
+    has_contributes <- 1 %in% present_vals
+    has_not_found   <- 0 %in% present_vals
+    if (has_resistance && has_contributes && has_not_found) {
+      hm_colours <- c("#e0e0e0", "#2EF2DC", "#1D1178")
+      hm_limits <- c(0, 2)
+      override_colour <- NULL
+    } else if (has_resistance && has_contributes) {
+      hm_colours <- c("#2EF2DC", "#1D1178")
+      hm_limits <- c(1, 2)
+      override_colour <- NULL
+    } else if (has_resistance && has_not_found) {
+      hm_colours <- c("#e0e0e0", "#1D1178")
+      hm_limits <- c(0, 2)
+      override_colour <- NULL
+    } else if (has_contributes && has_not_found) {
+      hm_colours <- c("#e0e0e0", "#2EF2DC")
+      hm_limits <- c(0, 1)
+      override_colour <- NULL
+    } else if (has_resistance) {
+      # Single value - zmin==zmax would break plotly, use override instead....
+      hm_colours <- c("#e0e0e0", "#2EF2DC", "#1D1178")
+      hm_limits <- c(0, 2)
+      override_colour <- "#1D1178"
+    } else if (has_contributes) {
+      # Same..
+      hm_colours <- c("#e0e0e0", "#2EF2DC", "#1D1178")
+      hm_limits <- c(0, 2)
+      override_colour <- "#2EF2DC"
+    } else {
+      # Same...
+      hm_colours <- c("#e0e0e0", "#2EF2DC", "#1D1178")
+      hm_limits <- c(0, 2)
+      override_colour <- "#e0e0e0"
+    }
     p <- heatmaply(
       snps_numeric,
       xlab = "AMR-Associated SNPs",
       ylab = "Isolates",
-      main = "Presence/Absence of AMR-Associated SNPs",
-      colors = c("#e0e0e0", "#d32f2f"),
-      limits = c(0, 1),
+      main = "AMR SNP Variant Profile",
+      colors = hm_colours,
+      limits = hm_limits,
       row_dend_left = FALSE,
       dendrogram = "none",
       showticklabels = c(TRUE, TRUE),
@@ -1474,41 +1672,39 @@ if (!is.null(params$sample_data$value$snp_data)) {
       hide_colorbar = TRUE,
       plot_width = NULL,
       plot_height = NULL,
-      scale = "none",
       margins = c(100, 50, 50, 120)
     )
-    #  a fix for the colour issue when all values are the same.
-    if (all_same && !is.null(single_value)) {
-      # directly set the fill colour for all heatmap cells.
-      correct_color <- if (single_value == 1) "#d32f2f" else "#e0e0e0"
-      p$x$data[[1]]$colorscale <- list(c(0, correct_color), c(1, correct_color))
+    # For single-value datasets, directly override the colorscale on the plotly trace .
+    if (!is.null(override_colour)) {
+      p$x$data[[1]]$colorscale <- list(c(0, override_colour), c(1, override_colour))
     }
-    # adding a custom legend.
     p$x$layout$annotations <- c(
       p$x$layout$annotations,
       list(
-        # legend title.
-        list(x = 1.02, y = 1.05, xref = "paper", yref = "paper", 
-             text = "<b>Legend</b>", showarrow = FALSE, 
+        list(x = 1.02, y = 1.05, xref = "paper", yref = "paper",
+             text = "<b>Legend</b>", showarrow = FALSE,
              xanchor = "left", font = list(size = 12)),
-        # PRESENT - red box.
         list(x = 1.02, y = 0.95, xref = "paper", yref = "paper",
-             text = "■ ", showarrow = FALSE, xanchor = "left",
-             font = list(size = 20, color = "#d32f2f")),
+             text = "■", showarrow = FALSE, xanchor = "left",
+             font = list(size = 20, color = "#1D1178")),
         list(x = 1.05, y = 0.95, xref = "paper", yref = "paper",
-             text = "Present", showarrow = FALSE, xanchor = "left",
+             text = "Resistance", showarrow = FALSE, xanchor = "left",
              font = list(size = 11)),
-        # ABSENT - grey box.
         list(x = 1.02, y = 0.88, xref = "paper", yref = "paper",
-             text = "■ ", showarrow = FALSE, xanchor = "left",
-             font = list(size = 20, color = "#e0e0e0")),
+             text = "■", showarrow = FALSE, xanchor = "left",
+             font = list(size = 20, color = "#2EF2DC")),
         list(x = 1.05, y = 0.88, xref = "paper", yref = "paper",
-             text = "Absent", showarrow = FALSE, xanchor = "left",
+             text = "Contributes", showarrow = FALSE, xanchor = "left",
+             font = list(size = 11)),
+        list(x = 1.02, y = 0.81, xref = "paper", yref = "paper",
+             text = "■", showarrow = FALSE, xanchor = "left",
+             font = list(size = 20, color = "#e0e0e0")),
+        list(x = 1.05, y = 0.81, xref = "paper", yref = "paper",
+             text = "Not found", showarrow = FALSE, xanchor = "left",
              font = list(size = 11))
       )
     )
     p
-  # FALLBACK. 
   }, error = function(e) {
     message("Error in AMR SNPs heatmap creation: ", e$message)
     cat("Unable to create AMR SNPs heatmap due to an error: ", e$message, "\n")
@@ -1520,6 +1716,7 @@ if (!is.null(params$sample_data$value$snp_data)) {
 
 ```{r amr-snp-table, results='asis', echo=FALSE, message=FALSE, warning=FALSE}
 # TABLE:
+snp_data <- params$sample_data$value$snp_data
 if (!is.null(snp_data)) {
   snp_data_dt <- DT::datatable(
     head(snp_data, 100),
@@ -1546,51 +1743,77 @@ if (!is.null(snp_data)) {
 }
 ```
 
-------------------------------------------------------------------------
 
-# AMR genes
 
-> The presence/absence profile of key AMR-associated genes is shown in the following heatmap and associated drop-down table. It is important to note that the list of AMR-associated genes shown here is **non-exhaustive**. Pathogenwatch only displays the genes for which a hit for each gene has been detected in at least one of the analysis isolates. For more information about some of the AMR genes present below, please visit the Vibriowatch manual here - <a href="https://vibriowatch.readthedocs.io/en/latest/AMR.html" target="_blank">Vibriowatch/AMR</a>. If sample number is large (> 50), please use the interactive tools available to zoom in to particular samples of interest.
->
-> **NOTE:** Beware of *catB9*. *catB9* encodes a chloramphenicol acetyltransferase enzyme. Historically, The acquisition of this gene has been observed to render *V. cholerae* resistant to chloramphenicol. However, recent evidence suggests that the presence of this gene alone does NOT confer resistant to chloramphenical. Studies by Sjölund-Karlsson et al. and Kaas et al. found that their isolates from Haiti and Camaroon (2010) respectively harboured both *catB9* and *floR* (*floR* encodes for co-resistance to both chloramphenicol and florfenicol), but displayed a susceptible phenotypic resistance profile [3][4]. Additionally a study by Siriphap et al., in Thailand in 2017, confirmed these observations [5]. This theory was solidified in F.X. Weill's paper 'Genomic history of the seventh pandemic of cholera in Africa' where it is stated that "This gene, located in the super integron of *V. cholerae*, was previously found to be a silent chloramphenicol acetyl transferase gene [6]. It should not, therefore, be considered responsible for chloramphenicol resistance when identified in whole-genome sequences of *V. cholerae* El Tor isolates." These findings highlight the need for additional antibiotic susceptibility testing in the laboratory for all isolates-of-concern in order to give confidence to all genotypical findings.
-
+```{r amr-genes-section-header, results='asis', echo=FALSE}
+if (!is.null(params$sample_data$value$amr_genes)) {
+  cat("\n------------------------------------------------------------------------\n\n")
+  cat("# AMR genes\n\n")
+  cat("> The presence/absence profile of key AMR-associated genes is shown in the following heatmap and associated drop-down table. It is important to note that the list of AMR-associated genes shown here is **non-exhaustive**. Pathogenwatch only displays the genes for which a hit for each gene has been detected in at least one of the analysis isolates. For more information about some of the AMR genes present below, please visit the Vibriowatch manual here - <a href=\"https://vibriowatch.readthedocs.io/en/latest/AMR.html\" target=\"_blank\">Vibriowatch/AMR</a>. If sample number is large (> 50), please use the interactive tools available to zoom in to particular samples of interest.\n>\n")
+  cat("> **NOTE:** Beware of *catB9*. *catB9* encodes a chloramphenicol acetyltransferase enzyme. Historically, the acquisition of this gene has been observed to render *V. cholerae* resistant to chloramphenicol. However, recent evidence suggests that the presence of this gene alone does NOT confer resistance to chloramphenicol. Studies by Sjölund-Karlsson et al. and Kaas et al. found that their isolates from Haiti and Cameroon (2010) respectively harboured both *catB9* and *floR* (*floR* encodes for co-resistance to both chloramphenicol and florfenicol), but displayed a susceptible phenotypic resistance profile [3][4]. Additionally a study by Siriphap et al. in Thailand in 2017 confirmed these observations [5]. This theory was solidified in F.X. Weill's paper 'Genomic history of the seventh pandemic of cholera in Africa', where it is stated that \"This gene, located in the super integron of *V. cholerae*, was previously found to be a silent chloramphenicol acetyl transferase gene [6]. It should not, therefore, be considered responsible for chloramphenicol resistance when identified in whole-genome sequences of *V. cholerae* El Tor isolates.\" These findings highlight the need for additional antibiotic susceptibility testing in the laboratory for all isolates-of-concern in order to give confidence to all genotypical findings.\n\n")
+}
+```
 
 ```{r interactive-amr-genes, echo=FALSE, message=FALSE, warning=FALSE, fig.width=12, fig.height=10}
-# load in data & create heatmap:
 if (!is.null(params$sample_data$value$amr_genes)) {
   tryCatch({
     amr_genes <- params$sample_data$value$amr_genes
-    # finding name column
     name_col <- NULL
     for (pattern in c("NAME", "name", "Genome.Name", "Genome Name", "genome.name")) {
-      if (pattern %in% names(amr_genes)) {
-        name_col <- pattern
-        break
-      }
+      if (pattern %in% names(amr_genes)) { name_col <- pattern; break }
     }
-    # if theres no name column found, use the first column.
-    if (is.null(name_col)) {
-      name_col <- names(amr_genes)[1]
-    }
-    # clean data & create matrix.
+    if (is.null(name_col)) name_col <- names(amr_genes)[1]
     genes_clean <- amr_genes %>%
       select(all_of(name_col), everything()) %>%
       column_to_rownames(var = name_col)
-    # convert to numeric (1 = Present, 0 = Absent).
     genes_numeric <- genes_clean %>%
-      mutate_all(~ as.numeric(.)) %>%
+      mutate_all(~ case_when(
+        toupper(.) == "RESISTANCE"  ~ 2,
+        toupper(.) == "CONTRIBUTES" ~ 1,
+        toupper(.) == "NOT_FOUND"   ~ 0,
+        TRUE ~ NA_real_
+      )) %>%
       as.matrix()
-    # check if all the values are identical.
-    all_same <- length(unique(as.vector(genes_numeric))) == 1
-    single_value <- if (all_same) unique(as.vector(genes_numeric))[1] else NULL
-    # create heatmap using exact same way as AMR Profile.
+    present_vals    <- sort(unique(as.vector(genes_numeric[!is.na(genes_numeric)])))
+    has_resistance  <- 2 %in% present_vals
+    has_contributes <- 1 %in% present_vals
+    has_not_found   <- 0 %in% present_vals
+    if (has_resistance && has_contributes && has_not_found) {
+      hm_colours <- c("#e0e0e0", "#2EF2DC", "#1D1178")
+      hm_limits <- c(0, 2)
+      override_colour <- NULL
+    } else if (has_resistance && has_contributes) {
+      hm_colours <- c("#2EF2DC", "#1D1178")
+      hm_limits <- c(1, 2)
+      override_colour <- NULL
+    } else if (has_resistance && has_not_found) {
+      hm_colours <- c("#e0e0e0", "#1D1178")
+      hm_limits <- c(0, 2)
+      override_colour <- NULL
+    } else if (has_contributes && has_not_found) {
+      hm_colours <- c("#e0e0e0", "#2EF2DC")
+      hm_limits <- c(0, 1)
+      override_colour <- NULL
+    } else if (has_resistance) {
+      hm_colours <- c("#e0e0e0", "#2EF2DC", "#1D1178")
+      hm_limits <- c(0, 2)
+      override_colour <- "#1D1178"
+    } else if (has_contributes) {
+      hm_colours <- c("#e0e0e0", "#2EF2DC", "#1D1178")
+      hm_limits <- c(0, 2)
+      override_colour <- "#2EF2DC"
+    } else {
+      hm_colours <- c("#e0e0e0", "#2EF2DC", "#1D1178")
+      hm_limits <- c(0, 2)
+      override_colour <- "#e0e0e0"
+    }
     p <- heatmaply(
       genes_numeric,
       xlab = "AMR Genes",
       ylab = "Isolates",
-      main = "Presence/Absence of AMR-Associated Genes",
-      colors = c("#e0e0e0", "#d32f2f"),
-      limits = c(0, 1),
+      main = "AMR Gene Profile",
+      colors = hm_colours,
+      limits = hm_limits,
       row_dend_left = FALSE,
       dendrogram = "none",
       showticklabels = c(TRUE, TRUE),
@@ -1598,41 +1821,38 @@ if (!is.null(params$sample_data$value$amr_genes)) {
       hide_colorbar = TRUE,
       plot_width = NULL,
       plot_height = NULL,
-      scale = "none",
       margins = c(100, 50, 50, 120)
     )
-    # same fix for the colour issue when all values are the same.
-    if (all_same && !is.null(single_value)) {
-      # directly set fill colour for all heatmap cells.
-      correct_color <- if (single_value == 1) "#d32f2f" else "#e0e0e0"
-      p$x$data[[1]]$colorscale <- list(c(0, correct_color), c(1, correct_color))
+    if (!is.null(override_colour)) {
+      p$x$data[[1]]$colorscale <- list(c(0, override_colour), c(1, override_colour))
     }
-    # add custom legend.
     p$x$layout$annotations <- c(
       p$x$layout$annotations,
       list(
-        # legend title.
-        list(x = 1.02, y = 1.05, xref = "paper", yref = "paper", 
-             text = "<b>Legend</b>", showarrow = FALSE, 
+        list(x = 1.02, y = 1.05, xref = "paper", yref = "paper",
+             text = "<b>Legend</b>", showarrow = FALSE,
              xanchor = "left", font = list(size = 12)),
-        # PRESENT - red box.
         list(x = 1.02, y = 0.95, xref = "paper", yref = "paper",
-             text = "■ ", showarrow = FALSE, xanchor = "left",
-             font = list(size = 20, color = "#d32f2f")),
+             text = "■", showarrow = FALSE, xanchor = "left",
+             font = list(size = 20, color = "#1D1178")),
         list(x = 1.05, y = 0.95, xref = "paper", yref = "paper",
-             text = "Present", showarrow = FALSE, xanchor = "left",
+             text = "Resistance", showarrow = FALSE, xanchor = "left",
              font = list(size = 11)),
-        # ABSENT - grey box.
         list(x = 1.02, y = 0.88, xref = "paper", yref = "paper",
-             text = "■ ", showarrow = FALSE, xanchor = "left",
-             font = list(size = 20, color = "#e0e0e0")),
+             text = "■", showarrow = FALSE, xanchor = "left",
+             font = list(size = 20, color = "#2EF2DC")),
         list(x = 1.05, y = 0.88, xref = "paper", yref = "paper",
-             text = "Absent", showarrow = FALSE, xanchor = "left",
+             text = "Contributes", showarrow = FALSE, xanchor = "left",
+             font = list(size = 11)),
+        list(x = 1.02, y = 0.81, xref = "paper", yref = "paper",
+             text = "■", showarrow = FALSE, xanchor = "left",
+             font = list(size = 20, color = "#e0e0e0")),
+        list(x = 1.05, y = 0.81, xref = "paper", yref = "paper",
+             text = "Not found", showarrow = FALSE, xanchor = "left",
              font = list(size = 11))
       )
     )
     p
-  # FALLBACK. 
   }, error = function(e) {
     message("Error in AMR genes heatmap creation: ", e$message)
     cat("Unable to create AMR genes heatmap due to an error: ", e$message, "\n")
@@ -1644,8 +1864,9 @@ if (!is.null(params$sample_data$value$amr_genes)) {
 
 ```{r amr-gene-table, results='asis', echo=FALSE, message=FALSE, warning=FALSE}
 # TABLE:
+amr_genes <- params$sample_data$value$amr_genes
 if (!is.null(amr_genes)) {
-  amr_gene_dt <- DT::datatable(
+  amr_genes_dt <- DT::datatable(
     head(amr_genes, 100),
     options = list(pageLength = 10, scrollX = TRUE),
     caption = 'AMR Gene Table'
@@ -1660,7 +1881,7 @@ if (!is.null(amr_genes)) {
           )
         ),
         tags$div(id = "collapseAMRgene", class = "panel-collapse collapse", role = "tabpanel", `aria-labelledby` = "headingAMRgenedata",
-          tags$div(class = "panel-body", amr_gene_dt)
+          tags$div(class = "panel-body", amr_genes_dt)
         )
       )
     )
@@ -1676,11 +1897,11 @@ if (!is.null(amr_genes)) {
 
 > This tree was generated by Pathogenwatch. Pathogenwatch generates its .nwk (Newick) tree files using a combination of core genome distance calculations and a neighbor-joining algorithm. First, a core genome alignment is created for the selected genomes. Then, a distance matrix is calculated based on the number of differences normalised by the percentage of core genome matched (this is shown in the score matrix above). Finally, the neighbor-joining algorithm is applied to this distance matrix to construct the tree, which is then midpoint rooted. For more information on how this tree was created, please visit <a href="https://cgps.gitbook.io/pathogenwatch/technical-descriptions/core-genome-tree" target="_blank">Pathogenwatch/core-genome-tree</a>. 
 >
-> To generate this tree, one of two methods was chosen. One of the analysis isolates may have been analysed for its core genome clustering via cgMLST. A suitable clustering threshold was selected by clicking on the chart in the single genome report, including enough isolates to incorporate all of the analysis isolates as well as the isolates' closest relatives within the Vibriowatch database. From here, a collection of genomically similar contextual isolates may have been generated from genome clusters at the chosen threshold. If a suitable clustering threshold was unavailable, the user may have chosen the second method and created a custom collection with their own selectively chosen contextual isolates. The resulting tree (.nwk) and metadata table (.csv) for either approach were downloaded from Pathogenwatch for visualisation here. Analysis isolates are presented in yellow tree tips, whereas contextual isolates are presented as blue tips. Branches are coloured per isolation location, and a colour block indicating year of isolation can be seen adjacent to the tree. The scale bar at the base of the tree is based on SNP distance.
+> To generate this tree, one of two methods was chosen. One of the analysis isolates may have been analysed for its core genome clustering via cgMLST. A suitable clustering threshold was selected by clicking on the chart in the single genome report, including enough isolates to incorporate all of the analysis isolates as well as the isolates' closest relatives within the Vibriowatch database. From here, a collection of genetically similar contextual isolates may have been generated from genome clusters at the chosen threshold. A user may also have chosen the second method and created a custom collection with their own selectively chosen contextual isolates. The resulting tree (.nwk) and metadata table (.csv) for either approach were downloaded from Pathogenwatch for visualisation here. Analysis isolates are presented in yellow tree tips, whereas contextual isolates are presented as blue tips. Branches are coloured per isolation location, and a colour block indicating year of isolation can be seen adjacent to the tree. The scale bar at the base of the tree is based on SNP distance.
 >
-> It is important to note here that clinical isolates are the recommended option for building this tree. As the 7PET lineage is highly clonal, they have a much smaller SNP distance between themselves and other isolates already present in the database, allowing for more accurate sublineage determination and additional transmission analyses. Environmental samples that are non-7PET can be highly genetically diverse, and so they can obscure the relationships between clinical 7PET isolates in a phylogenetic tree which, in turn, results in 7PET isolates being represented as a single vertical line in the tree. 
+> It is important to note here that clinical isolates are the recommended option for building this tree. As the 7PET lineage is highly clonal, they have a much smaller SNP distance between themselves and other isolates already present in the database, allowing for more accurate sublineage determination. Environmental samples that are non-7PET can be highly genetically diverse, and so can obscure the relationships between clinical 7PET isolates in a phylogenetic tree which, in turn, results in 7PET isolates being represented as a single vertical line in the tree.
 >
-> **⚠️ Interpreting SNP Distances in 7PET Isolates:** The *V. cholerae* 7PET lineage is highly clonal, with isolates from the same outbreak typically differing by 0-20 SNPs, and isolates from the same transmission chain within a few years differing by 20-50 SNPs (see SNP distance interpretation guidance below the map). **If your 7PET isolates show median pairwise SNP distances ≥104 SNPs despite epidemiological links or temporal/geographic proximity, this may indicate sequencing quality issues rather than true genetic divergence.** This is particularly common in long-read assemblies (e.g., Oxford Nanopore), which can have excellent traditional assembly metrics (N50, contig count) but may harbour high per-base error rates that introduce spurious SNPs. Examine the tree carefully: unusually long branches or inconsistencies between the phylogenetic clustering and epidemiological data may potentially suggest systematic sequencing errors. If such patterns are observed, consider re-sequencing problematic samples using short-read technology (e.g., Illumina) or validating key phylogenetic inferences through independent methods before drawing conclusions. The 7PET lineage SNP matrix table (shown below) incorporates all isolates predicted to be 7PET lineage (PopPUNK cluster 1) - this may include all isolates within the dataset or else may only include a subset. This table displays the pairwise SNP difference between each of the 7PET isolates within the dataset. 7PET isolates with a SNP difference of ≥104 between themselves and another 7PET isolate will be flagged in red for easy identification. The SNP matrix table for all samples, including 7PET and non-7PET isolates, is shown below the map in the Geographic Distribution & Genetic Relatedness section.
+> **⚠️ Interpreting SNP Distances in 7PET Isolates:** The *V. cholerae* 7PET lineage is highly clonal, with isolates from the same outbreak typically differing by 0-20 SNPs, and isolates from the same transmission chain within a few years differing by 20-50 SNPs (see SNP distance interpretation guidance below the map). **If your 7PET isolates show median pairwise SNP distances ≥ 104 SNPs despite epidemiological links or temporal/geographic proximity, this may indicate sequencing quality issues rather than true genetic divergence.** Please examine the tree carefully: unusually long branches or inconsistencies between the phylogenetic clustering and epidemiological data may potentially suggest systematic sequencing errors. The 7PET lineage SNP matrix table (shown below) incorporates all isolates predicted to be 7PET lineage (PopPUNK cluster 1) - this may include all isolates within the dataset or else may only include a subset. This table displays the pairwise SNP difference between each of the 7PET isolates within the dataset. 7PET isolates with a SNP difference of ≥ 104 between themselves and another 7PET isolate will be flagged in red for easy identification. The SNP matrix table for all samples, including 7PET and non-7PET isolates, is shown below the map in the Geographic Distribution & Genetic Relatedness section.
 
 ```{r phylo-helper-functions, echo=FALSE}
 # helper function to find column names (used by multiple phylo chunks):
@@ -1861,238 +2082,272 @@ if (!is.null(params$metadata) && !is.null(params$tree_metadata)) {
 
 
 ```{r phylo-tree, echo=FALSE, message=FALSE, warning=FALSE, fig.width=9, fig.height=8}
-# load in data from params:
+# Troubleshooted (Using Claude model Opus 4.7) following Pathogenwatch update (06/05/2026)
+
 tree <- params$tree_data
-df_metadata <- params$metadata %>% 
-  clean_names() %>%
+df_metadata  <- params$metadata %>%
+  prepare_metadata_for_report() %>%
   add_parsed_dates()
-
-
 tree_metadata <- params$tree_metadata %>%
-  clean_names()
+  clean_names()   
+tree_metadata <- tree_metadata[, !duplicated(names(tree_metadata))]
 
 
-# get target isolates (using helper function from earlier).
-target_isolates <- get_target_isolates(df_metadata)
+# --- identify the key columns in tree_metadata -----------------------
+tree_id_col <- find_column(tree_metadata,c("genome_id", "Genome ID", "genome.id"))
+tree_name_col <- find_column(tree_metadata, c("genome_name", "Genome Name", "genome.name", "name", "NAME"))
 
 
-# find location/country column in study metadata.
-location_col_study <- find_column(df_metadata, c("country", "COUNTRY", "isolation", "ISOLATION", "location", "LOCATION"))
-location_col_tree <- find_column(tree_metadata, c("isolation", "ISOLATION", "country", "COUNTRY", "location", "LOCATION"))
-
-
-# update isolation / location information (if columns exist).
-if (!is.null(location_col_study) && !is.null(location_col_tree) && length(target_isolates) > 0) {
-  # create a lookup for study isolate locations.
-  study_location_lookup <- setNames(df_metadata[[location_col_study]], target_isolates)
-  tree_metadata <- tree_metadata %>%
-    mutate(
-      !!location_col_tree := case_when(
-        name %in% target_isolates & !is.na(study_location_lookup[name]) ~ study_location_lookup[name],
-        TRUE ~ .data[[location_col_tree]]
-      )
-    )
+# In the new format there is no separate Genome ID - "name" is the tip label itself. Promote it to serve as the tip ID column so the rest of the tree code works unchanged.
+if (is.null(tree_id_col) && !is.null(tree_name_col)) {
+  message("No Genome ID column found - using '", tree_name_col, "' as tree tip ID (new Metadata.csv format, v.80+)")
+  tree_id_col <- tree_name_col
 }
 
 
-# standardise location column name to 'isolation' for consistency.
-if (!is.null(location_col_tree) && location_col_tree != "isolation") {
-  tree_metadata <- tree_metadata %>%
-    rename(isolation = !!sym(location_col_tree))
-} else if (is.null(location_col_tree)) {
-  tree_metadata$isolation <- "Unknown"
-}
+message("tree_id_col   = ", tree_id_col)
+message("tree_name_col = ", tree_name_col)
 
 
-# handle date info.
-# find the date column in study metadata.
-date_col_study <- find_column(df_metadata, c("date", "DATE", "Date", "collection_date", "COLLECTION_DATE", "year", "YEAR"))
-if (!is.null(date_col_study)) {
-  df_metadata <- add_parsed_dates(df_metadata, date_col_study)
+if (is.null(tree_id_col)) {
+  cat("Cannot render tree: tree metadata does not contain a name or Genome ID column to match tree tip labels.")
 } else {
-  df_metadata$parsed_date <- as.Date(NA)
-}
-
-
-# for tree metadata, search for date columns in the priority order -
-# Priority: DATE (normal), DATE.1 (fallback for duplicate columns), then other variants...
-tree_date_col <- find_column(tree_metadata, c("DATE", "date", "Date", 
-                                               "DATE.1", "date.1",
-                                               "collection_date", "COLLECTION_DATE", 
-                                               "year", "YEAR"))
-if (!is.null(tree_date_col)) {
-  tree_metadata <- add_parsed_dates(tree_metadata, tree_date_col)
-} else {
-  tree_metadata$parsed_date <- as.Date(NA)
-}
-
-
-# merge study isolate dates into tree metadata for target isolates.
-if (length(target_isolates) > 0 && "parsed_date" %in% names(df_metadata)) {
-  study_parsed_date_lookup <- setNames(df_metadata$parsed_date, target_isolates)
+  # Rename the tip ID column to 'tree_tip_id' as the canonical join key throughout.
   tree_metadata <- tree_metadata %>%
-    mutate(
-      parsed_date = case_when(
-        name %in% target_isolates & !is.na(study_parsed_date_lookup[name]) ~ study_parsed_date_lookup[name],
-        TRUE ~ parsed_date
-      )
-    )
-}
-
-
-# creating a simple date column for visualisation (YEAR ONLY).
-if ("parsed_date" %in% names(tree_metadata)) {
-  tree_metadata <- tree_metadata %>%
-    mutate(date = case_when(
-      !is.na(parsed_date) ~ format(parsed_date, "%Y"),
-      TRUE ~ "Unknown"
-    ))
-} else {
-  tree_metadata$date <- "Unknown"
-}
-
-
-# sorting out source info.
-source_col_study <- find_column(df_metadata, c("source", "SOURCE", "Source", "isolation_source", "ISOLATION_SOURCE"))
-if (!is.null(source_col_study) && length(target_isolates) > 0) {
-  # create a lookup for study isolate sources.
-  study_source_lookup <- setNames(df_metadata[[source_col_study]], target_isolates)
-  # add source_detailed column to tree_metadata (if it doesnt exist).
-  if (!"source_detailed" %in% names(tree_metadata)) {
-    tree_metadata$source_detailed <- NA_character_
+    rename(tree_tip_id = !!sym(tree_id_col))
+  if (!is.null(tree_name_col) &&
+      tree_name_col != tree_id_col &&
+      tree_name_col %in% names(tree_metadata) &&
+      !"genome_name" %in% names(tree_metadata)) {
+    tree_metadata <- tree_metadata %>%
+      rename(genome_name = !!sym(tree_name_col))
   }
-  # merge study isolate source info into tree_metadata.
-  tree_metadata <- tree_metadata %>%
-    mutate(
-      source_detailed = case_when(
-        name %in% target_isolates & !is.na(study_source_lookup[name]) ~ study_source_lookup[name],
-        TRUE ~ source_detailed  # keeps existing source_detailed values for contextual isolates!!!
-      )
-    )
-  message(paste("Merged source information for", sum(target_isolates %in% names(study_source_lookup)), "study isolates"))
-}
-
-
-# locate additional tooltip columns.
-source_col <- find_column(tree_metadata, c("source_detailed", "SOURCE_DETAILED", "source (detailed)", "SOURCE (DETAILED)", "source", "SOURCE", "isolation_source", "ISOLATION_SOURCE"))
-amr_col <- find_column(tree_metadata, c("amr_phenotype", "AMR_PHENOTYPE", "amr phenotype", "AMR PHENOTYPE", "amr", "AMR", "resistance", "RESISTANCE"))
-
-
-# deduplicate metadata.
-tree_metadata <- tree_metadata %>%
-  mutate(non_na_count = rowSums(!is.na(.))) %>%
-  group_by(name) %>%
-  slice_max(order_by = non_na_count, n = 1, with_ties = FALSE) %>%
-  ungroup() %>%
-  select(-non_na_count)
-
-
-# check if tree & tree_metadata are valid before proceeding...
-if (is.null(tree) || is.null(tree_metadata) || is.null(df_metadata) || length(target_isolates) == 0) {
-  cat("Insufficient data to create the phylogenetic tree. Required data: tree file, tree metadata, and isolate metadata with identifiable isolate names.")
-} else {
-  # drop samples that are in the tree but not in metadata.
-  samples_to_drop <- setdiff(tree$tip.label, tree_metadata$name)
-  if (length(samples_to_drop) > 0) {
-    tree <- drop.tip(tree, samples_to_drop)
+  if (!"genome_name" %in% names(tree_metadata)) {
+    tree_metadata <- tree_metadata %>%
+      mutate(genome_name = tree_tip_id)
   }
-  # build tooltip ~dynamically~ based on available columns.
-  tree_metadata <- tree_metadata %>%
-    rename(label = name) %>%
-    mutate(
-      highlight = if_else(label %in% target_isolates, "Study Isolate", "Contextual Isolate"),
-      tooltip = paste0(
-        "Isolate: ", label, "<br>",
-        "Location: ", isolation, "<br>",
-        "Year: ", date, "<br>",
-        if (!is.null(source_col) && source_col %in% names(.)) paste0("Source: ", .data[[source_col]], "<br>") else "",
-        if (!is.null(amr_col) && amr_col %in% names(.)) paste0("AMR Phenotype: ", .data[[amr_col]]) else ""
-      ),
-      date = as.factor(ifelse(is.na(date) | date == "", "Unknown", date)),
-      isolation = as.factor(ifelse(is.na(isolation) | isolation == "", "Unknown", isolation))
+  # --- identify study isolates (target_isolates) ----------------------
+  # df_metadata$name matches tree_metadata$genome_name (both are SRR/lab IDs).
+  study_names    <- get_target_isolates(df_metadata)  # SRR / lab IDs from private metadata
+  name_to_tip_id <- setNames(tree_metadata$tree_tip_id, tree_metadata$genome_name)
+  # Map study names -> Genome IDs (what the tree actually uses as tip labels).
+  target_isolates <- unique(na.omit(name_to_tip_id[study_names]))
+  message("Study isolates found in tree_metadata: ", length(target_isolates)," of ", length(study_names))
+  # --- enrich tree_metadata with study isolate data -------------------
+  # Location: carry the study isolates country/isolation value into tree_metadata.
+  location_col_study <- find_column(df_metadata, c("country", "COUNTRY", "isolation", "ISOLATION"))
+  location_col_tree  <- find_column(tree_metadata, c("isolation", "country", "location"))
+  if (!is.null(location_col_study) && !is.null(location_col_tree) &&
+      length(target_isolates) > 0) {
+    # Build lookup: Genome ID -> location value from private metadata.
+    study_loc_lookup <- setNames(
+      df_metadata[[location_col_study]][match(study_names, study_names)],
+      target_isolates
     )
-  tree_data <- as_tibble(tree) %>%
-    left_join(tree_metadata %>% select(label, isolation), by = "label")
-  # propagate isolation info up the tree^
-  for (node in rev(tree_data$node)) {
-    if (is.na(tree_data$isolation[tree_data$node == node])) {
-      children <- tree_data$node[tree_data$parent == node]
-      child_isolations <- tree_data$isolation[tree_data$node %in% children]
-      child_isolations <- child_isolations[!is.na(child_isolations)]
-      if (length(child_isolations) > 0) {
-        isolation_counts <- table(child_isolations)
-        majority_isolation <- names(which.max(isolation_counts))
-        if (length(majority_isolation) > 0) {
-          tree_data$isolation[tree_data$node == node] <- majority_isolation
+    # More carefully: match study_names to their tip IDs then to location values.
+    study_loc_lookup <- setNames(
+      df_metadata[[location_col_study]],
+      name_to_tip_id[study_names]
+    )
+    tree_metadata <- tree_metadata %>%
+      mutate(
+        !!location_col_tree := case_when(
+          tree_tip_id %in% target_isolates &
+            !is.na(study_loc_lookup[tree_tip_id]) ~ as.character(study_loc_lookup[tree_tip_id]),
+          TRUE ~ as.character(.data[[location_col_tree]])
+        )
+      )
+  }
+  # Standardise location column to 'isolation'.
+  if (!is.null(location_col_tree) && location_col_tree != "isolation") {
+    tree_metadata <- tree_metadata %>%
+      rename(isolation = !!sym(location_col_tree))
+  } else if (is.null(location_col_tree)) {
+    tree_metadata$isolation <- "Unknown"
+  }
+  # Dates: carry parsed dates from study metadata into tree_metadata.
+  date_col_study <- find_column(df_metadata, c("date", "DATE", "Date", "year", "YEAR", "collection_date", "COLLECTION_DATE"))
+  if (!is.null(date_col_study)) {
+    df_metadata <- add_parsed_dates(df_metadata, date_col_study)
+  } else {
+    df_metadata$parsed_date <- as.Date(NA)
+  }
+  tree_date_col <- find_column(tree_metadata, c("DATE", "date", "Date", "DATE.1", "date.1", "collection_date", "year", "YEAR", "metadata_time_location_year"))
+  if (!is.null(tree_date_col)) {
+    tree_metadata <- add_parsed_dates(tree_metadata, tree_date_col)
+  } else {
+    tree_metadata$parsed_date <- as.Date(NA)
+  }
+  # overwrite dates for study isolates with values from private metadata.
+  if (length(target_isolates) > 0 && "parsed_date" %in% names(df_metadata)) {
+    study_date_lookup <- setNames(df_metadata$parsed_date, name_to_tip_id[study_names])
+    tree_metadata <- tree_metadata %>%
+      mutate(
+        parsed_date = case_when(
+          tree_tip_id %in% target_isolates &
+            !is.na(study_date_lookup[tree_tip_id]) ~ study_date_lookup[tree_tip_id],
+          TRUE ~ parsed_date
+        )
+      )
+  }
+  # collapse parsed_date to year string for the colour block annotation.
+  tree_metadata <- tree_metadata %>%
+    mutate(date = if_else(!is.na(parsed_date), format(parsed_date, "%Y"), "Unknown"))
+  # source / detailed source.
+  source_col_study <- find_column(df_metadata,
+    c("source", "SOURCE", "SOURCE (DETAILED)", "source_detailed",
+      "Sample source", "Sample Source", "isolation_source", "ISOLATION_SOURCE"))
+  if (!is.null(source_col_study) && length(target_isolates) > 0) {
+    study_src_lookup <- setNames(df_metadata[[source_col_study]], name_to_tip_id[study_names])
+    if (!"source_detailed" %in% names(tree_metadata)) {
+      tree_metadata$source_detailed <- NA_character_
+    }
+    tree_metadata <- tree_metadata %>%
+      mutate(
+        source_detailed = case_when(
+          tree_tip_id %in% target_isolates &
+            !is.na(study_src_lookup[tree_tip_id]) ~ study_src_lookup[tree_tip_id],
+          TRUE ~ source_detailed
+        )
+      )
+  }
+  # tooltip columns present in tree_metadata itself.
+  source_col <- find_column(tree_metadata, c("source_detailed", "source_detailed", "source", "isolation_source"))
+  amr_col    <- find_column(tree_metadata, c("amr_phenotype", "amr_phenotype", "amr", "resistance"))
+  # --- deduplicate and prune the tree ---------------------------------
+  tree_metadata <- tree_metadata %>%
+    mutate(non_na_count = rowSums(!is.na(.))) %>%
+    group_by(tree_tip_id) %>%
+    slice_max(order_by = non_na_count, n = 1, with_ties = FALSE) %>%
+    ungroup() %>%
+    select(-non_na_count) %>%
+    as.data.frame()  
+  # drop the tree tips that have no matching row in tree_metadata.
+  tips_to_drop <- setdiff(tree$tip.label, tree_metadata$tree_tip_id)
+  if (length(tips_to_drop) > 0) {
+    message("Dropping ", length(tips_to_drop), " tips with no metadata entry")
+    tree <- drop.tip(tree, tips_to_drop)
+  }
+  if (is.null(tree) || length(tree$tip.label) == 0) {
+    cat("No tree tips remain after matching against metadata — cannot render tree.")
+  } else {
+    # ensure required columns exist before the plotting code references them.
+    if (!"isolation" %in% names(tree_metadata)) tree_metadata$isolation <- "Unknown"
+    if (!"date"      %in% names(tree_metadata)) tree_metadata$date      <- "Unknown"
+    # --- build plot data ---------------------------------------------
+    tree_metadata <- tree_metadata %>%
+      rename(label = tree_tip_id) %>%
+      mutate(
+        highlight = if_else(label %in% target_isolates, "Study Isolate", "Contextual Isolate"),
+        display_name = if_else(
+          "genome_name" %in% names(.) &
+            !is.na(.data[["genome_name"]]) &
+            .data[["genome_name"]] != "",
+          .data[["genome_name"]],
+          label
+        ),
+        tooltip = paste0(
+          "Isolate: ",  display_name, "<br>",
+          "Location: ", isolation,    "<br>",
+          "Year: ",     date,         "<br>",
+          if (!is.null(source_col) && source_col %in% names(.))
+            paste0("Source: ", .data[[source_col]], "<br>") else "",
+          if (!is.null(amr_col) && amr_col %in% names(.))
+            paste0("AMR Phenotype: ", .data[[amr_col]]) else ""
+        ),
+        date      = as.factor(ifelse(is.na(date)      | date      == "", "Unknown", date)),
+        isolation = as.factor(ifelse(is.na(isolation) | isolation == "", "Unknown", isolation))
+      )
+    # Join isolation values onto every node (tips + internal) for branch colouring.
+    tree_tbl <- as_tibble(tree) %>%
+      left_join(tree_metadata %>% select(label, isolation), by = "label")
+    # Propagate isolation up the tree by majority-vote.
+    for (nd in rev(tree_tbl$node)) {
+      if (is.na(tree_tbl$isolation[tree_tbl$node == nd])) {
+        children      <- tree_tbl$node[tree_tbl$parent == nd]
+        child_isos    <- tree_tbl$isolation[tree_tbl$node %in% children]
+        child_isos    <- child_isos[!is.na(child_isos)]
+        if (length(child_isos) > 0) {
+          iso_counts  <- table(child_isos)
+          majority    <- names(which.max(iso_counts))
+          tree_tbl$isolation[tree_tbl$node == nd] <- majority
         }
       }
     }
-  }
-  tree_plot <- ggtree(tree, layout = "rectangular") %<+% tree_metadata
-  tree_plot$data <- tree_plot$data %>%
-    left_join(tree_data %>% select(node, branch_isolation = isolation), by = "node")
-  unique_isolations <- unique(na.omit(tree_plot$data$branch_isolation))
-  if (length(unique_isolations) > 0) {
-    country_palette <- setNames(
-      colorRampPalette(brewer.pal(min(8, length(unique_isolations)), "Set3"))(length(unique_isolations)),
-      unique_isolations
-    )
-  } else {
-    country_palette <- c("Unknown" = "grey")
-  }
-  tip_points <- tree_plot$data %>%
-    filter(isTip) %>%
-    mutate(
-      tooltip = tree_metadata$tooltip[match(label, tree_metadata$label)],
-      data_id = label
-    )
-  p <- tree_plot + 
-    geom_tree(aes(color = branch_isolation)) +  
-    scale_color_manual(values = country_palette, name = "Isolation Location")
-  p <- p + new_scale_color()
-  p <- p + ggiraph::geom_point_interactive(
-    data = tip_points,
-    aes(x = x, y = y, color = highlight, tooltip = tooltip, data_id = data_id),
-    size = 1
-  ) +
-    scale_color_manual(values = c("Study Isolate" = "#eaff00", "Contextual Isolate" = "#036B99"),
-                     name = "Isolate Type")
-  # create dates annotations (if date column exists).
-  if ("date" %in% names(tree_metadata) && any(tree_metadata$date != "Unknown" & !is.na(tree_metadata$date))) {
-    anno_date <- tree_metadata %>%
-      select(label, date) %>%
-      column_to_rownames("label")
-    unique_dates <- unique(na.omit(anno_date$date))
-    unique_dates <- unique_dates[unique_dates != "Unknown"]
-    if (length(unique_dates) > 1) {
-      year_palette <- setNames(
-        colorRampPalette(brewer.pal(min(8, length(unique_dates)), "Set2"))(length(unique_dates)),
-        unique_dates
-      )
-      p <- gheatmap(p, anno_date, offset = 2.5, width = 0.2,
-                    colnames_position = "top", colnames_angle = 90,
-                    font.size = 2.5, hjust = 0) +
-        scale_fill_manual(values = year_palette, name = "Year", 
-                         guide = guide_legend(ncol = 4, title.position = "top", 
-                                             keysize = 0.8, override.aes = list(size = 2)))
+    # --- render -------------------------------------------------------
+    tree_metadata_plot <- tree_metadata %>%
+      select(label, any_of(c("highlight", "display_name", "isolation", "date", "parsed_date", "tooltip", "source_detailed", "amr_phenotype"))) %>%
+      as.data.frame()
+    tree_plot <- ggtree(tree, layout = "rectangular") %<+% tree_metadata_plot
+    # Bring the propagated isolation values onto every node (tips + internals) so the branches can be coloured by majority-vote ancestry.
+    branch_df <- tree_tbl %>%
+      select(node, branch_isolation = isolation) %>%
+      as.data.frame()
+    tree_plot <- tree_plot %<+% branch_df
+    unique_isolations <- unique(na.omit(tree_plot$data$branch_isolation))
+    country_palette <- if (length(unique_isolations) > 0) {
+      setNames(colorRampPalette(brewer.pal(min(8, length(unique_isolations)), "Set3"))(length(unique_isolations)),unique_isolations)
+    } else {
+      c("Unknown" = "grey")
     }
+    tip_points <- tree_plot$data %>%
+      filter(isTip) %>%
+      mutate(
+        tooltip = tree_metadata_plot$tooltip[match(label, tree_metadata_plot$label)],
+        data_id = label
+      )
+    p <- tree_plot +
+      geom_tree(aes(color = branch_isolation)) +
+      scale_color_manual(values = country_palette, name = "Isolation Location")
+    p <- p + new_scale_color()
+    p <- p + ggiraph::geom_point_interactive(
+      data = tip_points,
+      aes(x = x, y = y, color = highlight, tooltip = tooltip, data_id = data_id),
+      size = 1
+    ) +
+      scale_color_manual(
+        values = c("Study Isolate" = "#eaff00", "Contextual Isolate" = "#036B99"),
+        name = "Isolate Type"
+      )
+    # Year annotation block.
+    if ("date" %in% names(tree_metadata_plot) &&
+        any(tree_metadata_plot$date != "Unknown" & !is.na(tree_metadata_plot$date))) {
+      anno_date   <- tree_metadata_plot %>%
+        select(label, date) %>%
+        column_to_rownames("label")
+      unique_dates <- unique(na.omit(anno_date$date))
+      unique_dates <- unique_dates[unique_dates != "Unknown"]
+      if (length(unique_dates) > 1) {
+        year_palette <- setNames(colorRampPalette(brewer.pal(min(8, length(unique_dates)), "Set2"))(length(unique_dates)), unique_dates)
+        p <- gheatmap(p, anno_date, offset = 2.5, width = 0.2,
+                      colnames_position = "top", colnames_angle = 90,
+                      font.size = 2.5, hjust = 0)
+        attr(p, "mapping") <- ggplot2::aes()        
+        p <- p + scale_fill_manual(
+            values = year_palette, name = "Year",
+            guide  = guide_legend(ncol = 4, title.position = "top",
+                                  keysize = 0.8,
+                                  override.aes = list(size = 2))
+          )
+      } 
+    }
+    p <- p + theme_tree2() +
+      theme(
+        legend.position  = "right",
+        legend.title     = element_text(size = 9),
+        legend.text      = element_text(size = 8),
+        legend.key.size  = unit(0.5, "lines"),
+        legend.box       = "vertical",
+        legend.margin    = margin(0, 0, 0, 0),
+        legend.spacing   = unit(0.25, "cm")
+      )
+    girafe(ggobj = p,
+           options = list(
+             opts_zoom(max = 5),
+             opts_hover(css = "fill:orange;r:4pt;"),
+             opts_tooltip(opacity = 0.9)
+           ))
   }
-  p <- p + theme_tree2() + 
-    theme(
-      legend.position = "right",
-      legend.title = element_text(size = 9),
-      legend.text = element_text(size = 8),
-      legend.key.size = unit(0.5, "lines"),
-      legend.box = "vertical",
-      legend.margin = margin(0, 0, 0, 0),
-      legend.spacing = unit(0.25, "cm")
-    )
-  girafe(ggobj = p,
-         options = list(
-           opts_zoom(max = 5),
-           opts_hover(css = "fill:orange;r:4pt;"),
-           opts_tooltip(opacity = 0.9)
-         ))
 }
 ```
 
@@ -2152,12 +2407,12 @@ if (!is.null(params$sample_data$value$snp_matrix) && !is.null(params$sample_data
             cat('<p><strong>High SNP distances detected between 7PET isolates.</strong></p>')
             cat('<p>The 7PET lineage is highly clonal. ')
             cat('<strong style="color: #d32f2f;">Pairwise distances ≥104 SNPs (shown in red below)</strong> between 7PET isolates may indicate sequencing quality issues rather than true genetic divergence.</p>')
-            cat('<p style="margin-bottom: 0;"><strong>Recommendation:</strong> Review assembly quality for flagged isolates. Consider re-sequencing with short-read technology (e.g., Illumina) or validating findings through independent methods before drawing conclusions about transmission relationships.</p>')
+            cat('<p style="margin-bottom: 0;"><strong>Recommendation:</strong> Review assembly quality for flagged isolates. Consider validating findings through independent methods/workflows before drawing conclusions about transmission relationships.</p>')
             cat('</div>')
           } else {
             cat('<div style="background-color: #d4edda; border: 2px solid #c3e6cb; border-radius: 5px; padding: 15px; margin: 15px 0;">')
             cat('<h4 style="color: #155724; margin-top: 0;">✓ 7PET SNP Distances Within Expected Range</h4>')
-            cat('<p style="margin-bottom: 0;">All pairwise SNP distances between 7PET isolates within this dataset are <104, consistent with expected clonal diversity for this lineage.</p>')
+            cat('<p style="margin-bottom: 0;">All pairwise SNP distances between suspected 7PET isolates within this dataset (either PopPUNK cluster 1, or merged PopPUNK cluster containing 1_) are <104, consistent with expected clonal diversity for this lineage.</p>')
             cat('</div>')
           }
           # add legend before the table.
@@ -2173,22 +2428,22 @@ if (!is.null(params$sample_data$value$snp_matrix) && !is.null(params$sample_data
             caption = '7PET Lineage SNP Distance Matrix - Quality Control'
           ) %>%
             DT::formatStyle(
-              columns = names(pet_snp_matrix)[-1],  # all columns EXCEPT the first (isolate names).
+              columns = names(pet_snp_matrix)[-1],  
               valueColumns = names(pet_snp_matrix)[-1],
               backgroundColor = DT::styleInterval(
-                cuts = c(103.999), # just below 104 to capture >= 104.
-                values = c('white', '#ffcccc')   # white for <104 + light red for >=104.
+                cuts = c(103.999), 
+                values = c('white', '#ffcccc')   
               ),
               color = DT::styleInterval(
                 cuts = c(103.999),
-                values = c('black', '#8b0000')  # black text for <104 + dark red for >=104.
+                values = c('black', '#8b0000') 
               ),
               fontWeight = DT::styleInterval(
                 cuts = c(103.999),
-                values = c('normal', 'bold')  # normal for <104 + bold for >=104.
+                values = c('normal', 'bold')  
               )
             )
-          # display the table directly.
+          # display the table.
           pet_snp_dt
         } else {
           cat("7PET isolates identified, but insufficient SNP matrix data available for pairwise distance analysis.")
@@ -2234,15 +2489,15 @@ if (!is.null(tree_metadata)) {
 >
 > **Priority System:** Isolates on this map are classified using a priority system for AMR status determination.
 >
-> **Priority 1:** If AMR phenotype data is present in the metadata (columns such as 'AMR PHENOTYPE', 'AMR_PHENOTYPE', 'PHENOTYPE', etc.), the map will use the phenotypic resistance data to classify isolates.
+> • **Priority 1:** If AMR phenotype data is present in the metadata (columns such as 'AMR PHENOTYPE', 'AMR_PHENOTYPE', 'PHENOTYPE', etc.), the map will use the phenotypic resistance data to classify isolates.
 >
-> **Priority 2:** If no phenotype data is available, the map falls back to using predicted phenotypic resistance (from genotype) from amr.csv data.
+> • **Priority 2:** If phenotypic data is unavailable, the map falls back to using predicted AMR (from genotype) from amr.csv data.
 >
 > The legend will indicate whether the current display is 'based on phenotype data' or 'based on genotype data'. Please refer to the AMR heatmap for predicted AMR information and the AMR status criteria described below the map. Additionally, isolates with identical geocoordinates have had jittering applied to separate overlapping points.
 >
-> **Interpretation of SNP distances in *V. cholerae* 7PET outbreak isolates:** The *V. cholerae* 7PET lineage evolves clonally with an estimated molecular clock. Numerous studies have estimated the substitution rate to be approximately 3–5 x 10^-7 substitutions per site per year, corresponding to an accumulation of roughly 1–2 SNPs per core genome per year [6][7][8].
+> **Interpretation of SNP distances in *V. cholerae* 7PET outbreak isolates:** The *V. cholerae* 7PET lineage evolves clonally with an estimated molecular clock. Numerous studies have estimated the substitution rate to be approximately 5.7-8.3 x 10^-7 substitutions per site per year, corresponding to an accumulation of roughly 1–4 SNPs per core genome per year [6][7][8].
 >
-> Interpretation of pairwise SNP distances between isolates provides insight into the likely timing of transmission events. Pairs of isolates differing by 0–2 SNPs may be suggestive of recent transmission, consistent with direct or near-direct links. Distances of 3–5 SNPs could be suggestive of transmission within approximately one year. 5–10 SNPs may represent older transmission events, while distances of > 10–20 SNPs generally imply unrelated transmission chains or divergence over multiple years. Distances > 50 SNPs may reflect distinct sub-lineages or unrelated introductions [6][7][8].
+> Interpretation of pairwise SNP distances between isolates provides insight into the likely timing of transmission events. Pairs of isolates differing by 0–2 SNPs may be suggestive of recent transmission. Distances of 3–5 SNPs could be suggestive of transmission within approximately one year. 5–10 SNPs may represent older transmission events, while distances of > 10–20 SNPs generally imply unrelated transmission chains or divergence over many years. Distances > 50 SNPs may reflect distinct sub-lineages or unrelated introductions [6][7][8].
 >
 > These thresholds should be viewed as guidelines rather than strict cutoffs, as natural variation, recombination, and sequencing noise may affect SNP distances. In this analysis, these benchmarks are used to contextualise observed genomic relationships and support epidemiological interpretations.
 >
@@ -2320,8 +2575,7 @@ if (!is.null(params$sample_data$value$snp_matrix) &&
     df_metadata <- df_metadata %>%
       mutate(AMR_STATUS = toupper(as.character(AMR_STATUS)))
     message("Distinct AMR_STATUS values: ", paste(unique(df_metadata$AMR_STATUS), collapse=", "))
-    # adding small random offsets to points that share the same coordinates - JITTERING -
-    # this prevents them from stacking on top of each other on the map.
+    # adding small random offsets to points that share the same coordinates - JITTERING - this prevents them from stacking on top of each other on the map.
     df_metadata_jittered <- df_metadata %>%
       group_by(latitude, longitude) %>%
       mutate(
@@ -2339,14 +2593,22 @@ if (!is.null(params$sample_data$value$snp_matrix) &&
                               longitude)
       )
     # create a source_display column:
-    if ("source_detailed" %in% names(df_metadata_jittered) && 
-        !all(is.na(df_metadata_jittered$source_detailed))) {
-      df_metadata_jittered$source_display <- df_metadata_jittered$source_detailed
-    } else {
-      df_metadata_jittered$source_display <- df_metadata_jittered$source
+    source_display_col <- NULL
+    for (candidate in c("source_detailed", "SOURCE (DETAILED)", "source_detailed",
+                        "SOURCE", "source", "Sample source", "Sample Source",
+                        "isolation_source", "ISOLATION_SOURCE")) {
+      if (candidate %in% names(df_metadata_jittered) &&
+          !all(is.na(df_metadata_jittered[[candidate]]))) {
+        source_display_col <- candidate
+        break
+      }
     }
-    # figure out which column contains our isolate names -
-    # need to check BOTH lowercase & uppercase versions for this.
+    df_metadata_jittered$source_display <- if (!is.null(source_display_col)) {
+      df_metadata_jittered[[source_display_col]]
+    } else {
+      NA_character_
+    }
+    # figure out which column contains our isolate names - need to check BOTH lowercase & uppercase versions for this.
     if ("name" %in% names(df_metadata_jittered)) {
       name_col <- "name"
     } else if ("NAME" %in% names(df_metadata_jittered)) {
@@ -2373,8 +2635,7 @@ if (!is.null(params$sample_data$value$snp_matrix) &&
     metadata_names_sample <- head(df_metadata_jittered[[name_col]], 3)
     message("Sample SNP isolate names: ", paste(snp_names_sample, collapse=", "))
     message("Sample metadata names: ", paste(metadata_names_sample, collapse=", "))
-    # join SNP pairs with metadata to get coordinates for each isolate.
-    # this is where things can often fail if names dont match exactly!
+    # join SNP pairs with metadata to get coordinates for each isolate - this is where things can often fail if names dont match exactly!
     edges_filtered <- snp_long_filtered %>%
       left_join(df_metadata_jittered, by = c("Isolate1" = name_col)) %>%
       rename(lat1 = latitude_adj, lon1 = longitude_adj) %>%
@@ -2399,7 +2660,7 @@ if (!is.null(params$sample_data$value$snp_matrix) &&
       "based on genotype data"
     # start building our map.
     map <- leaflet(df_metadata_jittered) %>%
-      addTiles()
+      addProviderTiles(providers$OpenStreetMap.HOT)
     # sdd the transmission links (SNP distance lines) if we have any.
     if (nrow(edges_filtered) > 0) {
       link_base_width <- ifelse(nrow(edges_filtered) > 100, 2, 3)
@@ -2836,8 +3097,7 @@ if (!is.null(params$sample_data$value$snp_matrix) &&
     '))
     map
   }, error = function(e) {
-    # if something goes wrong, still try to show basic map -
-    # this code below will try to set up AMR status even in error mode.
+    # if something goes wrong, still try to show basic map - this code below will try to set up AMR status even in error mode.
     if ("amr_phenotype" %in% names(df_metadata)) {
       message("Error handler: Found amr_phenotype, calculating AMR_STATUS from phenotype data")
       df_metadata <- df_metadata %>%
@@ -2899,7 +3159,7 @@ if (!is.null(params$sample_data$value$snp_matrix) &&
       "based on genotype data"
     # show a simple map WITHOUT the SNP links.
     leaflet(df_metadata_jittered) %>%
-      addTiles() %>%
+      addProviderTiles(providers$OpenStreetMap.HOT) %>%
       addCircleMarkers(
         lng = ~longitude_adj, 
         lat = ~latitude_adj,   
@@ -3053,11 +3313,11 @@ references <- list(
     details = "477(7365): 462–465"
   ),
   list(
-    authors = "Domman, D., et al.",
-    year = "2017",
-    title = "Integrated genomic and epidemiological analysis of cholera in Yemen",
-    journal = "*Nature*",
-    details = "547(7662): 68–72"
+    authors = "Mutreja, A. and Dougan, G.",
+    year = "2020",
+    title = "Molecular epidemiology and intercontinental spread of cholera",
+    journal = "*Vaccine*",
+    details = "38, A46-A51"
   ),
   list(
     authors = "World Health Organization (WHO)",
@@ -3079,7 +3339,7 @@ for (i in 1:length(references)) {
 cat('</div>')
 cat('<div class="references-section">')
 cat('<h3>Analysis Platform</h3>')
-cat('> **Pathogenwatch Platform:** All genomic analyses were performed using the Pathogenwatch platform (https://pathogen.watch), a web-based tool for microbial genomic epidemiology developed by the Centre for Genomic Pathogen Surveillance.\n')
+cat('> **Pathogenwatch Platform:** All genomic analyses were performed using the Pathogenwatch platform (https://pathogen.watch) Version 80+, a web-based tool for microbial genomic epidemiology developed by the Centre for Genomic Pathogen Surveillance.\n')
 cat('> \n')
 cat('> **Vibriowatch Database:** Species-specific analysis utilised the Vibriowatch database within Pathogenwatch, optimised for *Vibrio cholerae* genomic characterisation including MLST typing, antimicrobial resistance prediction, virulence factor detection, and phylogenetic analysis.\n')
 cat('</div>')
@@ -3088,8 +3348,6 @@ cat('<h3>Report Information</h3>')
 cat('> **Report Generator:** This report was generated using **VibReport**, a custom R Shiny application specifically developed for automated cholera genomic surveillance reporting.\n')
 cat('> \n')
 cat('> **Application Features:** VibReport integrates multiple genomic analysis output report types to provide standardised, presentation-ready reports for public health decision-making at multiple technical levels.\n')
-cat('> \n')
-cat('> **For Technical Details:** Complete methodological information, quality control metrics, and additional raw analysis outputs are available in the comprehensive technical report version.\n')
 cat('</div>')
 ```
 

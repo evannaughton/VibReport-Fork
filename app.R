@@ -12,12 +12,17 @@
 # you could do this manually, however this takes quite a lot of time and patience - system-level dependencies also need to be installed which can make this process taxing.
 # the easiest way to do this is to run the two install scripts in the VibReport GitHub repository - install_system_dependencies.sh and then install_R_dependencies.R.
 # HOWEVER, a caveat of this approach is the chances of dependencies clashing with current package versions already installed in your R environment.
-# this method works best if you run the installation scripts in a vanilla R environment. This minimises the chance of dependencies clashing.
-# one way that you could create a vanilla R environment whilst maintaining your current R working environment is to spin up a VirtualBox Virtual Machine, install R and RStudio, clone the VibReport GitHub repository, and then run the installation scripts.
+# this method works best if you run the installation scripts in a vanilla (fresh) R environment. This minimises the chances of dependency clashes.
+# one way in which you could create a vanilla R environment whilst maintaining your current R working environment is to spin up a VirtualBox Virtual Machine, install R and RStudio, clone the VibReport GitHub repository, and then run the installation scripts.
 # this approach would ensure that all VibReport package dependencies do not clash with existing packages in your working R environment.
 #
 #
-# load required libraries:
+##############################
+###         SETUP          ###
+##############################
+#
+#
+# load libraries:
 library(shiny)
 library(shinydashboard)
 library(ape)
@@ -49,15 +54,16 @@ if (nchar(Sys.which("lualatex")) == 0) {
 source("utils.R") 
 
 
-# Custom theme for dashboard colour system.
+# defining my theme for dashboard colour system.
 my_theme <- create_theme(
   adminlte_color(
     light_blue = "#036A99"
   )
 )
 
-
-# DEFINE UI.
+##############################
+###       DEFINE UI        ###
+##############################
 ui <- dashboardPage(
   dashboardHeader(
     title = "VibReport",
@@ -76,10 +82,13 @@ ui <- dashboardPage(
   ),
   dashboardSidebar(
     sidebarMenu(
-      menuItem("Upload & Preview Files", tabName = "upload", icon = icon("upload")), 
-      menuItem("Tabular Summary", tabName = "tabular_summary", icon = icon("table")),
-      menuItem("Report Type", tabName = "report", icon = icon("file-alt")),
-      menuItem("Generate Report", tabName = "generate", icon = icon("chart-bar"))
+      id = "tabs", 
+      menuItem(div(tags$img(src = "VibReport_logo.png", width="200px"),""), tabName = "dashboard"),
+      menuItem(" Upload & Preview Files", tabName = "upload", icon = icon("upload")),
+      menuItem(" Tabular Summary", tabName = "tabular_summary", icon = icon("table")),
+      menuItem(" Report Type", tabName = "report", icon = icon("file-alt")),
+      menuItem(" Generate Report", tabName = "generate", icon = icon("chart-bar")),
+      selected = "upload" 
     )
   ),
   dashboardBody(
@@ -284,16 +293,14 @@ ui <- dashboardPage(
         div(class = "welcome-banner",
             h3("🧬 Welcome to VibReport"),
             p("Transform your Vibriowatch genomic analysis into clear, actionable reports for public health decision-making."),
-            p(HTML("<strong>For public health scientists: </strong>Upload your Vibriowatch genomic analysis files to create professional reports tailored for different audiences. Note that the data you upload is only held within the application while launched (i.e. no data is stored). If there is a bug, feature request, or documentation needed, please file an issue <a href='https://github.com/evannaughton/VibReport/issues' target='_blank' style='color: #F3E8FF;'>here.</a>"))
+            p(HTML("<strong>For public health scientists: </strong>Upload your Pathogenwatch-v.80+/Vibriowatch genomic analysis files to create professional reports tailored for different audiences. Note that the data you upload is only held within the application while launched (i.e. no data is stored). If there is a bug, feature request, or documentation needed, please file an issue <a href='https://github.com/evannaughton/VibReport/issues' target='_blank' style='color: #F3E8FF;'>here.</a>"))
         ),
         h3(strong("📤 Upload Your Genomic Analysis Files")),
-        # multi-file dropzone section.
         fluidRow(
           column(12,
                  div(class = "upload-status-summary",
                      h4("Smart File Upload"),
-                     p("Drag and drop all your Vibriowatch analysis files at once! The app will automatically sort them into the correct categories based on their filenames. You can also still upload files individually below if needed. Please make sure that the contextual metadata file is called 'pathogenwatch...YOUR_COLLECTION_NAME_contextual-metadata.csv'. The 'contextual' text allows for it to be distinguished from the isolate metadata file when uploading.")
-                 )
+                     p(HTML("Drag and drop all your Pathogenwatch-v.80+/Vibriowatch analysis files at once — the app will automatically sort them into the correct categories. <strong>For the isolate metadata file, use your private metadata CSV file</strong> (typically named <code>private_metadata.csv</code>) rather than the <code>Metadata.csv</code> downloaded directly from Pathogenwatch. Your private metadata file should contain the latitude and longitude columns needed for mapping. The contextual collection metadata will be automatically recognised by its <code>Metadata.csv</code> filename format and does not need renaming."))                 )
           )
         ),
         fluidRow(
@@ -315,12 +322,11 @@ ui <- dashboardPage(
                  )
           )
         ),
-        # individual file upload section.
         fluidRow(
           column(12,
                  div(class = "individual-uploads",
                      h4("Individual File Uploads"),
-                     p("Use these if you need to upload files one by one - please use either the smart file upload or individual file upload:")
+                     p(HTML("Use these if you need to upload files one by one - please use either the smart file upload or individual file upload."))
                  )
           )
         ),
@@ -334,33 +340,31 @@ ui <- dashboardPage(
               status = NULL,
               class = "upload-box",
               title = "Upload Files",
-              fileInput("df_metadata", "1) Upload Isolate Metadata (.csv)", 
+              fileInput("df_metadata", "1) Upload Private Isolate Metadata (CSV, any filename except Metadata.csv)", 
                         accept = c("text/csv", ".csv")),
-              fileInput("df_stats", "2) Upload Isolate Stats (.csv)", 
+              fileInput("df_stats", "2) Upload Assembly Stats (Assembly stats.csv)", 
                         accept = ".csv"),
-              fileInput("df_species", "3) Upload Species Prediction (.csv)", 
+              fileInput("df_typing", "3) Upload Isolate Typing (Typing.csv)", 
                         accept = ".csv"),
-              fileInput("df_typing", "4) Upload Isolate Typing (.csv)", 
+              fileInput("df_mlst", "4) Upload MLST (pathogenwatch-...-mlst.csv)", 
                         accept = ".csv"),
-              fileInput("df_mlst", "5) Upload MLST-PubMLST (.csv)", 
+              fileInput("vir", "5) Upload Virulence (Virulence.csv)", 
                         accept = ".csv"),
-              fileInput("vir", "6) Upload Isolate Virulence (vista.csv)", 
+              fileInput("amr", "6) Upload AMR Profile (Antibiotics.csv)", 
                         accept = ".csv"),
-              fileInput("amr", "7) Upload AMR Profile (amr.csv)", 
+              fileInput("amr_genes", "7) Upload AMR Genes (Genes.csv)", 
                         accept = ".csv"),
-              fileInput("amr_genes", "8) Upload AMR Genes (.csv)", 
+              fileInput("snp_data", "8) Upload AMR Variants (AMR Variants.csv)", 
                         accept = ".csv"),
-              fileInput("snp_data", "9) Upload AMR SNPs (.csv)", 
+              fileInput("df_inctyper", "9) Upload PlasmidFinder (pathogenwatch-...-plasmidfinder.csv)", 
                         accept = ".csv"),
-              fileInput("df_inctyper", "10) Upload Inctyper (.csv)", 
+              fileInput("score_matrix", "10) Upload Score Matrix (score-matrix-....csv)", 
                         accept = ".csv"),
-              fileInput("score_matrix", "11) Upload Score Matrix (.csv)", 
+              fileInput("snp_matrix", "11) Upload Difference Matrix (difference-matrix-....csv)", 
                         accept = ".csv"),
-              fileInput("snp_matrix", "12) Upload Difference Matrix (.csv)", 
-                        accept = ".csv"),
-              fileInput("tree", "13) Upload Contextual Phylogenetic Tree (.nwk)", 
+              fileInput("tree", "12) Upload Phylogenetic Tree (pathogenwatch-....nwk)", 
                         accept = c(".nwk")),
-              fileInput("tree_metadata", "14) Upload Contextual Tree Metadata (.csv)", 
+              fileInput("tree_metadata", "13) Upload Contextual Metadata (Metadata.csv)", 
                         accept = c("text/csv", ".csv")),
               hr(),
               h5("Upload Status:"),
@@ -381,7 +385,6 @@ ui <- dashboardPage(
           )
         )
       ),
-      # tabular summary section.
       tabItem(
         tabName = "tabular_summary",
         h3(strong("📊 Integrated Genomic Summary Table")),
@@ -396,8 +399,8 @@ ui <- dashboardPage(
                      h5("🔬 Sample Information"),
                      tags$ul(
                        tags$li(strong("Isolate_ID: "), "Unique sample identifier"),
-                       tags$li(strong("Collection_Date: "), "Year sample was collected"),
-                       tags$li(strong("Isolation_Source: "), "Where the sample came from"),
+                       tags$li(strong("Collection_Date: "), "Date sample was collected"),
+                       tags$li(strong("Isolation_Source: "), "Where the sample came from (if available)"),
                        tags$li(strong("Country: "), "If available"),
                        tags$li(strong("Longitude/Latitude: "), "Geographic coordinates for mapping")
                      )
@@ -405,19 +408,18 @@ ui <- dashboardPage(
               column(4,
                      h5("🧬 Genetic Classification"),
                      tags$ul(
-                       tags$li(strong("Species: "), "Bacterial species identification"),
-                       tags$li(strong("Lineage: "), "Genetic lineage via PopPUNK (e.g., 1 = 7PET lineage)"),
+                       tags$li(strong("Lineage: "), "Lineage assignment via PopPUNK (e.g., 1 = 7PET lineage)"),
                        tags$li(strong("Serogroup: "), "Predicted serogroup (e.g., O1, O139)"),
                        tags$li(strong("MLST_Sequence_Type: "), "Multi-locus sequence typing number")
                      )
               ),
-               column(4,
-                      h5("🦠 Virulence Factors"),
-                      tags$ul(
-                        tags$li(strong("ctxA: "), "Cholera toxin subunit A detection"),
-                        tags$li(strong("ctxB: "), "Cholera toxin subunit B detection"),
-                        tags$li(strong("TCP_cluster: "), "Toxin co-regulated pilus genes detection")
-                      )
+              column(4,
+                     h5("🦠 Virulence Factors"),
+                     tags$ul(
+                       tags$li(strong("ctxA: "), "Cholera toxin subunit A detection"),
+                       tags$li(strong("ctxB: "), "Cholera toxin subunit B detection"),
+                       tags$li(strong("TCP_cluster: "), "Toxin co-regulated pilus genes detection")
+                     )
               )
             ),
             fluidRow(
@@ -433,8 +435,8 @@ ui <- dashboardPage(
               column(4,
                      h5("🌍 Mobile Elements"),
                      tags$ul(
-                       tags$li(strong("Inc_Types: "), "Plasmid incompatibility types detected"),
-                       tags$li("(Shows mobile genetic elements that can spread resistance)")
+                       tags$li(strong("Inc_Types: "), "Plasmid types detected"),
+                       tags$li("(Shows mobile genetic elements that can spread AMR/virulence genes)")
                      )
               ),
               column(4,
@@ -448,7 +450,6 @@ ui <- dashboardPage(
               )
             )
         ),
-        # generation controls.
         fluidRow(
           box(
             width = 12,
@@ -487,7 +488,6 @@ ui <- dashboardPage(
             )
           )
         ),
-        # preview section.
         fluidRow(
           box(
             width = 12,
@@ -571,7 +571,6 @@ ui <- dashboardPage(
                        textInput("country_name", "Country/Region Name", "Country/Region"),
                        textInput("organisation_name", "Organisation Name", "Ministry of Public Health and Population"),
                        textInput("advisor_name", "Responsible Team/Department", "Genomic Surveillance Team"),
-                       # image upload section.
                        hr(),
                        h5("📷 Report Header Image (Optional)", style = "color: #036A99; font-weight: bold;"),
                        div(class = "audience-info",
@@ -581,7 +580,6 @@ ui <- dashboardPage(
                                  "Choose Image File:",
                                  accept = c(".png", ".jpg", ".jpeg", "image/png", "image/jpeg"),
                                  placeholder = "No image selected"),
-                       # image preview.
                        conditionalPanel(
                          condition = "output.image_uploaded",
                          div(style = "text-align: center; margin: 10px 0; padding: 10px; background-color: #f8f9fa; border-radius: 5px;",
@@ -593,7 +591,7 @@ ui <- dashboardPage(
                                           style = "margin-top: 5px;")
                          )
                        ),
-                       # optional custom sections - these are ONLY for High-Level Reports.
+                       # optional custom sections:ONLY for High-Level Reports.
                        conditionalPanel(
                          condition = "input.report_type == 'high'",
                          div(
@@ -667,7 +665,7 @@ ui <- dashboardPage(
                            helpText("This free text will appear as the final bullet point in the executive summary. The AMR, plasmid, and genetic relationship analyses in the report focus only on samples meeting the GTFCC definition for cholera.")
                          )
                        ),
-                       # note for executive reports.
+                       # note for exec reports.
                        conditionalPanel(
                          condition = "input.report_type == 'executive'",
                          div(
@@ -682,7 +680,6 @@ ui <- dashboardPage(
                    )
                  )
           ),
-          # right column - report preview.
           column(6,
                  box(
                    width = NULL, 
@@ -698,7 +695,6 @@ ui <- dashboardPage(
       tabItem(
         tabName = "generate",
         h3("🚀 Generate Your Report", style = "font-weight: bold;"),
-        # status banner.
         div(class = "audience-info",
             h3("Report Generation Status", style = "font-weight: bold;"),
             uiOutput("generation_status_banner")
@@ -759,7 +755,6 @@ ui <- dashboardPage(
                                 style = "width: 100%; height: 50px; font-size: 16px; font-weight: bold; margin: 10px 0;",
                                 onclick = "this.disabled = true; this.innerText = 'Generating...'; Shiny.setInputValue('generating', true, {priority: 'event'})"),
                    uiOutput("missing_dependencies"),
-                   # generation status.
                    conditionalPanel(
                      condition = "output.generate_status",
                      div(style = "margin-top: 15px;",
@@ -768,20 +763,7 @@ ui <- dashboardPage(
                      )
                    )
                  ),
-                 # collapsible debug sections - DEPRECATED.
-                 conditionalPanel(
-                   condition = "false", # Hidden by default, can be shown for debugging if so required.
-                   box(
-                     title = "💻 Technical Information",
-                     status = "info",
-                     collapsible = TRUE,
-                     collapsed = TRUE,
-                     verbatimTextOutput("template_status"),
-                     verbatimTextOutput("params_debug")
-                   )
-                 )
           ),
-          # right column - data summary & download.
           column(6,
                  box(
                    width = NULL,
@@ -805,31 +787,29 @@ ui <- dashboardPage(
   )
 )
 
-      
-# SERVER LOGIC.
+
+##############################      
+###      SERVER LOGIC      ###
+##############################
 server <- function(input, output, session) {
+  updateTabItems(session, "tabs", "upload")
   # function to calculate AMR status from AMR profile data.
   calculate_amr_risk_from_profile <- function(amr_data, metadata) {
     if (is.null(amr_data) || nrow(amr_data) == 0) {
       return(metadata)
     }
-    # clean column names to lowercase for better matching.
     amr_cols <- tolower(names(amr_data))
     meta_cols <- tolower(names(metadata))
-    # check for duplicate column names in metadata & fix them.
     dup_cols <- which(duplicated(names(metadata)))
     if (length(dup_cols) > 0) {
       message("WARNING: Found duplicate column names in metadata: ", 
               paste(names(metadata)[dup_cols], collapse=", "))
-       # rename duplicated columns by adding suffix.
       for (i in dup_cols) {
         names(metadata)[i] <- paste0(names(metadata)[i], "_", i)
         message("Renamed duplicate column to: ", names(metadata)[i])
       }
-      # update meta_cols after renaming.
       meta_cols <- tolower(names(metadata))
     }
-    # identify the genome name column in each dataset.
     amr_name_col <- which(amr_cols %in% c("genome.name", "genome name", "Genome.Name", "Genome Name", "name", "NAME", "isolate", "id"))
     meta_name_col <- which(meta_cols %in% c("name", "NAME", "genome.name", "genome name", "Genome.Name", "Genome Name", "isolate", "id", "genome.name"))
     if (length(amr_name_col) == 0 || length(meta_name_col) == 0) {
@@ -838,58 +818,49 @@ server <- function(input, output, session) {
     }
     amr_name_colname <- names(amr_data)[amr_name_col[1]]
     meta_name_colname <- names(metadata)[meta_name_col[1]]
-    # locate antibiotic columns. 
     doxy_col <- which(amr_cols %in% c("doxycycline", "dox", "doxy", "Doxycycline"))
     azi_col <- which(amr_cols %in% c("azithromycin", "azm", "azi", "Azithromycin"))
     cipro_col <- which(amr_cols %in% c("ciprofloxacin", "cip", "cipro", "Ciprofloxacin"))
-    
     if (length(doxy_col) == 0 || length(azi_col) == 0 || length(cipro_col) == 0) {
       warning("One or more required antibiotic columns not found in AMR data")
       return(metadata)
     }
-    # get actual column names.
     doxy_colname <- names(amr_data)[doxy_col[1]]
     azi_colname <- names(amr_data)[azi_col[1]]
     cipro_colname <- names(amr_data)[cipro_col[1]]
     message("Found doxycycline column: ", doxy_colname)
     message("Found azithromycin column: ", azi_colname)
     message("Found ciprofloxacin column: ", cipro_colname)
-    # check values in these antibiotic columns:
     message("Doxycycline values: ", paste(unique(amr_data[[doxy_colname]]), collapse=", "))
     message("Azithromycin values: ", paste(unique(amr_data[[azi_colname]]), collapse=", "))
     message("Ciprofloxacin values: ", paste(unique(amr_data[[cipro_colname]]), collapse=", "))
-    # dataframe to store AMR profiles.
+    # DF for storing AMR profiles.
     amr_risk_df <- amr_data %>%
       select(all_of(c(amr_name_colname, doxy_colname, azi_colname, cipro_colname))) %>%
       mutate(
         AMR_STATUS = case_when(
-          # critical AMR status: resistant to all three antibiotics.
           toupper(.data[[doxy_colname]]) == "RESISTANT" &
             toupper(.data[[azi_colname]]) == "RESISTANT" &
             toupper(.data[[cipro_colname]]) == "RESISTANT" ~ "CRITICAL-STATUS",
-          # high AMR status: resistant to two of the three antibiotics OR intermediate for all three.
           (toupper(.data[[doxy_colname]]) == "RESISTANT" & 
              (toupper(.data[[azi_colname]]) == "RESISTANT" | toupper(.data[[cipro_colname]]) == "RESISTANT")) |
             (toupper(.data[[azi_colname]]) == "RESISTANT" & toupper(.data[[cipro_colname]]) == "RESISTANT") |
             (toupper(.data[[doxy_colname]]) == "INTERMEDIATE" & 
                toupper(.data[[azi_colname]]) == "INTERMEDIATE" & 
                toupper(.data[[cipro_colname]]) == "INTERMEDIATE") ~ "HIGH-STATUS",
-          # low AMR status: resistant to one antibiotic OR intermediate for at least one.
           toupper(.data[[doxy_colname]]) == "RESISTANT" |
             toupper(.data[[azi_colname]]) == "RESISTANT" |
             toupper(.data[[cipro_colname]]) == "RESISTANT" |
             toupper(.data[[doxy_colname]]) == "INTERMEDIATE" |
             toupper(.data[[azi_colname]]) == "INTERMEDIATE" |
             toupper(.data[[cipro_colname]]) == "INTERMEDIATE" ~ "LOW-STATUS",
-          # default = Unknown.
+          ## default = Unknown.
           TRUE ~ "UNKNOWN"
         )
       ) %>%
       select(all_of(c(amr_name_colname, "AMR_STATUS")))
-    # check what AMR_STATUS values were calculated.
     message("AMR_STATUS values calculated: ", paste(unique(amr_risk_df$AMR_STATUS), collapse=", "))
     message("First few AMR_STATUS values: ", paste(head(amr_risk_df$AMR_STATUS), collapse=", "))
-    # debug the join information.
     message("Joining by setting '", amr_name_colname, "' = '", meta_name_colname, "'")
     # match the genome names with metadata and add the AMR_STATUS column.
     joined <- left_join(
@@ -907,15 +878,12 @@ server <- function(input, output, session) {
     # if the join failed or all values are UNKNOWN, this is a fallback.
     if (!"AMR_STATUS" %in% names(joined) || all(is.na(joined$AMR_STATUS)) || all(joined$AMR_STATUS == "UNKNOWN")) {
       message("Standard join didn't produce usable results, trying fallback method...")
-      # create/reset AMR_STATUS column.
       joined$AMR_STATUS <- "UNKNOWN"
-      # trim whitespace and do a more flexible match.
       amr_risk_df$clean_name <- trimws(tolower(amr_risk_df[[amr_name_colname]]))
       joined$clean_name <- trimws(tolower(joined[[meta_name_colname]]))
-      # for each row in the metadata.
       for (i in 1:nrow(joined)) {
         meta_name <- joined$clean_name[i]
-        # find matching row in AMR status data.
+        # find the matching row in AMR status data.
         match_idx <- which(amr_risk_df$clean_name == meta_name)
         if (length(match_idx) > 0) {
           joined$AMR_STATUS[i] <- amr_risk_df$AMR_STATUS[match_idx[1]]
@@ -924,15 +892,13 @@ server <- function(input, output, session) {
                   amr_risk_df$AMR_STATUS[match_idx[1]])
         }
       }
-       # remove temp column.
       joined$clean_name <- NULL
     }
-    # last check of AMR_STATUS values.
     message("Final AMR_STATUS values: ", paste(unique(joined$AMR_STATUS), collapse=", "))
     message("AMR status calculation completed")
     return(joined)
   }
-  # function to ensure consistent AMR_STATUS naming across the app.
+  # function for consistent AMR_STATUS naming across the app.
   standardise_amr_risk_column <- function(metadata) {
     possible_names <- c("AMR_STATUS", "amr_status", "AMR.STATUS", "amr.status")
     existing_col <- possible_names[possible_names %in% names(metadata)]
@@ -946,7 +912,7 @@ server <- function(input, output, session) {
     }
     return(metadata)
   }
-  # reactive values to store data & state.
+  # values to store data & state.
   values <- reactiveValues(
   # file storage:
     tree = NULL,
@@ -955,7 +921,6 @@ server <- function(input, output, session) {
     amr_genes = NULL,
     amr = NULL,
     snp_data = NULL,
-    df_species = NULL,
     df_stats = NULL,
     df_typing = NULL,
     df_inctyper = NULL,
@@ -1007,7 +972,6 @@ server <- function(input, output, session) {
         tree_data = !is.null(values$tree),
         tree_metadata = !is.null(values$tree_metadata),
         sample_data = list(
-          species = !is.null(values$df_species),
           typing = !is.null(values$df_typing),
           amr = !is.null(values$amr),
           vir = !is.null(values$vir),
@@ -1026,17 +990,25 @@ server <- function(input, output, session) {
   read_csv_file <- function(file) {
     if (is.null(file)) return(NULL)
     tryCatch({
-      # first we gotta try to read the file text.
       raw_text <- readLines(file$datapath, encoding = "UTF-8", warn = FALSE)
+      
+      # Strip UTF-8 BOM from the first line if present... Pathogenwatch occasionally exports nearly-empty files (e.g. plasmidfinder when no replicons were detected) that contain nothing but a BOM marker - without this step those files crash into the error handler below...
       if (length(raw_text) > 0) {
-        # adding a blank line at the end to make sure proper termination happens.
-        writeLines(c(raw_text, ""), file.path(tempdir(), "fixed.csv"))
-      } else {
-        showNotification("File is empty", type = "warning")
+        raw_text[1] <- sub("^\xef\xbb\xbf", "", raw_text[1])
+      }
+      
+      # Drop any lines that are entirely whitespace, then check whether anything useful remains.
+      raw_text <- raw_text[nzchar(trimws(raw_text))]
+      
+      if (length(raw_text) == 0) {
+        # This is a clean, expected empty - not a read failure. Return NULL quietly.
+        message("File appears empty after BOM/whitespace removal: ", file$name, " - treating as no data")
         return(NULL)
       }
-      # now read from the fixed file.
+      
+      writeLines(c(raw_text, ""), file.path(tempdir(), "fixed.csv"))
       fixed_file_path <- file.path(tempdir(), "fixed.csv")
+      
       # read the CSV file.
       data <- read.csv(fixed_file_path, 
                        stringsAsFactors = FALSE, 
@@ -1044,56 +1016,59 @@ server <- function(input, output, session) {
                        na.strings = c("", "NA", "<NA>"),
                        blank.lines.skip = TRUE,
                        fill = TRUE)  
-      # check if data frame is empty.
+      
+      # check if DF is empty.
       if (nrow(data) == 0) {
         showNotification("File is empty", type = "warning")
         return(NULL)
       }
-      # handle the empty columns ---> replace empty strings with NA.
+      
+      # replace empty strings with NA across all character columns.
       data[] <- lapply(data, function(x) {
         if (is.character(x)) {
-          # trim whitespace & replace empty with NA.
+          # trim whitespace first, then convert anything blank to NA.
           x[trimws(x) == ""] <- NA
         }
         return(x)
       })
-      # handle the Inc Types column specifically.
+      
+      # the Inc Types column from PlasmidFinder needs NAs converted back to "No" rather than left as NA.
       if ("Inc Types" %in% names(data)) {
         data[["Inc Types"]][is.na(data[["Inc Types"]])] <- "No"
       }
-      # convert columns that are all NA to character type to AVOID issues.
+      
+      # columns that are entirely NA can cause problems downstream - convert to character type so they at least have a consistent type.
       all_na_cols <- sapply(data, function(x) all(is.na(x)))
       if (any(all_na_cols)) {
         for (col in names(data)[all_na_cols]) {
           data[[col]] <- as.character(data[[col]])
         }
       }
+      
       return(data)
+      
     }, error = function(e) {
-      # if theres problematic files, try a more forceful approach.
+      # something genuinely went wrong - try second approach before giving up.
       message("Error in first read attempt, trying different method...")
       tryCatch({
-        # try fread 
+        # fread from data.table is more tolerant of malformed CSVs than base read.csv.
         if (requireNamespace("data.table", quietly = TRUE)) {
           data <- data.table::fread(file$datapath, data.table = FALSE, fill = TRUE)
-          # process the data the same way as before.
           data[] <- lapply(data, function(x) {
             if (is.character(x)) {
               x[trimws(x) == ""] <- NA
             }
             return(x)
           })
-          # handle the Inc Types column specifically again.
           if ("Inc Types" %in% names(data)) {
             data[["Inc Types"]][is.na(data[["Inc Types"]])] <- "No"
           }
           return(data)
         } else {
-          # fallback if data.table isntt available.
+          # last resort if data.table isnt available - open raw connection: read the lines manually, and write a clean temp file for read.csv.
           con <- file(file$datapath, "r")
           lines <- readLines(con, warn = FALSE)
           close(con)
-          # add a blank line at the end, if needed.
           if (length(lines) > 0) {
             writeLines(c(lines, ""), file.path(tempdir(), "fixed_final.csv"))
             data <- utils::read.csv(file.path(tempdir(), "fixed_final.csv"), 
@@ -1102,14 +1077,12 @@ server <- function(input, output, session) {
                                     na.strings = c("", "NA", "<NA>"),
                                     blank.lines.skip = TRUE,
                                     fill = TRUE)
-            # process & return.
             data[] <- lapply(data, function(x) {
               if (is.character(x)) {
                 x[trimws(x) == ""] <- NA
               }
               return(x)
             })
-            # handle the Inc Types column specifically again.
             if ("Inc Types" %in% names(data)) {
               data[["Inc Types"]][is.na(data[["Inc Types"]])] <- "No"
             }
@@ -1117,12 +1090,10 @@ server <- function(input, output, session) {
           }
         }
       }, error = function(e2) {
-        # print more detailed error information for the fallback.
         message("Fallback read attempt also failed: ", e2$message)
         showNotification(paste("Error reading file - both methods failed:", e$message, e2$message), type = "error")
         return(NULL)
       })
-      # OG error message if we didn't return from the fallback.
       message("Error in file: ", file$name, " - ", e$message)
       showNotification(paste("Error reading file:", e$message), type = "error")
       return(NULL)
@@ -1146,19 +1117,18 @@ server <- function(input, output, session) {
     available_files <- c()
     file_labels <- c()
     file_mapping <- list(
-      "tree_metadata" = "Tree Metadata",
+      "tree_metadata" = "Tree Metadata (Contextual)",
       "df_metadata" = "Isolate Metadata",
       "amr_genes" = "AMR Genes",
-      "amr" = "AMR Profile",
-      "snp_data" = "AMR SNPs",
-      "df_species" = "Species Prediction",
-      "df_stats" = "Isolate Assembly Stats",
+      "amr" = "AMR Profile (Antibiotics)",
+      "snp_data" = "AMR Variants",
+      "df_stats" = "Assembly Stats",
       "df_typing" = "Isolate Typing",
-      "df_inctyper" = "Inctyper",
+      "df_inctyper" = "PlasmidFinder",
       "df_mlst" = "MLST",
-      "vir" = "Isolate Virulence",
-      "snp_matrix" = "Isolate Difference Matrix",
-      "score_matrix" = "Isolate Score Matrix"
+      "vir" = "Virulence",
+      "snp_matrix" = "Difference Matrix",
+      "score_matrix" = "Score Matrix"
     )
     for (file_name in names(file_mapping)) {
       if (!is.null(values[[file_name]])) {
@@ -1189,13 +1159,12 @@ server <- function(input, output, session) {
   observe({
     values$tree <- read_tree_file(input$tree)
     values$tree_metadata <- read_csv_file(input$tree_metadata)
-    df_meta <- read_csv_file(input$df_metadata)
-    values$amr <- read_csv_file(input$amr)
+    df_meta <- normalise_metadata(read_csv_file(input$df_metadata))
+    values$amr <- normalise_antibiotics(read_csv_file(input$amr))
     # process date column straight after reading metadata:
     if (!is.null(df_meta)) {
       message("Processing date column...")
       df_meta <- standardise_date_column(df_meta)
-      # log results.
       total_rows <- nrow(df_meta)
       valid_dates <- sum(!is.na(df_meta$DATE))
       message(paste("Date processing complete:", valid_dates, "valid dates out of", total_rows, "total rows"))
@@ -1206,7 +1175,6 @@ server <- function(input, output, session) {
       }
       # count analysis isolates & show notification to the user.
       isolate_count <- nrow(df_meta)
-      # create a user-friendly notification message.
       notification_msg <- paste0(
         "Isolate metadata uploaded successfully! ", 
         isolate_count, 
@@ -1214,19 +1182,16 @@ server <- function(input, output, session) {
         "If you expected more isolates, please check your Vibriowatch collection ",
         "and Pathogenwatch upload steps to ensure all samples were processed correctly."
       )
-      # show the notification to user.
       showNotification(
         notification_msg,
         type = "message",
-        duration = 10  # show for 10 seconds so users have time to read.
+        duration = 10  
       )
-      # also log this information for debugging.
       message(paste("Sample count notification:", isolate_count, "isolates uploaded"))
     }
     # calculate AMR status - prioritise using AMR profile data if its avail.
     if (!is.null(df_meta) && !is.null(values$amr)) {
-      # use AMR profile data to calculate AMR status.
-      # only calculate from genotype if we don't already have phenotype-based AMR_STATUS.
+      # use AMR profile data to calculate AMR status:ONLY calculate from genotype if we dont already have phenotype-based AMR_STATUS.
       if (!("AMR_STATUS_SOURCE" %in% names(df_meta)) || 
           any(is.na(df_meta$AMR_STATUS_SOURCE)) ||
           any(df_meta$AMR_STATUS_SOURCE == "NEEDS_GENOTYPE")) {
@@ -1241,7 +1206,6 @@ server <- function(input, output, session) {
         message("Preserving AMR_STATUS from phenotype data - skipping genotype calculation")
       }
     } else if (!is.null(df_meta)) {
-      # firstly, fix any dupe column names.
       if (any(duplicated(names(df_meta)))) {
         message("WARNING: Found duplicate column names in metadata, fixing...")
         dup_cols <- which(duplicated(names(df_meta)))
@@ -1273,7 +1237,6 @@ server <- function(input, output, session) {
       # if phenotype column found, calculate AMR_STATUS from it.
       if (!is.null(found_phenotype_col)) {
         tryCatch({
-          # ensure the phenotype column exists and is not all NA.
           if (all(is.na(df_meta[[found_phenotype_col]]))) {
             message("AMR phenotype column is all NA, skipping phenotype calculation")
             df_meta$AMR_STATUS_SOURCE <- "NEEDS_GENOTYPE"
@@ -1309,13 +1272,11 @@ server <- function(input, output, session) {
       }
     }   
     # store the updated metadata with AMR status.
-    values$df_metadata <- df_meta
-    # continue loading the other files required:
-    values$amr_genes <- read_csv_file(input$amr_genes)
-    values$snp_data <- read_csv_file(input$snp_data)
-    values$df_species <- read_csv_file(input$df_species)
-    values$df_stats <- read_csv_file(input$df_stats)
-    values$df_typing <- read_csv_file(input$df_typing)
+    # analysis files loaded below, so we do QC filter after them.
+    values$amr_genes <- normalise_amr_genes(read_csv_file(input$amr_genes))
+    values$snp_data <- normalise_amr_variants(read_csv_file(input$snp_data))
+    values$df_stats <- normalise_assembly_stats(read_csv_file(input$df_stats))
+    values$df_typing <- normalise_typing(read_csv_file(input$df_typing))
     values$df_inctyper <- read_csv_file(input$df_inctyper)
     temp_inctyper <- read_csv_file(input$df_inctyper)
     if (is.null(temp_inctyper) || nrow(temp_inctyper) == 0) {
@@ -1333,12 +1294,43 @@ server <- function(input, output, session) {
     values$df_mlst <- read_csv_file(input$df_mlst)
     values$snp_matrix <- read_csv_file(input$snp_matrix)
     values$score_matrix <- read_csv_file(input$score_matrix)
-    values$vir <- read_csv_file(input$vir)
+    values$vir <- normalise_virulence(read_csv_file(input$vir))
+    # Filter private metadata to only isolates that Pathogenwatch actually analysed >>>
+    # Pathogenwatch silently excludes assemblies that fail its internal QC (>1000 contigs) (recoded as of 06/05/2026), so those isolates appear in the metadata file but are absent
+    # from every analysis export. We detect this by comparing metadata names against the union of names present in the uploaded analysis files and drop any that
+    # dont appear in the analysis outputs. A notification tells the user exactly which isolates were removed so theres no surprises.
+    if (!is.null(df_meta)) {
+      filter_result <- filter_metadata_to_analysed_isolates(
+        df_meta,
+        analysis_files = list(
+          values$df_typing,
+          values$df_stats,
+          values$amr,
+          values$vir,
+          values$amr_genes,
+          values$snp_data
+        )
+      )
+      df_meta <- filter_result$metadata
+      if (filter_result$n_removed > 0) {
+        showNotification(
+          paste0(
+            filter_result$n_removed,
+            " isolate(s) in your metadata file were not found in any Pathogenwatch ",
+            "analysis output and have been excluded from the report. This is usually ",
+            "because Pathogenwatch excluded them during QC (e.g. >1000 contigs). ",
+            "Excluded: ", paste(filter_result$removed, collapse = ", ")
+          ),
+          type  = "warning",
+          duration = 15
+        )
+      }
+    }
+    values$df_metadata <- df_meta
   })
   # handle multi-file upload.
   observeEvent(input$multi_file_upload, {
     req(input$multi_file_upload)
-    # show processing notif.
     showNotification("Processing uploaded files...", 
                      id = "processing", 
                      duration = NULL, 
@@ -1347,7 +1339,6 @@ server <- function(input, output, session) {
     tryCatch({
       classified <- classify_uploaded_files(input$multi_file_upload)
       values$multi_upload_classified <- classified
-      # process each matched file using the existing functions.
       for (file_type in names(classified$matched)) {
         file_info <- classified$matched[[file_type]]
         # create mock file input object that matches what the existing code expects.
@@ -1357,22 +1348,37 @@ server <- function(input, output, session) {
           type = ifelse(grepl("\\.nwk$", file_info$filename), "text/plain", "text/csv"),
           datapath = file_info$datapath
         )
-        # process the file using already existing functions.
+        # process the files using already existing functions.
         if (file_type == "tree") {
           values$tree <- read_tree_file(mock_file)
+        } else if (file_type == "df_metadata") {
+            # Dont write to values$df_metadata yet - hold in a temp variable so the post-processing block below (AMR calculation + QC filter) can handle it once all analysis files are also loaded. Writing it here
+           # ...directly would bypass the QC filter that removes isolates Pathogenwatch excluded from its analysis outputs.
+          values$raw_df_metadata_pending <- normalise_metadata(read_csv_file(mock_file))
+        } else if (file_type == "amr") {
+          values$amr <- normalise_antibiotics(read_csv_file(mock_file))
+        } else if (file_type == "amr_genes") {
+          values$amr_genes <- normalise_amr_genes(read_csv_file(mock_file))
+        } else if (file_type == "snp_data") {
+          values$snp_data <- normalise_amr_variants(read_csv_file(mock_file))
+        } else if (file_type == "df_stats") {
+          values$df_stats <- normalise_assembly_stats(read_csv_file(mock_file))
+        } else if (file_type == "df_typing") {
+          values$df_typing <- normalise_typing(read_csv_file(mock_file))
+        } else if (file_type == "vir") {
+          values$vir <- normalise_virulence(read_csv_file(mock_file))
         } else {
           values[[file_type]] <- read_csv_file(mock_file)
         }
-        # log what we processed for debugging.
-        message(paste("Multi-upload processed:", file_type, "from", file_info$filename))
       }
-      # POST-PROCESS METADATA using the SAME logic as the individual file upload.
-      if (!is.null(values$df_metadata)) {
-        df_meta <- values$df_metadata
+      # POST-PROCESS METADATA using SAME logic as the individual file upload.
+      if (!is.null(values$raw_df_metadata_pending)) {
+        df_meta <- values$raw_df_metadata_pending
+        values$raw_df_metadata_pending <- NULL  # clear the temp variable
         # apply the existing date standardisation.
         message("Processing date column...")
         df_meta <- standardise_date_column(df_meta)
-        # and log the results:
+        # ...and log the results:
         total_rows <- nrow(df_meta)
         valid_dates <- sum(!is.na(df_meta$DATE))
         message(paste("Date processing complete:", valid_dates, "valid dates out of", total_rows, "total rows"))
@@ -1383,7 +1389,6 @@ server <- function(input, output, session) {
         }
         # count and notify about isolates. 
         isolate_count <- nrow(df_meta)
-        # create user-friendly notification message.
         notification_msg <- paste0(
           "Multi-file upload complete! ", 
           isolate_count, 
@@ -1391,8 +1396,7 @@ server <- function(input, output, session) {
         )
         # calculate AMR status - prioritise using AMR profile data if available (THIS IS SAME AS INDIVIDUAL FILE UPLOAD).
         if (!is.null(df_meta) && !is.null(values$amr)) {
-          # use AMR profile data to calculate AMR status.
-          # only calculate from genotype if we don't already have phenotype-based AMR_STATUS.
+          # use AMR profile data to calculate AMR status:only calculate from genotype if we don't already have phenotype-based AMR_STATUS.
           if (!("AMR_STATUS_SOURCE" %in% names(df_meta)) || 
               any(is.na(df_meta$AMR_STATUS_SOURCE)) ||
               any(df_meta$AMR_STATUS_SOURCE == "NEEDS_GENOTYPE")) {
@@ -1407,7 +1411,6 @@ server <- function(input, output, session) {
             message("Preserving AMR_STATUS from phenotype data - skipping genotype calculation")
           }
         } else if (!is.null(df_meta)) {
-          # sort out any dupe column names.
           if (any(duplicated(names(df_meta)))) {
             message("WARNING: Found duplicate column names in metadata, fixing...")
             dup_cols <- which(duplicated(names(df_meta)))
@@ -1438,7 +1441,6 @@ server <- function(input, output, session) {
           # if phenotype column found, calculate AMR_STATUS from it.
           if (!is.null(found_phenotype_col)) {
             tryCatch({
-              # ensure the phenotype column exists and is not all NA.
               if (all(is.na(df_meta[[found_phenotype_col]]))) {
                 message("AMR phenotype column is all NA, skipping phenotype calculation")
                 df_meta$AMR_STATUS_SOURCE <- "NEEDS_GENOTYPE"
@@ -1473,9 +1475,34 @@ server <- function(input, output, session) {
             df_meta$AMR_STATUS_SOURCE <- "NEEDS_GENOTYPE"
           }
         }   
+        # Filter private metadata to only isolates that Pathogenwatch actually analysed: Same logic as the individual upload path - see that block for the full explanation.
+        filter_result <- filter_metadata_to_analysed_isolates(
+          df_meta,
+          analysis_files = list(
+            values$df_typing,
+            values$df_stats,
+            values$amr,
+            values$vir,
+            values$amr_genes,
+            values$snp_data
+          )
+        )
+        df_meta <- filter_result$metadata
+        if (filter_result$n_removed > 0) {
+          showNotification(
+            paste0(
+              filter_result$n_removed,
+              " isolate(s) in your metadata file were not found in any Pathogenwatch ",
+              "analysis output and have been excluded from the report. This is usually ",
+              "because Pathogenwatch excluded them during QC (e.g. >1000 contigs). ",
+              "Excluded: ", paste(filter_result$removed, collapse = ", ")
+            ),
+            type  = "warning",
+            duration = 15
+          )
+        }
         # store updated metadata with AMR status.
         values$df_metadata <- df_meta
-        # show a notification.
         showNotification(
           notification_msg,
           type = "message",
@@ -1515,15 +1542,14 @@ server <- function(input, output, session) {
               ),
               rownames = FALSE)
   })
-  # summary table functions.
+  # summary table functions.  ### FIXED - THE PROBLEM HERE IS THAT THE PRIVATE METADATA FILE CONTAINS SAMPLES WHICH MAY NOT HAVE PASSED QC INTERNALLY TO PATHOGENWATCH ###
   summary_table <- reactiveVal(NULL)
     observeEvent(input$generate_summary_table, {
-    # see if we have basic metadata to work with:
+    # basic metadata present?
     if (is.null(values$df_metadata)) {
       showNotification("Please upload and validate files first", type = "error")
       return()
     }
-    # show notification during generation.
     id <- showNotification("Generating summary table...", duration = NULL, type = "message")
     on.exit(removeNotification(id), add = TRUE)
     # generate summary table.
@@ -1535,7 +1561,7 @@ server <- function(input, output, session) {
       showNotification(paste("Error generating table:", e$message), type = "error")
     })
   })
-  # render the preview.
+  # render preview.
   output$summary_table_preview <- renderDT({
     req(summary_table())
     datatable(summary_table(),
@@ -1595,7 +1621,7 @@ server <- function(input, output, session) {
          <ul style='margin-bottom: 15px;'>
            <li><strong>One-Page Format:</strong> Ultra-concise PDF designed for rapid review</li>
            <li><strong>Key Findings Only:</strong> Essential genomic findings at a glance</li>
-           <li><strong>Rooted in GTFCC Definition for Cholera:</strong> Identifies isolates of highest priority public health concerns</li>
+           <li><strong>Rooted in GTFCC Definition for Cholera:</strong> Identifies isolates of public health concern</li>
            <li><strong>Professional Layout:</strong> Similar customisation options as high-level report (logo, organisation details)</li>
          </ul>
          <p style='color: #666; font-style: italic;'>Perfect for briefing senior officials or rapid response situations.</p>
@@ -1607,7 +1633,7 @@ server <- function(input, output, session) {
          <ul style='margin-bottom: 15px;'>
            <li><strong>Executive Summary:</strong> Key genomic findings overview</li>
            <li><strong>Integrated Summary Table:</strong> Downloadable data combining all analyses</li>
-           <li><strong>Species & Lineage Analysis:</strong> Bacterial identification and classification</li>
+           <li><strong>Lineage Analysis:</strong> Bacterial identification and classification</li>
            <li><strong>Drug Resistance Profiles:</strong> Interactive heatmaps and detailed AMR analysis</li>
            <li><strong>Virulence Assessment:</strong> Disease-causing factor detection</li>
            <li><strong>Evolutionary Context:</strong> Phylogenetic relationships and transmission patterns</li>
@@ -1622,7 +1648,6 @@ server <- function(input, output, session) {
          <ul style='margin-bottom: 15px;'>
            <li><strong>Comprehensive Genomic Summary:</strong> Integrated data table with all analysis results</li>
            <li><strong>Quality Control Metrics:</strong> Assembly statistics with color-coded quality indicators</li>
-           <li><strong>Species Prediction:</strong> Detailed taxonomic classification results</li>
            <li><strong>Complete Typing Analysis:</strong> MLST, serogroup, and lineage determination</li>
            <li><strong>Full AMR Profiles:</strong> Detailed resistance patterns with gene-level information</li>
            <li><strong>Virulence Factor Analysis:</strong> Complete pathogenicity assessment</li>
@@ -1676,7 +1701,6 @@ server <- function(input, output, session) {
   observeEvent(input$remove_image, {
     values$uploaded_image_path <- NULL
     values$uploaded_image_name <- NULL
-    # reset file input using shinyjs.
     shinyjs::reset("report_header_image")
     showNotification("Image removed.", type = "message", duration = 2)
   })
@@ -1770,7 +1794,6 @@ server <- function(input, output, session) {
   # observe when report type is changed & set format accordingly.
   observeEvent(input$report_type, {
     if(input$report_type == "high" || input$report_type == "executive") {
-      # high-level & exec reports are always PDF.
       report_name <- if(input$report_type == "high") "High-level" else "Executive summary"
       showNotification(paste(report_name, "reports are generated as PDF documents"), 
                        type = "message", duration = 3)
@@ -1832,14 +1855,7 @@ server <- function(input, output, session) {
     if (file.exists("header.tex")) {
       file.copy("header.tex", file.path(output_dir, "header.tex"), overwrite = TRUE)
     } else {
-      # create minimal header.tex if it doesn't exist (It should exist though - this is a 'just in case').
-      minimal_header <- c(
-        "% Minimal header.tex for reports",
-        "\\usepackage{graphicx}",
-        "\\usepackage{textpos}",
-        "\\usepackage{xcolor}",
-        "\\definecolor{cholerablue}{HTML}{036A99}",
-        "\\definecolor{cholerapurple}{HTML}{71319D}"
+      minimal_header <- c("% Minimal header.tex for reports", "\\usepackage{graphicx}", "\\usepackage{textpos}", "\\usepackage{xcolor}", "\\definecolor{cholerablue}{HTML}{036A99}", "\\definecolor{cholerapurple}{HTML}{71319D}"
       )
       writeLines(minimal_header, file.path(output_dir, "header.tex"))
     }
@@ -1900,7 +1916,6 @@ server <- function(input, output, session) {
       tree_metadata = values$tree_metadata,
       sample_data = list(
         value = list(
-          species = values$df_species,
           typing = values$df_typing,
           amr = values$amr,
           vir = values$vir,
@@ -1934,7 +1949,7 @@ server <- function(input, output, session) {
         params$conclusions_content <- input$conclusions_content
       }
     }
-    # TRYCATCH HERE.
+    # TRYCATCH.
     tryCatch({
       showNotification("Copying resources for report generation...", duration = NULL, type = "message", id = "copy_resources")
       output_dir <- dirname(output_file)
@@ -1968,12 +1983,9 @@ server <- function(input, output, session) {
         }
         # handle custom header image upload.
         if (!is.null(values$uploaded_image_path) && file.exists(values$uploaded_image_path)) {
-          # create a standardised filename for the custom image.
           custom_image_name <- paste0("custom_header_image.", tools::file_ext(values$uploaded_image_name))
-          # copy to output directory (where report is rendered).
           custom_image_dest <- file.path(output_dir, custom_image_name)
           file.copy(values$uploaded_image_path, custom_image_dest, overwrite = TRUE)
-          # also copy to images subdirectory as a backup of sorts.
           file.copy(values$uploaded_image_path, 
                     file.path(images_dir, custom_image_name), 
                     overwrite = TRUE)
@@ -2006,7 +2018,6 @@ server <- function(input, output, session) {
         lualatex_on_path <- nchar(Sys.which("lualatex")) > 0
         tinytex_present  <- tinytex::is_tinytex()
         if (!lualatex_on_path && !tinytex_present) {
-          # Neither TinyTeX nor a system lualatex was found.
           removeNotification("check_latex")
           showNotification(
             "LaTeX (lualatex) not found. PDF reports require LaTeX to be present in the Docker image. Please rebuild the image.",
@@ -2030,11 +2041,9 @@ server <- function(input, output, session) {
       if(input$report_type != "high" && input$report_type != "executive") {
         template_dir <- dirname(template_file)
         template_www_dir <- file.path(template_dir, "www")
-        # create www directory next to template if it doesn't exist.
         if (!dir.exists(template_www_dir)) {
           dir.create(template_www_dir, recursive = TRUE)
         }
-        # copy all images from main www directory to template www directory.
         if (dir.exists("www")) {
           img_files <- list.files("www", pattern = "\\.(png|jpg|jpeg|gif|svg)$", 
                                   full.names = TRUE, ignore.case = TRUE)
@@ -2071,12 +2080,10 @@ server <- function(input, output, session) {
       values$report_file <- output_file
       # for high-level and executive reports, we gotta capture the actual PDF output path.
       if(input$report_type == "high" || input$report_type == "executive") {
-        # check console output for the actual file path / search for recently created PDFs.
+        # check console output for the actual file path / search for recently created PDFs & try to find the actual PDF in case the reported path is incorrect.
         actual_pdf_path <- values$report_file
-        # try to find the actual PDF in case the reported path is incorrect.
         if(!file.exists(actual_pdf_path) || tools::file_ext(actual_pdf_path) != "pdf") {
           message("Searching for actual PDF output file...")
-          # firstly, check if we have a function to find PDFs.
           if(exists("find_latest_pdf")) {
             actual_pdf_path <- find_latest_pdf(tempdir())
             message("Found PDF at: ", actual_pdf_path)
@@ -2095,7 +2102,7 @@ server <- function(input, output, session) {
             }
           }
         }
-        # make sure file is accessible.
+        # make sure its accessible.
         if(exists("ensure_accessible_file")) {
           accessible_path <- ensure_accessible_file(actual_pdf_path)
           if(!is.null(accessible_path)) {
@@ -2105,7 +2112,7 @@ server <- function(input, output, session) {
         } else {
           values$report_file <- actual_pdf_path
         }
-        # verify that we have valid PDF path.
+        # verify valid PDF path.
         if(file.exists(values$report_file) && tools::file_ext(values$report_file) == "pdf") {
           message("PDF report file confirmed at: ", values$report_file)
         } else {
@@ -2186,26 +2193,22 @@ server <- function(input, output, session) {
         )
       }
     })
-  # re-enable generate button:
+  # reenable generate button:
     shinyjs::enable("generate_report")
     updateActionButton(session, "generate_report", label = "Generate Report")
   })
-  # simple download handler for the report.
+  # download handler for the report.
   output$download_report <- downloadHandler(
     filename = function() {
       "cholera_genomic_report.html"
     },
     content = function(file) {
-      # show a notification during preparation.
       id <- showNotification("Preparing download...", duration = NULL, type = "message")
       on.exit(removeNotification(id), add = TRUE)
-      # check if we have a generated report file.
       if (!is.null(values$report_file) && file.exists(values$report_file)) {
-        # copy the already-generated HTML file.
         file.copy(values$report_file, file, overwrite = TRUE)
         showNotification("Report ready for download!", type = "message", duration = 3)
       } else {
-        # fallback: report not generated yet.
         showNotification("Error: Report file not found. Please generate the report first.", 
                          type = "error", duration = 5)
       }
@@ -2218,25 +2221,20 @@ server <- function(input, output, session) {
       "cholera_genomic_report.pdf"
     },
     content = function(file) {
-      # show a notification during processing.
       id <- showNotification("Preparing PDF report...", duration = NULL, type = "message")
       on.exit(removeNotification(id), add = TRUE)
-      # for high-level reports, find and use the most RECENT PDF file.
       pdf_files <- list.files(path = tempdir(), 
                               pattern = "\\.pdf$", 
                               full.names = TRUE,
                               recursive = FALSE)
       if(length(pdf_files) > 0) {
-        # get the most recently modified PDF.
         file_info <- file.info(pdf_files)
         most_recent <- pdf_files[which.max(file_info$mtime)]
         message("Using most recent PDF file: ", most_recent)
         file.copy(most_recent, file)
         showNotification("PDF report ready!", type = "message", duration = 3)
       } else {
-        # if no PDF found create a error PDF message.
         tempReport <- file.path(tempdir(), "pdf_not_found.Rmd")
-        # create a Rmd file.
         writeLines(
           c("---",
             "title: \"PDF Report Not Found\"",
@@ -2248,7 +2246,7 @@ server <- function(input, output, session) {
             "Please generate the high-level report again. The PDF file could not be located."),
           tempReport
         )
-        # render this to PDF.
+        # render to PDF.
         rmarkdown::render(
           tempReport,
           output_file = file,

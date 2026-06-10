@@ -28,7 +28,6 @@ params:
   custom_header_image_name: NULL
   sample_data:
     value:
-      species: NULL
       typing: NULL
       amr: NULL
       vir: NULL
@@ -46,7 +45,7 @@ params:
 ### HIGH-LEVEL REPORT TEMPLATE ###
 ##################################
 #
-# if you are running the app in the RStudio IDE you need to install all of the packages listed below in order for the app to run. Use the install.packages function to install these packages. Some packages MAY need to be installed via bioconductor and not install.packages().
+#
 #
 # knitr setup.
 knitr::opts_chunk$set(
@@ -174,8 +173,7 @@ if (all(c("latitude", "longitude") %in% names(df_metadata))) {
                                   unique_coords$longitude)
   # get unique countries (removes NAs).
   countries <- unique(unique_coords$country[!is.na(unique_coords$country)])
-  # build countries_list variable for use in the Isolate Locations section -
-  # auto-detect country from coordinates.
+  # build countries_list variable for use in the Isolate Locations section - auto-detect country from coordinates.
   if (length(countries) == 0) {
     countries_list <- paste0(n_unique_locations, " unique ", 
                             ifelse(n_unique_locations > 1, "locations", "location"))
@@ -317,7 +315,6 @@ calculate_amr_risk_from_profile <- function(amr_data, metadata) {
   # check what AMR_STATUS values were calculated.
   message("AMR_STATUS values calculated: ", paste(unique(amr_risk_df$AMR_STATUS), collapse=", "))
   message("First few AMR_STATUS values: ", paste(head(amr_risk_df$AMR_STATUS), collapse=", "))
-  # debug join information.
   message("Joining by setting '", amr_name_colname, "' = '", meta_name_colname, "'")
   # match the genome names with metadata and add the AMR_STATUS column.
   joined <- left_join(
@@ -453,8 +450,7 @@ if (is.null(phenotype_col)) {
 
 # generate a detailed resistance summary for frontline treatments.
 if (!is.null(phenotype_col) && phenotype_col %in% names(df_metadata)) {
-  # use phenotype data to generate resistance summary -
-  # count isolates with resistance to each antibiotic based on phenotype.
+# use phenotype data to generate resistance summary - count isolates with resistance to each antibiotic based on phenotype.
   doxy_resistant <- sum(grepl("DOX", df_metadata[[phenotype_col]], ignore.case = TRUE), na.rm = TRUE)
   azi_resistant <- sum(grepl("AZM", df_metadata[[phenotype_col]], ignore.case = TRUE), na.rm = TRUE)
   cipro_resistant <- sum(grepl("CIP", df_metadata[[phenotype_col]], ignore.case = TRUE), na.rm = TRUE)
@@ -485,8 +481,7 @@ if (!is.null(phenotype_col) && phenotype_col %in% names(df_metadata)) {
     frontline_resistance_detail <- "no phenotypic resistance to frontline antibiotics was detected"
   }
 } else if (!is.null(amr_data)) {
-  # use genotypic data -
-  # find antibiotic columns with flexible matching.
+  # use genotypic data - find antibiotic columns with flexible matching.
   doxy_col <- which(tolower(names(amr_data)) %in% c("doxycycline", "Doxycycline", "dox", "doxy"))
   azi_col <- which(tolower(names(amr_data)) %in% c("azithromycin", "Azithromycin", "azm", "azi"))
   cipro_col <- which(tolower(names(amr_data)) %in% c("ciprofloxacin", "Ciprofloxacin", "cip", "cipro"))
@@ -619,8 +614,7 @@ data_quality_acceptable <- FALSE
 public_health_concern <- FALSE
 
 
-# NOTE: data quality assessment is performed below in the GTFCC-BASED PUBLIC HEALTH ASSESSMENT SYSTEM section -
-# the quality score is calculated there and used to determine if the GTFCC assessment can proceed reliably.
+# NOTE: data quality assessment is performed below in the GTFCC-BASED PUBLIC HEALTH ASSESSMENT SYSTEM section - the quality score is calculated there and used to determine if the GTFCC assessment can proceed reliably.
 # lineage analysis using the same approach as mid-level report:
 typing_data <- params$sample_data$value$typing
 vir_data <- params$sample_data$value$vir
@@ -629,9 +623,8 @@ vir_data <- params$sample_data$value$vir
 if (!is.null(typing_data)) {
   typing_clean <- typing_data %>% clean_names()
   # use enhanced lineage assessment function (see utils.R).
-  enhanced_lineage_results <- enhanced_gtfcc_lineage_assessment(typing_clean, vir_data, quality_data = NULL)
-  # store enhanced results locally for now - 
-  # gets overwritten below with filtered-only results if there are quality failures.
+  enhanced_lineage_results <- enhanced_gtfcc_lineage_assessment(typing_clean, vir_data)
+  # store enhanced results locally for now but gets overwritten below with filtered-only results if there are quality failures.
   enhanced_results <- enhanced_lineage_results
   # extract counts.
   definitive_7pet <- enhanced_lineage_results$counts$definitive
@@ -816,8 +809,7 @@ if (!is.null(inctyper_data) && nrow(inctyper_data) > 0) {
 }
 
 
-# GTFCC-BASED PUBLIC HEALTH ASSESSMENT SYSTEM:
-# initialise variables.
+# GTFCC-BASED PUBLIC HEALTH ASSESSMENT SYSTEM - initialise variables:
 failing_samples <- character(0)
 samples_passing_quality <- character(0)
 n_failing_samples <- 0
@@ -834,10 +826,10 @@ quality_impacted_gtfcc <- 0
 
 
 # store total samples submitted (before any exclusions).
-total_samples_submitted <- isolate_count  # this should already be set from metadata.
+total_samples_submitted <- isolate_count 
 
 
-# define the quality thresholds.
+# define quality thresholds.
 thresholds <- list(
   n50 = list(excellent = 250000, good = 150000),
   contigs = list(excellent = 700, good = 800),
@@ -849,7 +841,6 @@ thresholds <- list(
 if (!is.null(params$sample_data$value$df_stats)) {
   df_stats <- params$sample_data$value$df_stats
   total_samples_submitted <- nrow(df_stats)
-  # find sample name column.
   sample_name_col <- NULL
   possible_name_cols <- c("NAME", "name", "Name", "Sample", "sample", "ID", "id", "Genome.Name", "genome_name")
   for (col in possible_name_cols) {
@@ -870,8 +861,7 @@ if (!is.null(params$sample_data$value$df_stats)) {
   } else {
     NULL
   }
-  # PHASE 1: IDENTIFY FAILING SAMPLES (>=3 suboptimal metrics) -
-  # these samples will be excluded from GTFCC assessment.
+  # PHASE 1: IDENTIFY FAILING SAMPLES (>=3 suboptimal metrics) - these samples will be excluded from GTFCC assessment.
   for (i in 1:nrow(df_stats)) {
     suboptimal_count <- 0
     # check N50.
@@ -909,7 +899,7 @@ if (!is.null(params$sample_data$value$df_stats)) {
   }
   n_failing_samples <- length(failing_samples)
   n_passing_samples <- total_samples_submitted - n_failing_samples
-  # update isolate_count to reflect only quality-passing samples.
+  # update isolate_count to reflect only qualitypassing samples.
   isolate_count <- n_passing_samples
   # also store as outlier_samples for backwards compatibility with existing report sections.
   outlier_samples <- failing_samples
@@ -1001,7 +991,7 @@ data_quality_acceptable <- if (total_samples_assessed > 0) {
 }
 
 
-# generate quality text function (updated for two-phase approach).
+# generate quality text function.
 generate_quality_text <- function() {
   if (total_samples_assessed == 0) {
     return("Assembly statistics not available for quality assessment.")
@@ -1017,8 +1007,7 @@ generate_quality_text <- function() {
 }
 
 
-# 7PET SNP DISTANCE QUALITY CHECK (for KEY GENOMIC FINDINGS alert).
-# the 7PET lineage is highly clonal - pairwise distances >=104 SNPs may indicate sequencing quality issues rather than true genetic divergence.
+# 7PET SNP DISTANCE QUALITY CHECK.
 snp_quality_warning_high_level <- FALSE
 high_snp_pairs_high_level <- 0
 total_7pet_pairs_high_level <- 0
@@ -1030,7 +1019,7 @@ if (!is.null(params$sample_data$value$snp_matrix) && !is.null(params$sample_data
   tryCatch({
     snp_matrix_check <- params$sample_data$value$snp_matrix
     df_typing_check <- params$sample_data$value$typing %>% clean_names()
-    # find VC column to identify 7PET isolates.
+    # find VC column to identify suspected 7PET isolates.
     vc_col_name_check <- NULL
     possible_vc_names_check <- c("vc", "VC", "Vc", "vC", "poppunk_cluster", "PopPUNK Cluster")
     for (col_name in possible_vc_names_check) {
@@ -1040,7 +1029,7 @@ if (!is.null(params$sample_data$value$snp_matrix) && !is.null(params$sample_data
       }
     }
     if (!is.null(vc_col_name_check)) {
-      # identify 7PET isolates - cluster "1", "VC1", or merged clusters starting with "1_".
+      # identify suspected 7PET isolates - cluster "1", "VC1", or merged clusters starting with "1_".
       pet_isolates_check <- df_typing_check %>%
         filter(!is.na(.data[[vc_col_name_check]])) %>%
         filter(
@@ -1051,7 +1040,6 @@ if (!is.null(params$sample_data$value$snp_matrix) && !is.null(params$sample_data
       total_7pet_for_snp_high_level <- nrow(pet_isolates_check)
       # need at least 2 isolates for pairwise comparisons.
       if (total_7pet_for_snp_high_level > 1) {
-        # get isolate names.
         name_col_check <- NULL
         possible_name_cols_check <- c("name", "NAME", "genome_name", "Genome Name", "genome.name", "isolate", "id")
         for (col in possible_name_cols_check) {
@@ -1063,12 +1051,12 @@ if (!is.null(params$sample_data$value$snp_matrix) && !is.null(params$sample_data
         if (!is.null(name_col_check) && is.data.frame(snp_matrix_check) && ncol(snp_matrix_check) > 1) {
           pet_names_check <- pet_isolates_check[[name_col_check]]
           isolate_col_check <- names(snp_matrix_check)[1]
-          # filter SNP matrix to 7PET isolates only.
+        # filter SNP matrix to 7PET isolates only.
           pet_snp_matrix_check2 <- snp_matrix_check %>%
             filter(.data[[isolate_col_check]] %in% pet_names_check) %>%
             select(all_of(isolate_col_check), any_of(pet_names_check))
           if (nrow(pet_snp_matrix_check2) > 1 && ncol(pet_snp_matrix_check2) > 1) {
-            # count pairwise comparisons with SNP distance >= 104.
+            # count pairwise comparisons with SNP distance greater or equal than 104.
             snp_values_check2 <- as.matrix(pet_snp_matrix_check2[, -1])
             # count pairs with high SNP distances (divide by 2 for symmetric matrix).
             high_snp_pairs_high_level <- sum(snp_values_check2 >= 104, na.rm = TRUE) / 2
@@ -1089,11 +1077,8 @@ if (!is.null(params$sample_data$value$snp_matrix) && !is.null(params$sample_data
 }
 
 
-# PHASE 2: GTFCC-BASED PUBLIC HEALTH ASSESSMENT 
-# we must re-run enhanced_gtfcc_lineage_assessment on ONLY the quality-passing samples -
-# the enhanced_results created earlier (around line 663) uses ALL samples before quality filtering. we need filtered versions here.
+# PHASE 2: GTFCC-BASED PUBLIC HEALTH ASSESSMENT: we must re-run enhanced_gtfcc_lineage_assessment on ONLY the quality-passing samples - the enhanced_results created earlier uses ALL samples before quality filtering. we need the filtered versions here.
 if (data_quality_acceptable) {
-  # get the required data.
   typing_data <- params$sample_data$value$typing
   vir_data <- params$sample_data$value$vir
   if (!is.null(typing_data)) {
@@ -1105,7 +1090,6 @@ if (data_quality_acceptable) {
   typing_filtered <- typing_clean
   vir_filtered <- vir_data
   if (length(samples_passing_quality) > 0 && n_failing_samples > 0) {
-    # find the name column in typing data.
     typing_name_col <- NULL
     possible_names <- c("name", "NAME", "Name", "genome_name", "Genome.Name", 
                         "Genome Name", "sample", "Sample", "id", "ID")
@@ -1119,7 +1103,6 @@ if (data_quality_acceptable) {
       typing_filtered <- typing_clean %>% 
         filter(.data[[typing_name_col]] %in% samples_passing_quality)
     }
-    # find the name column in virulence data.
     if (!is.null(vir_data)) {
       vir_name_col <- NULL
       for (col in possible_names) {
@@ -1134,30 +1117,25 @@ if (data_quality_acceptable) {
       }
     }
   }
-  # re-run enhanced GTFCC lineage assessment on FILTERED data only -
-  # this ensures percentages are calculated correctly against quality-passing samples.
+  # re-run enhanced GTFCC lineage assessment on FILTERED data only.
   if (exists("enhanced_gtfcc_lineage_assessment")) {
-    enhanced_results_filtered <- enhanced_gtfcc_lineage_assessment(
-      typing_filtered, vir_filtered, quality_data = NULL
-    )
+    enhanced_results_filtered <- enhanced_gtfcc_lineage_assessment(typing_filtered, vir_filtered)
     # use the filtered results for GTFCC assessment.
     enhanced_results <- enhanced_results_filtered
     assign("enhanced_results", enhanced_results_filtered, envir = .GlobalEnv)
   }
-  # GTFCC ASSESSMENT LOGIC:
-  # initialise counters.
+  # GTFCC ASSESSMENT LOGIC: initialise counters.
   definitive_gtfcc_cases <- 0      # clean VC1 assignment + ctxAB present.
-  quality_impacted_gtfcc <- 0      # probable 7PET + ctxAB (confident but quality issues impacting lineage assignment).
-  lineage_only_cases <- 0          # 7PET lineage but incomplete toxigenic profile.
-  toxigenic_only_cases <- 0        # complete toxigenic but non-7PET lineage.
-  possible_7pet_cases <- 0         # possible 7PET w/ incomplete evidence.
-  no_evidence_cases <- 0           # no 7PET or toxigenic evidence.
+  quality_impacted_gtfcc <- 0       # probable 7PET + ctxAB (confident but may have quality issues impacting lineage assignment).
+  lineage_only_cases <- 0           # 7PET lineage but incomplete toxigenic profile.
+  toxigenic_only_cases <- 0         # complete toxigenic but non-7PET lineage.
+  possible_7pet_cases <- 0          # possible 7PET w/ incomplete evidence.
+  no_evidence_cases <- 0            # no 7PET or toxigenic evidence.
   total_isolates_summary <- 0
-  # tracking details for reporting.
   quality_impacted_details <- c()
   lineage_only_details <- c()
   possible_7pet_details <- c()
-  # method 1: use the enhanced_results if it's avail (preferred).
+  # method 1: use the enhanced_results if its avail (preferred way).
   if (exists("enhanced_results") && !is.null(enhanced_results) && length(enhanced_results$detailed_results) > 0) {
     total_isolates_summary <- length(enhanced_results$detailed_results)
     for (isolate_name in names(enhanced_results$detailed_results)) {
@@ -1233,9 +1211,8 @@ if (data_quality_acceptable) {
       }
     }
   } else {
-    # method 2: fallback calculation (basic GTFCC assessment):
-    # uses the FILTERED data (typing_filtered and vir_filtered) set up above.
-    # priority 1: toxigenic status (ctxAB genes).
+     # method 2: fallback calculation (basic GTFCC assessment): uses the FILTERED data (typing_filtered and vir_filtered) set up above.
+     # priority 1: toxigenic status (ctxAB genes).
     ctx_complete_isolates <- 0
     if (!is.null(vir_filtered)) {
       total_isolates_summary <- nrow(vir_filtered)
@@ -1295,7 +1272,6 @@ if (data_quality_acceptable) {
     # for fallback, all qualifying cases are considered "definitive".
     definitive_gtfcc_cases <- both_criteria_isolates
     quality_impacted_gtfcc <- 0
-    # calculate other categories also for completeness sake.
     lineage_only_cases <- max(0, vc1_isolates - both_criteria_isolates)
     toxigenic_only_cases <- max(0, ctx_complete_isolates - both_criteria_isolates)
     no_evidence_cases <- max(0, total_isolates_summary - both_criteria_isolates - lineage_only_cases - toxigenic_only_cases)
@@ -1306,8 +1282,7 @@ if (data_quality_acceptable) {
 }  
 
 
-# GENERATE FINAL OUTPUT BOX:
-# updated to match executive report approach w/ combined messaging.
+# GENERATE FINAL OUTPUT BOX - updated to match executive report approach w/ combined messaging:
 confidence_assessment_output <- function() {
   # calculate GTFCC percentage (based on quality-passing samples only).
   gtfcc_pct <- if(isolate_count > 0) round((total_confident_gtfcc / isolate_count) * 100, 1) else 0
@@ -1335,14 +1310,13 @@ confidence_assessment_output <- function() {
   # generate the content based on assessment results.
   if (data_quality_acceptable) {  
     if (total_confident_gtfcc > 0) {
-      # we found isolates that meet GTFCC definition.
+      # found isolates that meet GTFCC definition.
       concern_word <- if(total_confident_gtfcc == 1) "Isolate" else "Isolates"
       meets_word <- if(total_confident_gtfcc == 1) "meets" else "meet"
       cat("\\textbf{", concern_word, " of concern detected - ", total_confident_gtfcc, " of ", 
           isolate_count, " ", if(isolate_count == 1) "isolate" else "isolates", 
           " meeting quality thresholds (", gtfcc_pct, "\\%) ", meets_word, 
           " the GTFCC definition for cholera}", sep="")
-      # add note about excluded samples if any were excluded due to quality.
       if (n_failing_samples > 0) {
         cat("\n\n")
         cat("\\textit{Results inconclusive for ", n_failing_samples, " ", 
@@ -1351,7 +1325,7 @@ confidence_assessment_output <- function() {
       }
     } else {
       # no isolates meet GTFCC definition.
-      cat("\\textbf{No isolates of public health concern detected - ", 
+      cat("\\textbf{No isolates of epidemic/pandemic potential detected - ", 
           isolate_count, " ", if(isolate_count == 1) "isolate" else "isolates", 
           " meeting quality thresholds do not meet GTFCC definition for cholera}", sep="")
       # add note about excluded samples if any.
@@ -1432,8 +1406,7 @@ if (!is.null(params$custom_header_image) && params$custom_header_image != "") {
     cat("\\vspace{-0.3cm}\n")  
     cat("\\begin{figure}[H]\n")
     cat("\\centering\n")
-    # use the absolute path for includegraphics.
-    # we also need to escape backslashes for Windows paths.
+    # use the absolute path for includegraphics + we also need to escape backslashes for Windows paths.
     image_path_latex <- gsub("\\\\", "/", params$custom_header_image)
     cat(paste0("\\includegraphics[width=0.8\\textwidth,height=4cm,keepaspectratio]{", 
                image_path_latex, "}\n"))
@@ -1498,11 +1471,10 @@ confidence_assessment_output()
 cat("\\textbf{Analysis Methodology:} Bioinformatics analysis of the genomes of ", 
     total_samples_submitted, " \\textit{Vibrio cholerae} ", 
     if(total_samples_submitted == 1) "isolate" else "isolates", 
-    " using the Vibriowatch database on the Pathogenwatch platform [1][2].", sep="")
+    " using the Vibriowatch database on the Pathogenwatch-v.80+ platform [1][2].", sep="")
 cat("\n\n")
 
-# isolate locations - using country detection like executive report -
-# first part: describes total samples and locations.
+# isolate locations - using country detection like executive report - first part: describes total samples and locations.
 cat("\\textbf{Isolate Locations:} ", total_samples_submitted, " ", 
     if(total_samples_submitted == 1) "sample was" else "samples were", 
     " isolated from ", unique_locations, " unique ", 
@@ -1536,7 +1508,7 @@ if (n_failing_samples > 0) {
         " met genomic data quality thresholds (overall quality score: ", 
         assembly_quality_score, "/3), however genomic findings should be interpreted with caution.", sep="")
   } else {
-    # this shouldn't happen (all passed but score <1.5) but handle it just in case.
+    # this shouldnt happen (all passed but score <1.5) but handle it just in case.
     cat("All ", total_samples_submitted, " ", 
         if(total_samples_submitted == 1) "sample" else "samples", 
         " assessed. Overall quality score: ", 
@@ -1550,8 +1522,8 @@ if (snp_quality_warning_high_level && total_7pet_for_snp_high_level > 1) {
   cat("\\textbf{Sequencing Quality Concern:} ")
   cat("The genetic data shows large differences between isolates that are expected to be similar. ")
   cat("Pandemic cholera isolates (7PET lineage) are normally almost genetically identical to each other (0-20 SNPs), but ", 
-      pct_high_snp_high_level, "\\% of comparisons between pandemic cholera isolates in this dataset show greater variation than expected ($\\geq$ 104 SNPs). ", sep="")
-  cat("This may reflect errors introduced during the sequencing process rather than true biological differences. ")
+      pct_high_snp_high_level, "\\% of comparisons between suspected pandemic cholera isolates in this dataset (either PopPUNK cluster '1', or merged PopPUNK cluster containing '1_') show greater variation than expected ($\\geq$ 104 SNPs). ", sep="")
+  cat("This may reflect presence of historical 7PET isolates or potential errors introduced during sequencing processes rather than true biological differences. ")
   cat("The genetic relationship findings in this report should be interpreted with caution.\n\n")
 }
 ```
@@ -1566,10 +1538,9 @@ if (!is.null(vir_data)) {
   ctx_complete_isolates <- 0
   ctx_partial_isolates <- 0 
   ctx_absent_isolates <- 0
-  # additional counters for a more detailed breakdown.
   ctx_both_incomplete <- 0
   ctx_mixed_partial <- 0
-  # check CT genes on a per-isolate basis.
+  # check CT genes on a perisolate basis.
   if ("ctxA" %in% names(vir_data) && "ctxB" %in% names(vir_data)) {
     for (i in 1:nrow(vir_data)) {
       ctxA_status <- vir_data$ctxA[i]
@@ -1634,8 +1605,7 @@ if (!is.null(vir_data)) {
 ```{r st-serogroup, results='asis'}
 if (!is.null(typing_clean)) {
   # ST info.
-  st_col_names <- c("mlst_st_non_o1_o139_pub_mlst", "MLST ST (Non-O1/O139 (PubMLST))", 
-                    "mlst_st", "ST", "st", "sequence_type")
+  st_col_names <- c("mlst_st_o1_o139_pub_mlst", "MLST ST (O1/O139 (PubMLST))", "mlst_st_non_o1_o139_pub_mlst", "MLST ST (Non-O1/O139 (PubMLST))", "mlst_st", "ST", "st", "sequence_type")
   st_col <- NULL
   for (col_name in st_col_names) {
     if (col_name %in% names(typing_clean)) {
@@ -1743,8 +1713,7 @@ if (!is.null(typing_clean)) {
 
 
 ```{r amr-profile, results='asis'}
-# only say "predicted" when were working w/ genotypic data -
-# bc phenotypic data is actual lab-confirmed resistance.
+# only say "predicted" when were working w/ genotypic data - bc phenotypic data is actual lab-confirmed resistance.
 if (!is.null(phenotype_col)) {
   cat("\\textbf{Antimicrobial Resistance (AMR) Profile:} ")
 } else {
@@ -1801,7 +1770,7 @@ if ("AMR_STATUS" %in% names(df_metadata)) {
 \textbf{Plasmid Detection:} 
 ```{r plasmid-profile-neutral, results='asis'}
 if (plasmid_detected && plasmid_risk_level != "NONE") {
-  # show individual plasmid type counts and co-occurrence.
+  # show individual plasmid type counts & co-occurrence.
   if (exists("plasmid_types") && nrow(plasmid_types) > 0) {
     # function to create sentence-style plasmid descriptions.
     create_plasmid_sentence <- function(inc_name, count, total_isolates) {
@@ -1885,12 +1854,13 @@ if (plasmid_detected && plasmid_risk_level != "NONE") {
 
 \textbf{Genetic Diversity Analysis:} 
 ```{r genetic-diversity-analysis, results='asis'}
+
 # get the SNP matrix from the params.
 snp_matrix <- params$sample_data$value$snp_matrix
 
+
 # check if we have SNP data to work with first.
 if (!is.null(snp_matrix)) {
-  # convert SNP data to proper matrix format if it's a data frame.
   if (is.data.frame(snp_matrix) && ncol(snp_matrix) > 1) {
     snp_values <- as.matrix(snp_matrix[, -1])
   } else {
@@ -1908,13 +1878,12 @@ if (!is.null(snp_matrix)) {
       min_distance <- min(snp_vec, na.rm = TRUE)
       max_distance <- max(snp_vec, na.rm = TRUE)
       median_distance <- median(snp_vec, na.rm = TRUE)
-      # use interquartile range instead of full range - more robust to outliers.
+      # use IQR range instead of full range - more robust to outliers.
       q25 <- quantile(snp_vec, 0.25, na.rm = TRUE)
       q75 <- quantile(snp_vec, 0.75, na.rm = TRUE)
-      # figure out how many isolates we're dealing with from the matrix dimensions.
+      # figure out how many isolates were dealing with from the matrix dimensions.
       total_isolates <- nrow(snp_values)
       # determine the genetic diversity level based on median.
-      # being explicit about thresholds for transparency.
       diversity_level <- case_when(
         median_distance <= 2 ~ "very low (median $\\leq$ 2 SNPs)",
         median_distance <= 5 ~ "low (median $\\leq$ 5 SNPs)",
@@ -1925,11 +1894,11 @@ if (!is.null(snp_matrix)) {
       # count pairs in different genetic relationship categories for context.
       identical_pairs <- sum(snp_vec == 0, na.rm = TRUE)
       very_close_pairs <- sum(snp_vec >= 1 & snp_vec <= 2, na.rm = TRUE)  # very closely related.
-      close_pairs <- sum(snp_vec >= 3 & snp_vec <= 5, na.rm = TRUE)      # closely related.
+      close_pairs <- sum(snp_vec >= 3 & snp_vec <= 5, na.rm = TRUE)        # closely related.
       related_pairs <- sum(snp_vec >= 6 & snp_vec <= 20, na.rm = TRUE)   # related.
       # check if we have evidence of closely related isolates.
       closely_related_evidence <- (identical_pairs + very_close_pairs + close_pairs) > 0
-      # building the main diversity sentence using IQR (Inter-Quartile Range - 25%-75%) instead of min-max.
+      # building the main diversity sentence using IQR (InterQuartile Range - 25%-75%) instead of min-max.
       snp_sentence <- glue(
         "SNP difference analysis between all {total_isolates} isolates revealed {diversity_level} genetic diversity, with typical SNP differences of {q25} - {q75} SNPs (IQR; median: {median_distance} SNPs)"
       )
@@ -1969,7 +1938,7 @@ if (!is.null(snp_matrix)) {
   # no SNP matrix data available at all.
   cat("SNP distance data not available.")
 }
-# include reference to interactive maps in technical & mid-level reports.
+# include a reference to interactive maps in technical & mid-level reports.
 cat(" (*See technical or mid-level reports for an interactive map of isolates*).")
 ```
 
@@ -1979,7 +1948,6 @@ cat(" (*See technical or mid-level reports for an interactive map of isolates*).
 if (params$add_background_section && !is.null(params$background_content) && 
     nchar(trimws(params$background_content)) > 0) {
   cat("\\section{", toupper(params$background_title), "}\n\n")
-  # process the background content.
   background_text <- trimws(params$background_content)
   # basic text processing for LaTeX.
   background_text <- gsub("&", "\\\\&", background_text)
@@ -1987,7 +1955,6 @@ if (params$add_background_section && !is.null(params$background_content) &&
   background_text <- gsub("\\$", "\\\\$", background_text)
   background_text <- gsub("#", "\\\\#", background_text)
   background_text <- gsub("_", "\\\\_", background_text)
-  # convert the line breaks to LaTeX paragraph breaks.
   background_text <- gsub("\n\n+", "\n\n", background_text)
   background_text <- gsub("\n", "\n\n", background_text)
   cat(background_text)
@@ -2008,7 +1975,7 @@ tryCatch({
       filter(latitude >= -90 & latitude <= 90) %>%
       filter(longitude >= -180 & longitude <= 180) %>%
       rename(LATITUDE = latitude, LONGITUDE = longitude)
-    # check if AMR_STATUS already exists.
+    # check if AMR_STATUS exists.
     if ("AMR_STATUS" %in% names(metadata)) {
       message("Using existing AMR_STATUS from app calculation")
       metadata <- metadata %>%
@@ -2029,8 +1996,9 @@ tryCatch({
       group_by(LATITUDE, LONGITUDE, AMR_STATUS) %>%
       summarise(count = n(), .groups = 'drop') %>%
       pivot_wider(names_from = AMR_STATUS, values_from = count, values_fill = 0) %>%
+      # UPDATED 09/06/26
       rowwise() %>%
-      mutate(total = sum(c_across(where(is.numeric) & !c(LATITUDE, LONGITUDE)), na.rm = TRUE)) %>%
+      mutate(total = sum(c_across(-c(LATITUDE, LONGITUDE)), na.rm = TRUE)) %>%
       ungroup()
     # sort by total (largest first) so larger pies are drawn UNDERNEATH smaller ones.
     location_summary <- location_summary %>%
@@ -2122,7 +2090,7 @@ tryCatch({
     min_isolates <- min(location_summary$total)
     max_isolates <- max(location_summary$total)
     isolate_range <- max_isolates - min_isolates
-    # enhanced radius calculation with improved sizing for country/continental/global scales.
+    # enhanced radius calculation with sizing for country/continental/global scales.
     calculate_optimal_radius <- function(isolate_count) {
       # base radius by geographic scale.
       if (geographic_extent <= 0.005) {
@@ -2138,7 +2106,7 @@ tryCatch({
       } else if (geographic_extent <= 0.2) {
         base_radius <- 0.008       # multi-district: ~20km.
       } else if (geographic_extent <= 0.4) {
-        base_radius <- 0.012       # sub-regional: ~40km.
+        base_radius <- 0.012        # sub-regional: ~40km.
       } else if (geographic_extent <= 0.7) {
         base_radius <- 0.018       # regional: ~70km.
       } else if (geographic_extent <= 1.2) {
@@ -2187,7 +2155,7 @@ tryCatch({
       if (is_narrow_map) {
         aspect_adjustment <- 0.7  # make pies smaller for narrow maps.
       } else if (is_wide_map) {
-        aspect_adjustment <- 1.2  # can be slightly larger for wide maps.
+        aspect_adjustment <- 1.2  # can be lil bit larger for wide maps.
       }
       # adjust for data density.
       density_adjustment <- 1.0
@@ -2202,7 +2170,7 @@ tryCatch({
       }
       # adjust for # of locations - SCALE-AWARE ADJUSTMENT.
       location_adjustment <- case_when(
-        # for small geographic extents (country-level), don't penalise many locations as much.
+        # for small geographic extents (country-level), dont penalise many locations as much.
         geographic_extent < 15 && num_locations <= 50 ~ 1.2,   # boost country maps with many locations.
         geographic_extent < 15 && num_locations > 50 ~ 1.0,    # less penalty for dense country maps.
         # for large extents (continental / global), well use use stricter penalties.
@@ -2329,8 +2297,7 @@ tryCatch({
     }
     # ensure legend title doesn't exceed map bounds.
     legend_title_y <- min(legend_title_y, base_lat_max - (base_lat_max - base_lat_min) * 0.05)
-    # split location_summary into size groups for better layering -
-    # largest pies drawn first (at the back), smallest drawn last (front of map).
+    # split location_summary into size groups for better layering - the largest pies drawn first (at the back), smallest drawn last (front of map).
     location_summary_sorted <- location_summary %>%
       arrange(desc(total))
     # create quantile breaks for layering based on number of locations.
@@ -2348,7 +2315,7 @@ tryCatch({
     } else if (num_rows == 3) {
       # 3 locations - one in each layer.
       large_pies <- location_summary_sorted %>% slice(1)    # largest.
-      medium_pies <- location_summary_sorted %>% slice(2)   # middle.
+      medium_pies <- location_summary_sorted %>% slice(2)   # middlest.
       small_pies <- location_summary_sorted %>% slice(3)    # smallest.
     } else {
       # 4 or more locations - use quantiles for smooth gradation.
@@ -2497,8 +2464,14 @@ tryCatch({
     print(placeholder_map)
   }
 }, error = function(e) {
-  message("Error in map creation: ", e$message)
-  error_plot <- ggplot() +
+    writeLines(c(
+    "=================== MAP ERROR ===================",
+    paste("Message:", conditionMessage(e)),
+    paste("Class:", paste(class(e), collapse = ", ")),
+    paste("Call:", paste(deparse(conditionCall(e)), collapse = " ")),
+    "================================================="
+  ), con = stderr())
+    error_plot <- ggplot() +
     annotate("rect", xmin = -180, xmax = 180, ymin = -90, ymax = 90, 
              fill = "gray95", color = "gray70") +
     annotate("text", x = 0, y = 20, 
@@ -2525,11 +2498,8 @@ tryCatch({
   cat("\n\n")
   # initialise implications list & order at the very beginning.
   implications <- list()
-  implication_order <- c("gtfcc_summary", "species", "amr", "plasmids", "genomic_relationships")
+  implication_order <- c("gtfcc_summary", "amr", "plasmids", "genomic_relationships")
   # get data from params just in case its not already available.
-  if (!exists("df_species") || is.null(df_species)) {
-    df_species <- params$sample_data$value$species %>% clean_names()
-  }
   if (!exists("df_typing") || is.null(df_typing)) {
     df_typing <- params$sample_data$value$typing %>% clean_names()
   }
@@ -2542,9 +2512,8 @@ tryCatch({
   if (!exists("snp_matrix") || is.null(snp_matrix)) {
     snp_matrix <- params$sample_data$value$snp_matrix
   }
-  # FILTER DATA FOR GTFCC ASSESSMENT IN IMPLICATIONS SECTION:
-  # this ensures all percentage calculations use quality-passing samples only -
-  # create filtered versions of vir and df_typing for accurate GTFCC percentages.
+  # FILTER DATA FOR GTFCC ASSESSMENT IN IMPLICATIONS SECTION:  (this ensures all percentage calculations use quality-passing samples only:
+  # create filtered versions of vir and df_typing for accurate GTFCC percentages:
   vir_impl <- vir
   df_typing_impl <- df_typing
   if (exists("samples_passing_quality") && length(samples_passing_quality) > 0 && 
@@ -2577,8 +2546,7 @@ tryCatch({
       }
     }
   }
-  # priority 1: GTFCC Definition Assessment - Toxigenic Status (ctxAB genes) -
-  # using filtered virulence data (vir_impl) for samples meeting quality thresholds only.
+  # priority 1: GTFCC Definition Assessment - Toxigenic Status (ctxAB genes) - using filtered virulence data (vir_impl) for samples meeting quality thresholds only.
   if (!is.null(vir_impl)) {
     total_isolates <- nrow(vir_impl)
     # check for ctxA and ctxB on a per-isolate basis.
@@ -2605,8 +2573,7 @@ tryCatch({
       }
     }
   }
-  # priority 2: GTFCC Definition Assessment - Lineage Status (7PET) -
-  # using filtered typing data (df_typing_impl) for samples meeting quality thresholds only.
+  # priority 2: GTFCC Definition Assessment - Lineage Status (7PET) - using filtered typing data (df_typing_impl) for samples meeting quality thresholds only:
   if (!is.null(df_typing_impl)) {
     # find VC column with a case-insensitive search.
     vc_col_name <- NULL
@@ -2650,14 +2617,10 @@ tryCatch({
       }
       # count all the possible combos:
       combo_counts <- list(
-        # all 3 markers.
         all_three = sum(lineage_combinations$vc1 & lineage_combinations$pandemic_st & lineage_combinations$epidemic_serogroup, na.rm = TRUE),
-        # VC1 + one supporting marker.
         vc1_st_only = sum(lineage_combinations$vc1 & lineage_combinations$pandemic_st & !lineage_combinations$epidemic_serogroup, na.rm = TRUE),
         vc1_serogroup_only = sum(lineage_combinations$vc1 & !lineage_combinations$pandemic_st & lineage_combinations$epidemic_serogroup, na.rm = TRUE),
-        # VC1 alone.
         vc1_only = sum(lineage_combinations$vc1 & !lineage_combinations$pandemic_st & !lineage_combinations$epidemic_serogroup, na.rm = TRUE),
-        # supporting markers without VC1.
         st_serogroup_no_vc1 = sum(!lineage_combinations$vc1 & lineage_combinations$pandemic_st & lineage_combinations$epidemic_serogroup, na.rm = TRUE),
         st_only_no_vc1 = sum(!lineage_combinations$vc1 & lineage_combinations$pandemic_st & !lineage_combinations$epidemic_serogroup, na.rm = TRUE),
         serogroup_only_no_vc1 = sum(!lineage_combinations$vc1 & !lineage_combinations$pandemic_st & lineage_combinations$epidemic_serogroup, na.rm = TRUE),
@@ -2676,8 +2639,7 @@ tryCatch({
       has_7pet <- FALSE
     }
   }
-  # priority 3: calculate basic GTFCC data for enhanced analysis -
-  # calculate isolates meeting BOTH complete toxigenic profile AND 7PET lineage criteria using FILTERED data (vir_impl and df_typing_impl) for samples meeting quality thresholds only.
+  # priority 3: calculate basic GTFCC data for enhanced analysis - calculate isolates meeting BOTH complete toxigenic profile AND 7PET lineage criteria using FILTERED data (vir_impl and df_typing_impl) for samples meeting quality thresholds only:
   if (exists("ctx_complete_isolates") && exists("df_typing_impl") && !is.null(df_typing_impl) && 
       exists("vc_col_name") && !is.null(vc_col_name) && !is.null(vir_impl)) {
     # get matching isolate names between filtered virulence & typing data.
@@ -2693,7 +2655,7 @@ tryCatch({
       isolate_name <- vir_names[i]
       ctxA_status <- if("ctxA" %in% names(vir_impl)) vir_impl$ctxA[i] else "Not found"
       ctxB_status <- if("ctxB" %in% names(vir_impl)) vir_impl$ctxB[i] else "Not found"
-      # check if this isolate has complete toxigenic profile.
+        # check if this isolate has complete toxigenic profile.
       has_complete_toxigenic <- (ctxA_status == "Present" && ctxB_status == "Present")
       # check if this isolate has 7PET lineage.
       has_7pet_lineage <- if(isolate_name %in% names(lineage_status)) {
@@ -2709,7 +2671,7 @@ tryCatch({
     # calculate percentages.
     both_criteria_pct <- round(both_criteria_isolates/total_isolates_summary * 100, 1)
   } else {
-    # set defaults for missing data.
+    # set defaults for potential missing data.
     both_criteria_isolates <- 0
     total_isolates_summary <- 0
   }
@@ -2729,7 +2691,7 @@ tryCatch({
   verb_have_has <- function(count) {
     if (count == 1) "has" else "have"
   }
-  # making sure that enhanced_results only contains quality-passing samples before we start counting 
+  # making sure that enhanced_results only contains quality-passing samples before we start counting:
   if (exists("samples_passing_quality") && length(samples_passing_quality) > 0) {
     enhanced_results$detailed_results <- enhanced_results$detailed_results[
       names(enhanced_results$detailed_results) %in% samples_passing_quality
@@ -2760,7 +2722,6 @@ tryCatch({
         } else if (isolate_data$category == "probable") {
           # potentially quality-impacted but confident 7PET + ctxAB = additional GTFCC.
           quality_impacted_gtfcc <- quality_impacted_gtfcc + 1
-          # get details about the quality issue.
           if (isolate_name %in% names(enhanced_results$quality_concerns)) {
             concern <- enhanced_results$quality_concerns[[isolate_name]]
             issue_type <- if (!is.null(concern$concern_type) && concern$concern_type == "novel") {
@@ -2775,7 +2736,7 @@ tryCatch({
           # check if this is a highly confident novel lineage case.
           if (isolate_name %in% names(enhanced_results$quality_concerns)) {
             concern <- enhanced_results$quality_concerns[[isolate_name]]
-            # check if it's a novel cluster with high confidence.
+            # check if its a novel cluster with high confidence.
             if (!is.null(concern$concern_type) && concern$concern_type == "novel" &&
                 !is.null(concern$confidence) && !is.null(concern$confidence$category) &&
                 concern$confidence$category %in% c("Very High", "High")) {
@@ -2793,7 +2754,7 @@ tryCatch({
     # use samples meeting quality thresholds count for percentages.
     total_for_percentage_calc <- isolate_count  # quality-passing samples ONLY.
     if (quality_impacted_gtfcc > 0) {
-      # we found additional cases beyond the standard analysis.
+      # found additional cases beyond the standard analysis.
       total_confident_pct <- round(total_confident_gtfcc/isolate_count * 100, 1)
       definitive_pct <- round(definitive_gtfcc_cases/isolate_count * 100, 1)
       quality_impacted_pct <- round(quality_impacted_gtfcc/isolate_count * 100, 1)
@@ -2845,8 +2806,7 @@ tryCatch({
         implication_order <- c("gtfcc_streamlined", implication_order)
       }
     } else if (definitive_gtfcc_cases > 0) {
-      # all cases are definitive (clean VC1 + toxigenic) - no quality concerns -
-      # use isolate_count for percentage as this represents samples meeting quality thresholds.
+      # all cases are definitive (clean VC1 + toxigenic) - no quality concerns - use isolate_count for percentage as this represents samples meeting quality thresholds.
       definitive_pct <- round(definitive_gtfcc_cases/isolate_count * 100, 1)
       streamlined_text <- paste0(
         "\\textbf{Samples that Meet the GTFCC Definition:} ", 
@@ -2875,7 +2835,7 @@ tryCatch({
       }
     }
   } else {
-    # fallback when enhanced_results doesnt exist - generate a BASIC GTFCC statement.
+    # FALLBACK when enhanced_results doesnt exist - generate a BASIC GTFCC statement.
     if (exists("both_criteria_isolates") && both_criteria_isolates > 0) {
       # use isolate_count for % as this represents samples meeting quality thresholds.
       both_criteria_pct <- round(both_criteria_isolates/isolate_count * 100, 1)
@@ -2901,14 +2861,13 @@ tryCatch({
       }
     }
   }
-  # ISOLATES WHICH DO NOT MEET COMPLETE GTFCC DEFINITION FOR A CHOLERA CASE AND REQUIRE FURTHER INVESTIGATION -
-  # count isolates that dont meet full GTFCC criteria but have partial evidence.
+  # ISOLATES WHICH DO NOT MEET COMPLETE GTFCC DEFINITION FOR A CHOLERA CASE AND REQUIRE FURTHER INVESTIGATION - count isolates that dont meet full GTFCC criteria but have partial evidence.
   if (exists("enhanced_results") && !is.null(enhanced_results) && length(enhanced_results$detailed_results) > 0) {
     # count different categories of non-qualifying cases.
-    lineage_only_cases <- 0          # 7PET lineage but incomplete toxigenic.
-    toxigenic_only_cases <- 0        # Complete toxigenic but non-7PET lineage.  
-    possible_7pet_cases <- 0         # Possible 7PET w/ incomplete evidence.
-    no_evidence_cases <- 0           # No 7PET or toxigenic evidence.
+    lineage_only_cases <- 0         # 7PET lineage but incomplete toxigenic.
+    toxigenic_only_cases <- 0       # Complete toxigenic but non-7PET lineage.  
+    possible_7pet_cases <- 0        # Possible 7PET w/ incomplete evidence.
+    no_evidence_cases <- 0         # No 7PET or toxigenic evidence.
     for (isolate_name in names(enhanced_results$detailed_results)) {
       isolate_data <- enhanced_results$detailed_results[[isolate_name]]
       # check toxigenic & lineage statuses.
@@ -3021,27 +2980,11 @@ tryCatch({
       }
     }
   }
-  # secondary considerations: Non-V. cholerae species - these should have been weeded out by PathogenWatch at the very beginning but just in case...
-  if (!is.null(df_species) && "species_name" %in% names(df_species)) {
-    unique_species <- unique(df_species$species_name)
-    non_vc_species <- unique_species[!grepl("Vibrio cholerae", unique_species, ignore.case = TRUE)]
-    if (length(non_vc_species) > 0) {
-      species_counts <- df_species %>%
-        filter(!grepl("Vibrio cholerae", species_name, ignore.case = TRUE)) %>%
-        count(species_name)
-      species_text <- paste(apply(species_counts, 1, function(x) {
-        paste0(x["n"], " isolates identified as ", x["species_name"])
-      }), collapse = "; ")
-      implications$species <- paste0("\\textbf{Non-V. cholerae Species:} ", species_text, 
-                                   ". These isolates are excluded from GTFCC cholera definition assessment.")
-    }
-  }
-  # EXTRACT GTFCC-MEETING SAMPLE NAMES FOR SUBSEQUENT ANALYSES -
-  # uses same logic as executive report for consistency.
+  # EXTRACT GTFCC-MEETING SAMPLE NAMES FOR SUBSEQUENT ANALYSES - uses same logic as executive report for consistency...
   gtfcc_meeting_samples <- character(0)
-  # use enhanced assessment if available (preferred method).
+  # use enhanced assessment if available (preferred way).
   if (exists("enhanced_gtfcc_lineage_assessment") && !is.null(vir_impl) && !is.null(df_typing_impl)) {
-    enhanced_results_for_implications <- enhanced_gtfcc_lineage_assessment(df_typing_impl, vir_impl, quality_data = NULL)
+    enhanced_results_for_implications <- enhanced_gtfcc_lineage_assessment(df_typing_impl, vir_impl)
     if (!is.null(enhanced_results_for_implications) && length(enhanced_results_for_implications$detailed_results) > 0) {
       for (isolate_name in names(enhanced_results_for_implications$detailed_results)) {
         isolate_data <- enhanced_results_for_implications$detailed_results[[isolate_name]]
@@ -3073,7 +3016,7 @@ tryCatch({
       }
     }
   } else {
-    # fallback method - same as executive report:
+    # fallback method - same as executive report also:
     if (!is.null(df_typing_impl) && !is.null(vir_impl)) {
       # find PopPUNK column.
       poppunk_col <- NULL
@@ -3125,8 +3068,7 @@ tryCatch({
   }
   # remove any dupes.
   gtfcc_meeting_samples <- unique(gtfcc_meeting_samples)
-  # ANTIMICROBIAL RESISTANCE ANALYSIS - GTFCC SAMPLES ONLY -
-  # this must use the same data source as the executive report: phenotype column from metadata when available, genotypic amr.csv as fallback.
+  # ANTIMICROBIAL RESISTANCE ANALYSIS - GTFCC SAMPLES ONLY - this must use the same data source as the executive report: phenotype column from metadata when available, genotypic amr.csv as fallback.
   if (length(gtfcc_meeting_samples) > 0) {
     total_gtfcc <- length(gtfcc_meeting_samples)
     # initialise resistance counts.
@@ -3148,12 +3090,9 @@ tryCatch({
     # check whether we have phenotype data in the metadata.
     impl_phenotype_col <- NULL
     possible_phenotype_names_impl <- c(
-      "amr_phenotype", "AMR_PHENOTYPE", "AMR.PHENOTYPE", "amr.phenotype", "AMR.Phenotype",
-      "AMR PHENOTYPE", "AMR Phenotype", "amr phenotype", "Amr Phenotype",
-      "AMR_STATUS_PHENOTYPE", "amr_status_phenotype", "AMR.STATUS.PHENOTYPE",
-      "PHENOTYPE", "phenotype", "Phenotype", "AMR_PROFILE", "amr_profile",
-      "resistance_profile", "RESISTANCE_PROFILE", "resistance.profile",
-      "antimicrobial_phenotype", "ANTIMICROBIAL_PHENOTYPE"
+      "amr_phenotype", "AMR_PHENOTYPE", "AMR.PHENOTYPE", "amr.phenotype", "AMR.Phenotype", "AMR PHENOTYPE", "AMR Phenotype", "amr phenotype", "Amr Phenotype",
+      "AMR_STATUS_PHENOTYPE", "amr_status_phenotype", "AMR.STATUS.PHENOTYPE", "PHENOTYPE", "phenotype", "Phenotype", "AMR_PROFILE", "amr_profile",
+      "resistance_profile", "RESISTANCE_PROFILE", "resistance.profile", "antimicrobial_phenotype", "ANTIMICROBIAL_PHENOTYPE"
     )
     for (col_name in possible_phenotype_names_impl) {
       if (col_name %in% names(df_metadata)) {
@@ -3187,7 +3126,7 @@ tryCatch({
         amr_data_gtfcc <- amr_data_full %>%
           filter(.data[[name_col_amr]] %in% gtfcc_meeting_samples)
         if (nrow(amr_data_gtfcc) > 0) {
-          # helper to find antibiotic columns flexibly.
+          # helper to find antibiotic columns better.
           find_antibiotic_col <- function(df, patterns) {
             all_cols <- names(df)
             for (pattern in patterns) {
@@ -3221,7 +3160,6 @@ tryCatch({
                         "Samples were assessed for resistance to WHO and GTFCC recommended frontline antibiotics for cholera treatment. ",
                         "Of the ", total_gtfcc, " ", if(total_gtfcc == 1) "sample" else "samples", 
                         " meeting the GTFCC definition for cholera: ")
-      # helper function to build text for each antibiotic.
       build_amr_text <- function(resistant_count, intermediate_count, antibiotic, is_gen, total) {
         parts <- c()
         if (resistant_count > 0) {
@@ -3271,12 +3209,11 @@ tryCatch({
         }
       }
       amr_text <- paste0(amr_text, "Frontline antibiotics, as defined by the GTFCC, include doxycycline, azithromycin, and ciprofloxacin [5] (*See supplementary information for AMR status stratification criteria*).")
-      # store in implications.
+      # store it in implications.
       implications$amr_gtfcc <- amr_text
   }
-  # GENOMIC RELATIONSHIPS - MATCHES EXECUTIVE REPORT STRUCTURE -
-  # PART 1: diversity across ALL quality-passing samples &
-  # PART 2: counts for GTFCC samples only.
+# GENOMIC RELATIONSHIPS:
+  # PART 1: diversity across ALL quality-passing samples & PART 2: counts for GTFCC samples only.
   if (length(gtfcc_meeting_samples) > 0 && !is.null(params$sample_data$value$snp_matrix)) {
     tryCatch({
       snp_matrix_full <- params$sample_data$value$snp_matrix
@@ -3345,7 +3282,7 @@ tryCatch({
           genomic_text <- paste0(genomic_text, "Of the ", total_gtfcc_samples, " ", 
                                 if(total_gtfcc_samples == 1) "sample" else "samples",
                                 " meeting the GTFCC definition for cholera, ")
-          # add relationship information.
+          # add relationship info.
           relationship_parts <- c()
           if (identical_count > 0) {
             relationship_parts <- c(relationship_parts,
@@ -3368,7 +3305,7 @@ tryCatch({
           genomic_text <- paste0(genomic_text, "Overall genetic diversity is ", diversity_level_gtfcc, 
                                 ", with typical SNP differences of ", round(q25_gtfcc), "-", round(q75_gtfcc), 
                                 " SNPs (IQR; median: ", round(median_snp_gtfcc), " SNPs). ")
-          # add interpretations.
+           # add interpretations.
           genomic_text <- paste0(genomic_text, 
                                 "Identical isolates and/or isolates differing by few SNPs can indicate recent transmission or potential common sources. ")
           # add references to other reports.
@@ -3394,7 +3331,7 @@ tryCatch({
   } else {
     implications$genomic_relationships_gtfcc <- "\\textbf{Genomic Relationships:} No samples meet the GTFCC definition for genetic relationship analysis."
   }
-  # update implication order - removed plasmids_gtfcc since it's inline in AMR now.
+  # update implication order.
   if (exists("implication_order")) {
     implication_order <- c("gtfcc_streamlined", "gtfcc_non_qualifying", "amr_gtfcc", "genomic_relationships_gtfcc")
   }
@@ -3429,15 +3366,12 @@ tryCatch({
 if (params$add_conclusions_section && !is.null(params$conclusions_content) && 
     nchar(trimws(params$conclusions_content)) > 0) {
   cat("\\section{", toupper(params$conclusions_title), "}\n\n")
-  # process conclusions content.
   conclusions_text <- trimws(params$conclusions_content)
-  # basic text processing for LaTeX.
   conclusions_text <- gsub("&", "\\\\&", conclusions_text)
   conclusions_text <- gsub("%", "\\\\%", conclusions_text)
   conclusions_text <- gsub("\\$", "\\\\$", conclusions_text)
   conclusions_text <- gsub("#", "\\\\#", conclusions_text)
   conclusions_text <- gsub("_", "\\\\_", conclusions_text)
-  # convert line breaks to LaTeX paragraph breaks.
   conclusions_text <- gsub("\n\n+", "\n\n", conclusions_text)
   conclusions_text <- gsub("\n", "\n\n", conclusions_text)
   cat(conclusions_text)
@@ -3452,6 +3386,7 @@ if (params$add_conclusions_section && !is.null(params$conclusions_content) &&
 \subsection{DATA QUALITY ASSESSMENT}
 
 ```{r data-quality-assessment, results='asis'}
+
 # data quality assessment.
 if (total_samples_assessed > 0) {
   cat("\\textbf{Detailed Quality Metrics:} Data quality evaluated across ", isolate_count, " isolates using guideline \\textit{V. cholerae} genomic thresholds. These thresholds can be found in the Vibriowatch CholeraBook [6].\n")
@@ -3563,16 +3498,14 @@ if (exists("n_failing_samples") && n_failing_samples > 0) {
     } else {
       cat(paste(head(outlier_samples, 3), collapse = ", "), " and ", length(outlier_samples) - 3, " additional samples - See technical/mid-level reports for full list")
     }
-    cat(" ($\\geq$ 3 suboptimal metrics across N50, contig count, genome length, and GC content). These samples may require re-sequencing before their GTFCC status can be determined.\n", sep="")
+    cat(" ($\\geq$ 3 suboptimal metrics across N50, contig count, genome length, and GC content). These samples may require validation using external methods/workfows before their GTFCC status can be determined.\n", sep="")
     cat("\n\n")
     cat("\\vspace{0.5em}")
   }
-  # 7PET SNP Distance Quality Check - ONLY SHOW IF NO WARNING IN KEY FINDINGS -
-  # if theres a sequencing quality concern, its already displayed prominently; only show the "all clear" message here in supplementary when distances are normal.
+  # 7PET SNP Distance Quality Check - ONLY SHOW IF NO WARNING IN KEY FINDINGS - if theres a sequencing quality concern, its already displayed prominently; only show the "all clear" message here in supplementary when distances are normal.
   if (!snp_quality_warning_high_level && !is.null(params$sample_data$value$snp_matrix) && !is.null(params$sample_data$value$typing)) {
     snp_matrix <- params$sample_data$value$snp_matrix
     df_typing_snp <- params$sample_data$value$typing %>% clean_names()
-    # find VC column to identify 7PET isolates.
     vc_col_name <- NULL
     possible_vc_names <- c("vc", "VC", "Vc", "vC")
     for (col_name in possible_vc_names) {
@@ -3592,7 +3525,7 @@ if (exists("n_failing_samples") && n_failing_samples > 0) {
         )
       total_7pet <- nrow(pet_isolates_snp)
       if (total_7pet > 1) {  # we need at least 2 isolates  for pairwise comparisons.
-        # get isolate names.
+        # get names.
         name_col_snp <- NULL
         possible_name_cols <- c("name", "NAME", "genome_name", "Genome Name", "genome.name", "isolate", "id")
         for (col in possible_name_cols) {
@@ -3877,7 +3810,7 @@ references <- list(
 )
 
 
-# output references in professional format:
+# output references in nice format:
 for (i in 1:length(references)) {
   ref <- references[[i]]
   # Format: [1] Authors (Year). Title. Journal, Details.
@@ -3891,7 +3824,7 @@ for (i in 1:length(references)) {
 \begin{center}
 \textit{For technical details and full genomic analysis, please refer to the comprehensive technical report and the mid-level report.}
 
-\textit{All genomic analyses were performed using the Pathogenwatch platform [2], a web-based tool for microbial genomic epidemiology developed by the Centre for Genomic Pathogen Surveillance. Species-specific analysis utilised the Vibriowatch database within Pathogenwatch, optimised for \textit{Vibrio cholerae} genomic characterisation.}
+\textit{All genomic analyses were performed using the Pathogenwatch platform (Version 80+) [2], a web-based tool for microbial genomic epidemiology developed by the Centre for Genomic Pathogen Surveillance. Species-specific analysis utilised the Vibriowatch database within Pathogenwatch, optimised for \textit{Vibrio cholerae} genomic characterisation.}
 
 \textit{This report was generated using VibReport, a custom R Shiny application specifically developed for automated cholera genomic surveillance reporting, integrating multiple genomic analysis outputs to provide presentation-ready reports for public health decision-making.}
 \end{center}
