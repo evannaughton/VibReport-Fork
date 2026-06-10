@@ -1,0 +1,33 @@
+# RStudio project files. #
+.Rproj.user/
+*.Rproj
+.Rhistory
+.RData
+.Ruserdata
+
+# renv cache (lock file is sufficient - full cache is quite big). #
+renv/library/
+renv/staging/
+renv/.cache/
+renv/sandbox/
+
+# uploaded data files. #
+uploads/
+data/uploads/
+*.csv
+*.nwk
+*.tsv
+
+# temp report output files generated during app use. #
+*.pdf
+*.html
+tmp/
+temp/
+
+# any OS-generated files. #
+.DS_Store
+Thumbs.db
+
+# potential docker build artifacts. #
+.dockerignore
+
