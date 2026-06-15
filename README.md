@@ -16,6 +16,7 @@ An R Shiny application for automated, audience-tiered genomic surveillance repor
 * [Introduction](#introduction)
 * [Report Types](#report-types)
 * [Quick Start](#quick-start)
+* [Data Privacy](#data-privacy)
 * [User Manual](#user-manual)
 * [Vibriowatch Output & VibReport Input Files](#vibriowatch-output--vibreport-input-files)
 * [Local Installation](#local-installation)
@@ -26,7 +27,7 @@ An R Shiny application for automated, audience-tiered genomic surveillance repor
 
 ## Introduction
 
-VibReport sits as a reporting layer on top of the [Pathogenwatch](https://pathogen.watch) / [Vibriowatch](https://vibriowatch.readthedocs.io/en/latest/index.html) bioinformatics platform. It takes the genomic analysis outputs that Pathogenwatch/Vibriowatch already produces for *V. cholerae* isolates and turns them into a set of four audience-specific surveillance reports.
+VibReport sits as a reporting layer on top of the [Pathogenwatch-v.82](https://pathogen.watch) / [Vibriowatch](https://vibriowatch.readthedocs.io/en/latest/index.html) bioinformatics platform. It takes the genomic analysis outputs that Pathogenwatch/Vibriowatch already produces for *V. cholerae* isolates and turns them into a set of four audience-specific surveillance reports.
 
 The app is built around the [GTFCC](https://www.gtfcc.org) (Global Task Force on Cholera Control) cholera definition framework (in the context of the Cholera-Free Status Framework), integrating several key Vibriowatch analysis outputs such as 7PET lineage classification (via PopPUNK clustering), cholera toxin gene detection (*ctxAB*), antimicrobial resistance profiling, pairwise SNP distance analysis, and geographic mapping. The intent is to close the gap between raw whole-genome sequencing data and actionable public health intelligence, particularly in LMIC settings where bioinformatics capacity may be limited but the need for rapid genomic surveillance reporting is critical.
 
@@ -82,6 +83,8 @@ Once the image is published, this will be the fastest route - no local build req
 
 If you would prefer to build the image yourself, or the Docker Hub image is not yet live, follow these steps:
 
+> **Note:** The building of the Docker image from scratch may take up to 35 minutes.
+
 1. Clone this repository and move into it:
    ```bash
    git clone https://github.com/evannaughton/VibReport.git
@@ -113,24 +116,49 @@ Check that the container is running at any point with:
 docker ps
 ```
 
-When you are finished, stop and remove the container:
+**Once you have finished your session and downloaded your reports, run the following two commands:**
 
 ```bash
 docker stop vibreport
 docker rm vibreport
 ```
 
-The image will remain on your system and can be inspected with `docker images`. You can re-launch the container at any time by repeating the relevant `docker run` command above.
+> **These commands are required for data privacy.** Running them destroys the containers writable layer, permanently deleting all files uploaded during your session from the containers temporary storage. See [Data Privacy](#data-privacy) for a full explanation of what is stored and what is deleted.
+
+The Docker image itself (`vibreport`) is unaffected by container removal. it remains on your system (visible with `docker images`) and can be used to launch a clean container at any time by repeating the relevant `docker run` command above.
+
+## Data Privacy
+
+VibReport is designed so that data you upload is never transmitted to external servers, never written to a persistent database, and never retained after your session ends. The behaviour differs slightly depending on how you run the app.
+
+**Docker:** your data is processed entirely within your local Docker container. Uploaded files and all intermediate processing artefacts (parsed data, rendered reports, intermediate CSVs) are written to the containers temporary directory (`/tmp/Rtmp*/`) during your session. No data is written outside `/tmp`, and no host filesystem volumes are mounted by default, so data cannot persist to your machine through the container.
+
+**RStudio (local installation):** your files never leave your machine at any point.
+
+When you run:
+
+```bash
+docker stop vibreport
+docker rm vibreport
+```
+
+the containers writable layer (including all uploaded files and temporary artefacts) is permanently destroyed. A new container started from the same image begins with a completely clean slate containing no data from any prior session.
+
+**We verified this empirically** by inspecting the container filesystem before, during, and after a full report-generation session using `docker exec` and `find /tmp`, confirming that all user data is confined to `/tmp` during a session, and that no data from a prior session is accessible after container removal and restart. Volume mount status was confirmed using `docker inspect`. Full verification steps and results are documented in the supplementary materials accompanying the VibReport manuscript.
+
+> **Note on map tile requests:** the only outbound network requests made by VibReport during normal use are OpenStreetMap tile fetches by the leaflet mapping library, used to render the geographic map panels in reports. These requests contain no user data. They are standard HTTP requests for pre-rendered map image tiles based on the geographic coordinates of your isolates.
+
+> **Note on the hosted instance:** the Wellcome Sanger Institute-hosted version of VibReport has a separate data handling arrangement(need to determine this). Details are provided in the supplementary materials accompanying the manuscript.
 
 ## User Manual
 
 A step-by-step walkthrough of how to generate the required input files from your Vibriowatch analysis, upload them to VibReport, and produce each of the four report formats is available in the project wiki:
 
-> *LINK TO BE ADDED (GitHub Wiki)*
+> *LINK TO BE ADDED (GitHub Wiki/PDF)*
 
 ## Vibriowatch Output & VibReport Input Files
 
-VibReport generally expects thirteen files from your Pathogenwatch (v.80+) / Vibriowatch analysis. Twelve of these are downloaded directly from Pathogenwatch and retain their default filenames; the thirteenth - the private isolate metadata - is your own user-provided CSV containing the geographic coordinates required for mapping (generally called private_metadata.csv). The User Manual outlines how to generate your private metadata file and what columns are necessary for VibReport to operate successfully.
+VibReport generally expects thirteen files from your Pathogenwatch (v.82) / Vibriowatch analysis. Twelve of these are downloaded directly from Pathogenwatch and retain their default filenames; the thirteenth - the private isolate metadata - is your own user-provided CSV containing the geographic coordinates required for mapping (generally called private_metadata.csv). The User Manual outlines how to generate your private metadata file and what columns are necessary for VibReport to operate successfully.
 
 In some Vibriowatch collections, it may not be possible to download the AMR genes or AMR Variants file - a user should continue regardless with their file downloads and upload the twelve or eleven total files to VibReport and progress with report generation.
 
