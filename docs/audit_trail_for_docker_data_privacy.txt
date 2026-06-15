@@ -1,0 +1,132 @@
+(base) evannaughton@chitin:~/Downloads/VibReport-main/VibReport-main$ docker run -d -p 80:3838 --name vibreport vibreport
+c019732d6bf3b7f039ab6c0e55ea883c5633b43b325362eb657206dfe2ae3b16
+(base) evannaughton@chitin:~/Downloads/VibReport-main/VibReport-main$ docker exec -it vibreport bash
+root@c019732d6bf3:/srv/shiny-server# ls -la /tmp/
+total 32
+drwxrwxrwt 1 root root 4096 Jun 15 08:19 .
+drwxr-xr-x 1 root root 4096 Jun 15 08:19 ..
+drwxr-xr-x 1 root root 4096 Jun  9 16:55 hsperfdata_root
+drwx------ 2 root root 4096 Jun 15 08:19 Rtmp4pZPE6
+-rw-r--r-- 1 root root 5926 Mar 11 11:17 texlive-local_2016-1~9_amd64.buildinfo
+-rw-r--r-- 1 root root 1046 Mar 11 11:17 texlive-local_2016-1~9_amd64.changes
+-rw-r--r-- 1 root root 3802 Mar 11 11:17 texlive-local.deb
+root@c019732d6bf3:/srv/shiny-server# exit
+exit
+(base) evannaughton@chitin:~/Downloads/VibReport-main/VibReport-main$ docker exec -it vibreport bash
+root@c019732d6bf3:/srv/shiny-server# ls -la /tmp/Rtmp4pZPE6/
+total 8
+drwx------ 2 root root 4096 Jun 15 08:19 .
+drwxrwxrwt 1 root root 4096 Jun 15 08:19 ..
+root@c019732d6bf3:/srv/shiny-server# exit
+exit
+(base) evannaughton@chitin:~/Downloads/VibReport-main/VibReport-main$ docker exec -it vibreport bash
+root@c019732d6bf3:/srv/shiny-server# ls -la /tmp/hsperfdata_root/
+total 8
+drwxr-xr-x 1 root root 4096 Jun  9 16:55 .
+drwxrwxrwt 1 root root 4096 Jun 15 08:19 ..
+root@c019732d6bf3:/srv/shiny-server# exit
+exit
+(base) evannaughton@chitin:~/Downloads/VibReport-main/VibReport-main$ docker exec -it vibreport bash -c "find /tmp -type f | head -50"
+/tmp/Rtmp4pZPE6/www/vibriowatch_logo.png
+/tmp/Rtmp4pZPE6/www/VibReport_logo.png
+/tmp/Rtmp4pZPE6/file7119098d9.pdf
+/tmp/Rtmp4pZPE6/fixed.csv
+/tmp/Rtmp4pZPE6/style.css
+/tmp/Rtmp4pZPE6/osm/10_611_407.png
+/tmp/Rtmp4pZPE6/osm/10_611_411.png
+/tmp/Rtmp4pZPE6/osm/10_615_409.png
+/tmp/Rtmp4pZPE6/osm/10_611_410.png
+/tmp/Rtmp4pZPE6/osm/10_616_407.png
+/tmp/Rtmp4pZPE6/osm/10_612_407.png
+/tmp/Rtmp4pZPE6/osm/10_616_410.png
+/tmp/Rtmp4pZPE6/osm/10_611_408.png
+/tmp/Rtmp4pZPE6/osm/10_613_410.png
+/tmp/Rtmp4pZPE6/osm/10_614_411.png
+/tmp/Rtmp4pZPE6/osm/10_614_409.png
+/tmp/Rtmp4pZPE6/osm/10_614_408.png
+/tmp/Rtmp4pZPE6/osm/10_616_412.png
+/tmp/Rtmp4pZPE6/osm/10_615_412.png
+/tmp/Rtmp4pZPE6/osm/10_612_409.png
+/tmp/Rtmp4pZPE6/osm/10_616_408.png
+/tmp/Rtmp4pZPE6/osm/10_614_407.png
+/tmp/Rtmp4pZPE6/osm/10_611_406.png
+/tmp/Rtmp4pZPE6/osm/10_612_412.png
+/tmp/Rtmp4pZPE6/osm/10_613_412.png
+/tmp/Rtmp4pZPE6/osm/10_614_412.png
+/tmp/Rtmp4pZPE6/osm/10_616_406.png
+/tmp/Rtmp4pZPE6/osm/10_613_406.png
+/tmp/Rtmp4pZPE6/osm/10_612_411.png
+/tmp/Rtmp4pZPE6/osm/10_611_409.png
+/tmp/Rtmp4pZPE6/osm/10_615_410.png
+/tmp/Rtmp4pZPE6/osm/10_612_410.png
+/tmp/Rtmp4pZPE6/osm/10_613_407.png
+/tmp/Rtmp4pZPE6/osm/10_615_406.png
+/tmp/Rtmp4pZPE6/osm/10_612_406.png
+/tmp/Rtmp4pZPE6/osm/10_613_411.png
+/tmp/Rtmp4pZPE6/osm/10_615_408.png
+/tmp/Rtmp4pZPE6/osm/10_615_407.png
+/tmp/Rtmp4pZPE6/osm/10_615_411.png
+/tmp/Rtmp4pZPE6/osm/10_616_411.png
+/tmp/Rtmp4pZPE6/osm/10_613_408.png
+/tmp/Rtmp4pZPE6/osm/10_611_412.png
+/tmp/Rtmp4pZPE6/osm/10_614_410.png
+/tmp/Rtmp4pZPE6/osm/10_613_409.png
+/tmp/Rtmp4pZPE6/osm/10_616_409.png
+/tmp/Rtmp4pZPE6/osm/10_614_406.png
+/tmp/Rtmp4pZPE6/osm/10_612_408.png
+/tmp/Rtmp4pZPE6/Images/vibriowatch_logo.png
+/tmp/Rtmp4pZPE6/Images/VibReport_logo.png
+/tmp/Rtmp4pZPE6/utils.R
+(base) evannaughton@chitin:~/Downloads/VibReport-main/VibReport-main$ docker exec -it vibreport Rscript -e "cat(tempdir())"
+/tmp/RtmpEoeqcz(base) evannaughton@chitin:~/Downloads/VibReport-main/VibReport-main$ ls
+app.R       header.tex                      LICENSE    report_templates  www
+Dockerfile  install_R_dependencies.R        README.md  style.css
+docs        install_system_dependencies.sh  renv.lock  utils.R
+(base) evannaughton@chitin:~/Downloads/VibReport-main/VibReport-main$ docker exec -it vibreport bash
+root@c019732d6bf3:/srv/shiny-server# cd /tmp/Rtmp4pZPE6/
+root@c019732d6bf3:/tmp/Rtmp4pZPE6# ls
+64c06b98e2082cd3e4918f00  fixed.csv   Images  style.css  www
+file7119098d9.pdf         header.tex  osm     utils.R
+root@c019732d6bf3:/tmp/Rtmp4pZPE6# exit
+exit
+(base) evannaughton@chitin:~/Downloads/VibReport-main/VibReport-main$ docker stop vibreport
+vibreport
+(base) evannaughton@chitin:~/Downloads/VibReport-main/VibReport-main$ docker run -d -p 80:3838 --name vibreport vibreport
+docker: Error response from daemon: Conflict. The container name "/vibreport" is already in use by container "c019732d6bf3b7f039ab6c0e55ea883c5633b43b325362eb657206dfe2ae3b16". You have to remove (or rename) that container to be able to reuse that name.
+
+Run 'docker run --help' for more information
+(base) evannaughton@chitin:~/Downloads/VibReport-main/VibReport-main$ docker rm vibreport
+vibreport
+(base) evannaughton@chitin:~/Downloads/VibReport-main/VibReport-main$ docker run -d -p 80:3838 --name vibreport vibreport
+c0d1324a7273b37668e59f7289825f6cf688b6f1dd2850db31f164db72bb3a48
+(base) evannaughton@chitin:~/Downloads/VibReport-main/VibReport-main$ docker exec -it vibreport bash -c "find /tmp -type f"
+/tmp/texlive-local.deb
+/tmp/texlive-local_2016-1~9_amd64.changes
+/tmp/texlive-local_2016-1~9_amd64.buildinfo
+(base) evannaughton@chitin:~/Downloads/VibReport-main/VibReport-main$ docker exec -it vibreport bash
+root@c0d1324a7273:/srv/shiny-server# cd /tmp/Rtmpc2YMLE/
+root@c0d1324a7273:/tmp/Rtmpc2YMLE# ls
+root@c0d1324a7273:/tmp/Rtmpc2YMLE# exit
+exit
+(base) evannaughton@chitin:~/Downloads/VibReport-main/VibReport-main$ docker stop vibreport
+vibreport
+(base) evannaughton@chitin:~/Downloads/VibReport-main/VibReport-main$ docker rm vibreport
+vibreport
+vibreport
+(base) evannaughton@chitin:~/Downloads/VibReport-main/VibReport-main$ docker run -d -p 80:3838 --name vibreport_nettest vibreport
+7a514277f0db00e917699bba17e67ba3ad52090ad7ecbd2b010b2d169941aefe
+(base) evannaughton@chitin:~/Downloads/VibReport-main/VibReport-main$ docker exec -it vibreport_nettest bash
+root@7a514277f0db:/srv/shiny-server# apt-get install -y net-tools netstat-nat iproute2
+Reading package lists... Done
+Building dependency tree... Done
+Reading state information... Done
+E: Unable to locate package net-tools
+E: Unable to locate package netstat-nat
+E: Unable to locate package iproute2
+root@7a514277f0db:/srv/shiny-server# ss -tnp | grep ESTAB
+bash: ss: command not found
+root@7a514277f0db:/srv/shiny-server# watch -n 1 'ss -tnp | grep ESTAB'
+root@7a514277f0db:/srv/shiny-server# exit
+exit
+(base) evannaughton@chitin:~/Downloads/VibReport-main/VibReport-main$ docker inspect vibreport | grep -A 10 '"Mounts"'
+
