@@ -1122,6 +1122,6 @@ if (use_compact_mode) {
 \vspace{0.2cm}
 
 \small
-\textit{This report was generated using VibReport, a custom R Shiny application developed for automated cholera genomic surveillance reporting based on analyses carried out using Vibriowatch (part of Pathogenwatch-v.80+).}
+\textit{This report was generated using VibReport, a custom R Shiny application developed for automated cholera genomic surveillance reporting based on analyses carried out using Vibriowatch (part of Pathogenwatch-v.82).}
 
 \end{center}

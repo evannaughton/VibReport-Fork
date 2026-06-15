@@ -1471,7 +1471,7 @@ confidence_assessment_output()
 cat("\\textbf{Analysis Methodology:} Bioinformatics analysis of the genomes of ", 
     total_samples_submitted, " \\textit{Vibrio cholerae} ", 
     if(total_samples_submitted == 1) "isolate" else "isolates", 
-    " using the Vibriowatch database on the Pathogenwatch-v.80+ platform [1][2].", sep="")
+    " using the Vibriowatch database on the Pathogenwatch-v.82 platform [1][2].", sep="")
 cat("\n\n")
 
 # isolate locations - using country detection like executive report - first part: describes total samples and locations.
@@ -3824,7 +3824,7 @@ for (i in 1:length(references)) {
 \begin{center}
 \textit{For technical details and full genomic analysis, please refer to the comprehensive technical report and the mid-level report.}
 
-\textit{All genomic analyses were performed using the Pathogenwatch platform (Version 80+) [2], a web-based tool for microbial genomic epidemiology developed by the Centre for Genomic Pathogen Surveillance. Species-specific analysis utilised the Vibriowatch database within Pathogenwatch, optimised for \textit{Vibrio cholerae} genomic characterisation.}
+\textit{All genomic analyses were performed using the Pathogenwatch platform (Version 82) [2], a web-based tool for microbial genomic epidemiology developed by the Centre for Genomic Pathogen Surveillance. Species-specific analysis utilised the Vibriowatch database within Pathogenwatch, optimised for \textit{Vibrio cholerae} genomic characterisation.}
 
 \textit{This report was generated using VibReport, a custom R Shiny application specifically developed for automated cholera genomic surveillance reporting, integrating multiple genomic analysis outputs to provide presentation-ready reports for public health decision-making.}
 \end{center}
