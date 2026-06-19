@@ -293,14 +293,14 @@ ui <- dashboardPage(
         div(class = "welcome-banner",
             h3("🧬 Welcome to VibReport"),
             p("Transform your Vibriowatch genomic analysis into clear, actionable reports for public health decision-making."),
-            p(HTML("<strong>For public health scientists: </strong>Upload your Pathogenwatch-v.82/Vibriowatch genomic analysis files to create professional reports tailored for different audiences. Note that the data you upload is only held within the application while launched (i.e. no data is stored). If there is a bug, feature request, or documentation needed, please file an issue <a href='https://github.com/evannaughton/VibReport/issues' target='_blank' style='color: #F3E8FF;'>here.</a>"))
+            p(HTML("<strong>For public health scientists: </strong>Upload your Pathogenwatch-v82/Vibriowatch genomic analysis files to create professional reports tailored for different audiences. Note that the data you upload is only held within the application while launched (i.e. no data is stored). If there is a bug, feature request, or documentation needed, please file an issue <a href='https://github.com/evannaughton/VibReport/issues' target='_blank' style='color: #F3E8FF;'>here.</a>"))
         ),
         h3(strong("📤 Upload Your Genomic Analysis Files")),
         fluidRow(
           column(12,
                  div(class = "upload-status-summary",
                      h4("Smart File Upload"),
-                     p(HTML("Drag and drop all your Pathogenwatch-v.82/Vibriowatch analysis files at once — the app will automatically sort them into the correct categories. <strong>For the isolate metadata file, use your private metadata CSV file</strong> (typically named <code>private_metadata.csv</code>) rather than the <code>Metadata.csv</code> downloaded directly from Pathogenwatch. Your private metadata file should contain the latitude and longitude columns needed for mapping. The contextual collection metadata will be automatically recognised by its <code>Metadata.csv</code> filename format and does not need renaming."))                 )
+                     p(HTML("Drag and drop all your Pathogenwatch-v82/Vibriowatch analysis files at once — the app will automatically sort them into the correct categories. <strong>For the isolate metadata file, use your private metadata CSV file</strong> (typically named <code>private_metadata.csv</code>) rather than the <code>Metadata.csv</code> downloaded directly from Pathogenwatch. Your private metadata file should contain the latitude and longitude columns needed for mapping. The contextual collection metadata will be automatically recognised by its <code>Metadata.csv</code> filename format and does not need renaming."))                 )
           )
         ),
         fluidRow(
