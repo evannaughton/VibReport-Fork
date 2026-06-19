@@ -1072,15 +1072,15 @@ if (!is.na(median_snps) && total_snp_samples > 1) {
   }
   # thirdly - interpretations at the END (covering both overall diversity AND the  close relationships).
   if (genetic_diversity_level %in% c("very low", "low")) {
-    cat("Low genetic diversity between isolates might be suggestive of recent transmission or a common source outbreak. ")
+    cat("Low genetic diversity between isolates might be suggestive of recent transmission and/or a common source outbreak. ")
   } else if (genetic_diversity_level == "moderate") {
-    cat("Moderate genetic diversity between isolates might be suggestive of multiple introductions or ongoing local evolution. ")
+    cat("Moderate genetic diversity between isolates might be suggestive of multiple introduction eventss and/or ongoing local evolution. ")
   } else {
-    cat("High genetic diversity between isolates might be suggestive of multiple independent introductions from different sources, presence of non-7PET isolates, or potential sequencing errors. ")
+    cat("High genetic diversity between isolates might be suggestive of multiple introduction events and/or ongoing local evolution and/or presence of non-7PET isolates and/or potential sequencing artefacts. ")
   }
   # adding close relationship interpretation (if applicable).
   if (total_gtfcc_cases > 1 && (identical_count > 0 || closely_related_count > 0)) {
-    cat("Identical isolates and/or isolates differing by few SNPs can indicate recent transmission or potential common sources.")
+    cat("Identical isolates and/or isolates differing by few SNPs can indicate recent transmission and/or potential common sources.")
   } else if (total_gtfcc_cases == 0) {
     cat(" ")
   }
