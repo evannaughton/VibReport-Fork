@@ -1287,7 +1287,7 @@ server <- function(input, output, session) {
           stringsAsFactors = FALSE
         ))
       }
-      message("No Inctyper data available - using empty placeholder")
+      message("No PlasmidFinder data available - using empty placeholder")
     } else {
       values$df_inctyper <- temp_inctyper
     }
