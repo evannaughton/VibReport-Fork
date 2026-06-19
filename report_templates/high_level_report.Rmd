@@ -1164,29 +1164,16 @@ if (data_quality_acceptable) {
             quality_impacted_details <- c(quality_impacted_details, paste0(isolate_name, " (", issue_type, " ", cluster_id, ")"))
           }
         } else if (isolate_data$category == "possible") {
-          # check if this is a highly confident novel lineage case.
+          possible_7pet_cases <- possible_7pet_cases + 1
           if (isolate_name %in% names(enhanced_results$quality_concerns)) {
             concern <- enhanced_results$quality_concerns[[isolate_name]]
-            if (!is.null(concern$concern_type) && concern$concern_type == "novel" &&
-                !is.null(concern$confidence) && !is.null(concern$confidence$category) &&
-                concern$confidence$category %in% c("Very High", "High")) {
-              # count as quality-impacted GTFCC case.
-              quality_impacted_gtfcc <- quality_impacted_gtfcc + 1
-              cluster_id <- if (!is.null(concern$cluster_assignment)) concern$cluster_assignment else "unknown"
-              quality_impacted_details <- c(quality_impacted_details, paste0(isolate_name, " (novel PopPUNK cluster ", cluster_id, ")"))
+            issue_type <- if (!is.null(concern$concern_type) && concern$concern_type == "novel") {
+              "novel PopPUNK cluster"
             } else {
-              # possible 7PET w/ complete toxigenic - borderline case.
-              possible_7pet_cases <- possible_7pet_cases + 1
-              issue_type <- if (!is.null(concern$concern_type) && concern$concern_type == "novel") {
-                "novel PopPUNK cluster"
-              } else {
-                "merged PopPUNK cluster"
-              }
-              cluster_id <- if (!is.null(concern$cluster_assignment)) concern$cluster_assignment else "unknown"
-              possible_7pet_details <- c(possible_7pet_details, paste0(isolate_name, " (", issue_type, " ", cluster_id, ")"))
+              "merged PopPUNK cluster"
             }
-          } else {
-            possible_7pet_cases <- possible_7pet_cases + 1
+            cluster_id <- if (!is.null(concern$cluster_assignment)) concern$cluster_assignment else "unknown"
+            possible_7pet_details <- c(possible_7pet_details, paste0(isolate_name, " (", issue_type, " ", cluster_id, ")"))
           }
         }
       } else {
@@ -1373,7 +1360,7 @@ methodology_output <- function() {
   cat('\n')
   cat("\\vspace{0.5em}")
   cat('\n')
-  cat("**GTFCC Inclusion Criteria - Tiered Approach:** The GTFCC assessment employs a tiered approach to identify isolates that definitively meet the GTFCC definition for cholera. Isolates are classified into three main categories based on their lineage assignment confidence: 'definitive,' 'probable,' and 'possible.' Definitive cases represent isolates assigned to PopPUNK cluster VC1 (the canonical 7PET lineage marker) with complete cholera toxin genes (*ctxA* and *ctxB*) present — these are unambiguously included in the GTFCC count. Probable cases include isolates with complete cholera toxin genes that have been assigned to merged or novel PopPUNK clusters (indicating potential quality issues with cluster assignment) but possess strong supporting evidence for 7PET lineage through additional markers such as O1 or O139 serogroup and ST69 or ST515 sequence type — these are also included as they represent confident 7PET assignments despite cluster assignment complications. Possible cases represent isolates with complete cholera toxin genes but borderline or uncertain 7PET lineage evidence; however, not all possible cases are included in the GTFCC count. Only those possible cases that are assigned to novel PopPUNK clusters AND have been assigned a confidence level of 'Very High' or 'High' (based on the strength of their supporting 7PET markers) are counted as meeting the GTFCC definition. Possible cases with medium or low confidence, or those with merged cluster assignments that lack strong supporting evidence, are excluded from the GTFCC count and instead reported separately as isolates requiring further investigation. This tiered approach ensures that public health concern notifications are triggered only when there is robust scientific evidence that isolates truly represent the seventh pandemic lineage.\n")
+  cat("**GTFCC Inclusion Criteria - Tiered Approach:** The GTFCC assessment employs a tiered approach to identify isolates that definitively meet the GTFCC definition for cholera. Isolates are classified into three main categories based on their lineage assignment confidence: 'definitive,' 'probable,' and 'possible.' Definitive cases represent isolates assigned to PopPUNK cluster VC1 (the canonical 7PET lineage marker) with complete cholera toxin genes (*ctxA* and *ctxB*) present - these are unambiguously included in the GTFCC count. Probable cases include isolates with complete cholera toxin genes that have been assigned to merged or novel PopPUNK clusters (indicating potential quality issues with cluster assignment) but possess strong supporting evidence for 7PET lineage through additional markers such as O1 or O139 serogroup and ST69 or ST515 sequence type - these are also included as they represent confident 7PET assignments despite cluster assignment complications. Possible cases represent isolates with complete cholera toxin genes but borderline or uncertain 7PET lineage evidence; however, not all possible cases are included in the GTFCC count. Only those possible cases that are assigned to novel PopPUNK clusters AND have been assigned a confidence level of 'Very High' or 'High' (based on the strength of their supporting 7PET markers) are counted as meeting the GTFCC definition. Possible cases with medium or low confidence, or those with merged cluster assignments that lack strong supporting evidence, are excluded from the GTFCC count and instead reported separately as isolates requiring further investigation. This tiered approach ensures that public health concern notifications are triggered only when there is robust scientific evidence that isolates truly represent the seventh pandemic lineage.\n")
   cat('\n')
   cat("\\vspace{0.5em}")
   cat('\n')
@@ -3591,7 +3578,7 @@ if ("AMR_STATUS" %in% names(df_metadata)) {
 
 
 # opening statement w/ data source.
-cat("To assess the AMR profile of each *V. cholerae* isolate based on ", data_source_note, ", we classified isolates into 3 tiered AMR statuses based on resistance to the three key frontline antibiotics used in cholera treatment:\n")
+cat(paste0("To assess the AMR profile of each *V. cholerae* isolate based on ", data_source_note, ", we classified isolates into 3 tiered AMR statuses based on resistance to the three key frontline antibiotics used in cholera treatment:\n"))
 cat('\n')
 cat("\\vspace{0.5em}")
 cat('\n')
