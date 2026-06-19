@@ -1458,7 +1458,7 @@ confidence_assessment_output()
 cat("\\textbf{Analysis Methodology:} Bioinformatics analysis of the genomes of ", 
     total_samples_submitted, " \\textit{Vibrio cholerae} ", 
     if(total_samples_submitted == 1) "isolate" else "isolates", 
-    " using the Vibriowatch database on the Pathogenwatch-v.82 platform [1][2].", sep="")
+    " using the Vibriowatch database on the Pathogenwatch-v82 platform [1][2].", sep="")
 cat("\n\n")
 
 # isolate locations - using country detection like executive report - first part: describes total samples and locations.
