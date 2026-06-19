@@ -1686,7 +1686,7 @@ if (nrow(inc_counts) == 1) {
 }
 
 
-cat(glue("> **IncTyper (Plasmid):** Vibriowatch utilises the IncTyper tool to identify plasmid sequences in *V. cholerae* genomes. In the Typing table, a total of {total} isolates were analysed for plasmid sequences: {final_sentence}."), "\n")
+cat(glue("> **PlasmidFinder (Plasmid):** Vibriowatch utilises the PlasmidFinder tool to identify plasmid sequences in *V. cholerae* genomes. In the Typing table, a total of {total} isolates were analysed for plasmid sequences: {final_sentence}."), "\n")
 ```
 
 ```{r lineage-summary, results='asis', echo=FALSE, message=FALSE, warning=FALSE}
@@ -4417,14 +4417,14 @@ tryCatch({
                                             " samples meeting the GTFCC definition for cholera.")
             }
           } else {
-            implications$plasmids <- paste0("**Plasmid Detection:** IncTyper analysis completed for GTFCC samples but requires manual review.")
+            implications$plasmids <- paste0("**Plasmid Detection:** PlasmidFinder analysis completed for GTFCC samples but requires manual review.")
           }
         } else {
-          implications$plasmids <- "**Plasmid Detection:** Unable to process IncTyper data for GTFCC samples."
+          implications$plasmids <- "**Plasmid Detection:** Unable to process PlasmidFinder data for GTFCC samples."
         }
       }, error = function(e) {
         message("Error in plasmid analysis: ", e$message)
-        implications$plasmids <- "**Plasmid Detection:** Unable to process IncTyper data for plasmid analysis."
+        implications$plasmids <- "**Plasmid Detection:** Unable to process PlasmidFinder data for plasmid analysis."
       })
     } else {
       implications$plasmids <- paste0("**Plasmid Detection:** No plasmids detected in the ", 
