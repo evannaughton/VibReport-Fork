@@ -1486,7 +1486,7 @@ enhanced_gtfcc_lineage_assessment <- function(df_typing, vir_data = NULL) {
         category <- "definitive"
       } else if (cluster_info$primary_cluster == "1" && cluster_info$is_concatenated) {
         # concatenated/merged cluster containing "1".
-        if (confidence$category %in% c("High", "Moderate")) {
+        if (confidence$category %in% c("Very High", "High", "Moderate")) {
           probable_7pet <- probable_7pet + 1
           category <- "probable"
         } else {
@@ -1508,7 +1508,7 @@ enhanced_gtfcc_lineage_assessment <- function(df_typing, vir_data = NULL) {
         evidence_count <- sum(c(supporting_markers$has_toxigenic, 
                                 supporting_markers$has_pandemic_st, 
                                 supporting_markers$has_epidemic_serogroup))
-        if (evidence_count >= 3 && confidence$category %in% c("High", "Moderate")) {
+        if (evidence_count >= 3 && confidence$category %in% c("Very High", "High", "Moderate")) {
           # strong evidence for 7PET despite novel cluster.
           probable_7pet <- probable_7pet + 1
           category <- "probable"
