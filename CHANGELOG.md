@@ -52,11 +52,7 @@ Initial public release accompanying manuscript pre-print submission.
 
 ### Fixed
 
-- **Classification bug (novel clusters):** The `enhanced_gtfcc_lineage_assessment()` novel-cluster Probable branch incorrectly used `confidence$category %in% c("High", "Moderate")`, omitting `"Very High"`. Isolates with Very High confidence scores were being demoted to Possible rather than Probable. Fixed by adding `"Very High"` to the condition.
-- **Classification bug (merged clusters):** The same omission existed in the merged-cluster Probable branch. Fixed identically.
-- **Dead code removal:** A rescue branch in `high_level_report.Rmd` that previously patched the above classification bug at the report-rendering stage was removed after the root cause was fixed in `utils.R`.
-- **AMR column detection:** `generate_amr_summary()` previously assumed exactly four non-antibiotic columns and used positional indexing (`amr_data[, 5:ncol(amr_data)]`). This broke after the Pathogenwatch format update added additional columns. Fixed by excluding columns whose names match known identifier patterns and keeping everything else as antibiotic data.
-- **File classification case-sensitivity:** `classify_uploaded_files()` pattern matching is now case-sensitive (`ignore.case = FALSE`) to prevent Pathogenwatch's capital-M `Metadata.csv` export from being misidentified as the user's private metadata file.
+[No updates]
 
 ### Changed
 
@@ -65,4 +61,4 @@ Initial public release accompanying manuscript pre-print submission.
 
 ---
 
-*VibReport is developed at Trinity College Dublin and the University of Galway as part of a collaboration with the Wellcome Sanger Institute. For queries, contact [naughtev@tcd.ie](mailto:naughtev@tcd.ie) or [dormanmj@tcd.ie](mailto:dormanmj@tcd.ie). Bug reports and feature requests are welcome via the [GitHub Issues page](https://github.com/evannaughton/VibReport/issues).*
+*VibReport is developed at Trinity College Dublin and the University of Galway as part of a collaboration with the Wellcome Sanger Institute, and is funded by the Gates Foundation. For queries, contact [naughtev@tcd.ie](mailto:naughtev@tcd.ie) or [dormanmj@tcd.ie](mailto:dormanmj@tcd.ie) or [naughtev@tcd.ie](mailto:naughtev@tcd.ie). Bug reports and feature requests are welcome via the [GitHub Issues page](https://github.com/evannaughton/VibReport/issues).*
