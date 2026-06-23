@@ -1511,7 +1511,16 @@ if (exists(".show_concordance") && isTRUE(.show_concordance)) {
           "<strong>{smry$pheno_only}</strong> showed phenotype-only resistance. ",
           "<strong>{smry$geno_only}</strong> showed genotype-only resistance. ",
           if (smry$partial > 0) glue::glue(" {smry$partial} showed partial discordance with intermediate genotype calls.") else "",
-          "</div>\n"
+          if (!is.null(smry$not_assessable) && smry$not_assessable > 0) glue::glue(" A further {smry$not_assessable} pair(s) could not be assessed because Vibriowatch returns no genotype prediction for the reported agent(s): {smry$not_assessable_agents}.") else "",          "</div>\n"
+        ))
+      }
+    # highlight anything in the phenotype field we couldnt recognise at all, so it is visible rather than dropped.
+      .unmatched <- attr(concordance_df, "unmatched_tokens")
+      if (!is.null(.unmatched) && length(.unmatched) > 0) {
+        cat(glue::glue(
+          "> **Unrecognised phenotype token(s):** {paste(.unmatched, collapse = ', ')}. ",
+          "These appeared in the phenotype field but matched no entry in the controlled vocabulary and were not assessed - ",
+          "check for typos.\n\n"
         ))
       }
       # discordant-rows-only table by default - users can clear the filter to see concordant rows too. This keeps the default view focused on whats actionable.
@@ -1519,7 +1528,8 @@ if (exists(".show_concordance") && isTRUE(.show_concordance)) {
         dplyr::filter(category %in% c("Phenotype-only R",
                                       "Genotype-only R",
                                       "Possible discordance (S/I)",
-                                      "Concordant (R/I)"))
+                                      "Concordant (R/I)",
+                                      "Not in genotype panel"))
       display_df <- if (nrow(discordant_only) > 0) discordant_only else concordance_df
       conc_dt <- DT::datatable(
         display_df %>%
@@ -1538,7 +1548,7 @@ if (exists(".show_concordance") && isTRUE(.show_concordance)) {
         caption = htmltools::tags$caption(
           style = 'caption-side: top; text-align: left; color: #036A99; font-weight: bold;',
           if (nrow(discordant_only) > 0)
-            "Discordant antibiotic-isolate pairs (concordant pairs hidden by default; use search to see all)"
+            "Discordant and unassessable antibiotic-isolate pairs (concordant pairs hidden by default)"
           else
             "All antibiotic-isolate pairs (no discordance detected)"
         )
@@ -1546,9 +1556,11 @@ if (exists(".show_concordance") && isTRUE(.show_concordance)) {
         DT::formatStyle('Category',
           backgroundColor = DT::styleEqual(
             c("Phenotype-only R", "Genotype-only R",
-              "Possible discordance (S/I)", "Concordant (R/I)"),
+              "Possible discordance (S/I)", "Concordant (R/I)",
+              "Not in genotype panel"),
             c("#ffe5e5",          "#fff3cd",
-              "#fff3cd",          "#e8f4f8")
+              "#fff3cd",          "#e8f4f8",
+              "#e9ecef")
           )
         ) %>%
         DT::formatStyle('Phenotype',

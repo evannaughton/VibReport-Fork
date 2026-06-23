@@ -2401,7 +2401,9 @@ if (!is.null(.amr_data) && !is.null(.metadata_df) && !is.null(.found_pheno_col))
                      "flagged for review in the technical report.")
         else
           "No discordance detected.",
-        "\n\n"
+        if (!is.null(smry$not_assessable) && smry$not_assessable > 0)
+          glue::glue(" {smry$not_assessable} further pair(s) were not assessable (no genotype prediction available).")
+        else "",
       ))
     }
   }, error = function(e) {
