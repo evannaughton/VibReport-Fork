@@ -715,7 +715,9 @@ AMR_VOCAB <- tibble::tribble(
   "CHL", "Chloramphenicol",                "Phenicols",
   "CIP", "Ciprofloxacin",                  "Fluoroquinolones",
   "CRO", "Ceftriaxone",                    "Extended-Spectrum Beta-Lactams",
+  "CTX", "Cefotaxime",                     "Extended-Spectrum Beta-Lactams",
   "DOX", "Doxycycline",                    "Tetracyclines",
+  "ERY", "Erythromycin",                   "Macrolides",
   "FEP", "Cefepime",                       "Extended Spectrum Beta-Lactams",
   "FZL", "Furazolidone",                   "Nitrofurans",
   "MEM", "Meropenem",                      "Carbapenems",
@@ -725,11 +727,24 @@ AMR_VOCAB <- tibble::tribble(
   "SSS", "Sulfamethoxazole",               "Sulfonamides",
   "SSX", "Sulfisoxazole",                  "Sulfonamides",
   "STM", "Streptomycin",                   "Aminoglycosides",
+  "SXT", "Co-trimoxazole",                 "Folate Pathway Inhibitors",
   "TCY", "Tetracycline",                   "Tetracyclines",
-  "TMP", "Trimethoprim",                   "Diaminopyrimidine",
-  "DOX", "Doxycycline",                    "Tetracyclines"  
+  "TMP", "Trimethoprim",                   "Diaminopyrimidine"
 ) %>%
   dplyr::distinct(abbr, .keep_all = TRUE)
+
+
+# common clinical abbreviations that real metadata uses but which differ from the canonical AMR_VOCAB codes above. we translate these to the canonical abbr before matching, so a phenotype field of "TET" is recognised as tetracycline (TCY)
+# instead of being silently binned. left side is what people write, right side is the AMR_VOCAB abbr - add new synonyms here as they turn up.
+AMR_ALIASES <- c(
+  "TET" = "TCY",   
+  "TE"  = "TCY",
+  "COT" = "SXT",   
+  "TS"  = "SXT",
+  "E"   = "ERY"   
+)
+
+
 # The standard frontline panel - what we assume was tested if the user has provided an AMR_PHENOTYPE column but no AMR_PHENOTYPE_TESTED column.
 # Aligned with the GTFCC-recommended frontline drugs that drive the existing AMR_STATUS critical/high/low classification.
 AMR_FRONTLINE_PANEL <- c("DOX", "AZM", "CIP")
@@ -758,6 +773,9 @@ parse_phenotype_field <- function(field_value) {
   if (length(tokens) == 0) {
     return(list(matched = character(0), unmatched = character(0)))
   }
+  # map any known synonyms onto their canonical code (e.g. TET -> TCY) before we decide whats valid, so differently-abbreviated agents are not thrown away as unrecognised.
+  aliased <- AMR_ALIASES[tokens]
+  tokens  <- unname(ifelse(is.na(aliased), tokens, aliased))
   # Bucket tokens into known vs unknown.
   is_valid <- tokens %in% AMR_VOCAB$abbr
   list(
@@ -911,6 +929,10 @@ build_concordance_table <- function(amr_data, metadata,
     ) %>%
     dplyr::select(isolate, abbr, full_name, class,
                   phenotype_call, genotype_call, category, notes)
+  # hold onto any phenotype tokens that never matched the vocabulary so the report can warn about them rather than dropping them in silence ... a typo, or an agent we havent added to AMR_VOCAB yet.
+  attr(joined, "unmatched_tokens") <- sort(unique(unlist(
+    lapply(parsed$pheno_parsed, function(x) x$unmatched)
+  )))
   joined
 }
 
@@ -920,6 +942,11 @@ summarise_concordance <- function(concordance_df) {
   if (is.null(concordance_df) || nrow(concordance_df) == 0) {
     return(NULL)
   }
+  # pairs we couldnt assess because the phenotype named an agent Vibriowatch doesnt predict a genotype for.
+  # kept out of the scored stats, but we report the count and which agents so theyre never invisible.
+  no_geno <- concordance_df %>%
+    dplyr::filter(category == "Not in genotype panel")
+  not_assessable_agents <- paste(sort(unique(no_geno$full_name)), collapse = ", ")
   # pairs counted for concordance stats exclude Untested and Not in panel rows... (we dont have enough information to call those concordant or otherwise).
   scored <- concordance_df %>%
     dplyr::filter(!category %in% c("Untested", "Not in genotype panel"))
@@ -927,19 +954,22 @@ summarise_concordance <- function(concordance_df) {
   if (total == 0) {
     return(list(total = 0, concordant = 0, pct = 0,
                 pheno_only = 0, geno_only = 0, partial = 0,
+                not_assessable = nrow(no_geno),
+                not_assessable_agents = not_assessable_agents,
                 n_isolates = dplyr::n_distinct(concordance_df$isolate)))
   }
+  concordant_n <- sum(scored$category %in% c("Concordant R", "Concordant S",
+                                             "Concordant (R/I)"))
   list(
-    total       = total,
-    concordant  = sum(scored$category %in% c("Concordant R", "Concordant S",
-                                             "Concordant (R/I)")),
-    pheno_only  = sum(scored$category == "Phenotype-only R"),
-    geno_only   = sum(scored$category == "Genotype-only R"),
-    partial     = sum(scored$category == "Possible discordance (S/I)"),
-    n_isolates  = dplyr::n_distinct(concordance_df$isolate),
-    pct         = round(100 * sum(scored$category %in% c("Concordant R",
-                                                         "Concordant S",
-                                                         "Concordant (R/I)")) / total, 1)
+    total                 = total,
+    concordant            = concordant_n,
+    pheno_only            = sum(scored$category == "Phenotype-only R"),
+    geno_only             = sum(scored$category == "Genotype-only R"),
+    partial               = sum(scored$category == "Possible discordance (S/I)"),
+    not_assessable        = nrow(no_geno),
+    not_assessable_agents = not_assessable_agents,
+    n_isolates            = dplyr::n_distinct(concordance_df$isolate),
+    pct                   = round(100 * concordant_n / total, 1)
   )
 }
 
