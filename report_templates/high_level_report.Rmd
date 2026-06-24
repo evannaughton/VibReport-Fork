@@ -3294,7 +3294,7 @@ tryCatch({
                                 " SNPs (IQR; median: ", round(median_snp_gtfcc), " SNPs). ")
            # add interpretations.
           genomic_text <- paste0(genomic_text, 
-                                "Identical isolates and/or isolates differing by few SNPs can indicate recent transmission or potential common sources. ")
+                                "Identical isolates and/or isolates differing by few SNPs can indicate recent transmission and/or potential common sources. ")
           # add references to other reports.
           genomic_text <- paste0(genomic_text, 
                                 "(*See technical or mid-level reports for an interactive map of isolates to explore genomic relationships further*).")

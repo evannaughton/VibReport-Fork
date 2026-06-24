@@ -4510,7 +4510,7 @@ tryCatch({
           # adding diversity information w/ IQR.
           diversity_summary <- paste0("Overall genetic diversity is ", diversity_level, ", with typical SNP differences of ", q25, "-", q75, " SNPs (IQR; median: ", median_snp, " SNPs). ")
           # adding public health context.
-          context <- "Identical isolates and/or isolates differing by few SNPs can indicate recent transmission or potential common sources."
+          context <- "Identical isolates and/or isolates differing by few SNPs can indicate recent transmission and/or potential common sources."
           implications$genomic_relationships <- paste0("**Genomic Relationships:** ", 
                                                        relationship_summary, 
                                                        diversity_summary, 
