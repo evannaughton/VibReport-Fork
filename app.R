@@ -6,7 +6,7 @@
 #
 # this application is hosted on Wellcome Sanger Institute servers and can be run by copying and pasting this link into your browser: LINK.
 #
-# the other way in which this application can be run is via Docker. Users can pull the Docker image and run VibReport on a local host. Instructions on how to do this are in the GitHub README and the VibReport User Manual.
+# the other way in which this application can be run is via Docker. Users can pull the Docker image and run VibReport on a local host. Instructions on how to do this are in the GitHub README.
 # 
 # Lastly, if you would prefer to run this app in the RStudio IDE, you will need to install all of the packages listed below and in each of the other files in the app directory. 
 # you could do this manually, however this takes quite a lot of time and patience - system-level dependencies also need to be installed which can make this process taxing.
@@ -1793,6 +1793,8 @@ server <- function(input, output, session) {
   })
   # observe when report type is changed & set format accordingly.
   observeEvent(input$report_type, {
+    values$report_generated <- FALSE
+    values$report_file <- NULL
     if(input$report_type == "high" || input$report_type == "executive") {
       report_name <- if(input$report_type == "high") "High-level" else "Executive summary"
       showNotification(paste(report_name, "reports are generated as PDF documents"), 
@@ -2131,6 +2133,7 @@ server <- function(input, output, session) {
       showNotification("Report generated successfully!", type = "message")
       # update the final_preview output.
       output$final_preview <- renderUI({
+        req(values$report_generated)
         req(values$report_file)
         if (input$report_type == "high") {
           tags$div(
