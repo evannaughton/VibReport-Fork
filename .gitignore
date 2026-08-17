@@ -5,25 +5,19 @@
 .RData
 .Ruserdata
 
-# renv cache (lock file is sufficient - full cache is quite big). #
+# renv cache (lock file is sufficient - full cache is pretty big). #
 renv/library/
 renv/staging/
 renv/.cache/
 renv/sandbox/
 
 # uploaded data files. #
-# NB: these are scoped to the upload/temp directories on purpose. a bare *.csv / *.nwk would also
-# ignore the example datasets & any test fixture we ever add to the repo.
 uploads/
 data/uploads/
 tmp/
 temp/
 
 # temp report output files generated during app use. #
-# NB: bare *.pdf / *.html USED to be here & were silently excluding www/manual.html and
-# www/VibReport_User_Handbook.pdf - the generated User Handbook. a fresh clone therefore built a
-# Docker image w/ no handbook in it & the tab fell back to "Handbook not available". keep these
-# patterns scoped to where reports actually land, never repo-wide.
 cholera_genomic_report*.pdf
 cholera_genomic_report*.html
 *_cholera_genomic_report.pdf
