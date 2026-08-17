@@ -1,0 +1,39 @@
+cff-version: 1.2.0
+message: "If you use VibReport in your work, please cite it using the metadata below."
+title: "VibReport: Automated Genomic Surveillance Report Generator for Vibrio cholerae"
+abstract: >-
+  --- abstract here ---
+type: software
+version: 1.0.0
+date-released: 2026-06-22
+license: MIT
+repository-code: "https://github.com/evannaughton/VibReport"
+keywords:
+  - Vibrio cholerae
+  - cholera
+  - genomic surveillance
+  - antimicrobial resistance
+  - public health
+  - R Shiny
+  - Pathogenwatch
+authors:
+  # TODO: the author list is incomplete - need to add the remaining authors here, in manuscript order, before publishing this file.
+  - family-names: Naughton
+    given-names: "Evan P."
+    affiliation: "Trinity College Dublin, Ireland; University of Galway, Ireland"
+  - family-names: Dorman
+    given-names: "Matthew J."
+    affiliation: "Trinity College Dublin, Ireland; University of Galway, Ireland"
+    email: dormanmj@tcd.ie
+
+# TODO: a manuscript describing VibReport is in preparation. On publication, I need to uncomment & complete the block below 
+#
+# preferred-citation:
+#   type: article
+#   title: ""
+#   authors:
+#     - family-names: Naughton
+#       given-names: "Evan P."
+#   journal: ""
+#   year: 2026
+#   doi: ""
