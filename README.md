@@ -29,7 +29,7 @@ An R Shiny application for automated, audience-tiered genomic surveillance repor
 
 VibReport sits as a reporting layer on top of the [Pathogenwatch (last tested on v87)](https://pathogen.watch) / [Vibriowatch](https://vibriowatch.readthedocs.io/en/latest/index.html) bioinformatics platform. It takes the genomic analysis outputs that Pathogenwatch/Vibriowatch already produces for *V. cholerae* isolates and turns them into a set of four audience-specific surveillance reports.
 
-The app is built around the [GTFCC](https://www.gtfcc.org) (Global Task Force on Cholera Control) cholera definition framework (in the context of the Cholera-Free Status Framework), integrating several key Vibriowatch analysis outputs such as 7PET lineage classification (via PopPUNK clustering), cholera toxin gene detection (*ctxAB*), antimicrobial resistance profiling, pairwise SNP distance analysis, and geographic mapping. The intent is to close the gap between raw whole-genome sequencing data and actionable public health intelligence, particularly in LMIC settings where bioinformatics capacity may be limited but the need for rapid genomic surveillance reporting is critical.
+The app is built around the [GTFCC](https://www.gtfcc.org) (Global Task Force on Cholera Control) cholera definition framework (in the context of the Cholera-Free Status Framework), integrating several key Vibriowatch analysis outputs such as 7PET lineage classification (via PopPUNK clustering), cholera toxin gene detection (*ctxAB*), antimicrobial resistance profiling, pairwise SNP distance analysis, and geographic mapping. The intent is to close the gap between raw whole-genome sequencing data and actionable public health intelligence.
 
 ## Report Types
 
