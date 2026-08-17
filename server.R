@@ -1,0 +1,1205 @@
+##############################
+###      SERVER LOGIC      ###
+##############################
+server <- function(input, output, session) {
+  updateTabItems(session, "tabs", "upload")
+  # function to calculate predicted AMR resistance from AMR profile data.
+  calculate_amr_risk_from_profile <- function(amr_data, metadata) {
+    if (is.null(amr_data) || nrow(amr_data) == 0) {
+      return(metadata)
+    }
+    amr_cols <- tolower(names(amr_data))
+    meta_cols <- tolower(names(metadata))
+    dup_cols <- which(duplicated(names(metadata)))
+    if (length(dup_cols) > 0) {
+      message("WARNING: Found duplicate column names in metadata: ", 
+              paste(names(metadata)[dup_cols], collapse=", "))
+      for (i in dup_cols) {
+        names(metadata)[i] <- paste0(names(metadata)[i], "_", i)
+        message("Renamed duplicate column to: ", names(metadata)[i])
+      }
+      meta_cols <- tolower(names(metadata))
+    }
+    amr_name_col <- which(amr_cols %in% c("genome.name", "genome name", "Genome.Name", "Genome Name", "name", "NAME", "isolate", "id"))
+    meta_name_col <- which(meta_cols %in% c("name", "NAME", "genome.name", "genome name", "Genome.Name", "Genome Name", "isolate", "id", "genome.name"))
+    if (length(amr_name_col) == 0 || length(meta_name_col) == 0) {
+      warning("Cannot match AMR data to metadata - missing name columns")
+      return(metadata)
+    }
+    amr_name_colname <- names(amr_data)[amr_name_col[1]]
+    meta_name_colname <- names(metadata)[meta_name_col[1]]
+    doxy_col <- which(amr_cols %in% c("doxycycline", "dox", "doxy", "Doxycycline"))
+    azi_col <- which(amr_cols %in% c("azithromycin", "azm", "azi", "Azithromycin"))
+    cipro_col <- which(amr_cols %in% c("ciprofloxacin", "cip", "cipro", "Ciprofloxacin"))
+    if (length(doxy_col) == 0 || length(azi_col) == 0 || length(cipro_col) == 0) {
+      warning("One or more required antibiotic columns not found in AMR data")
+      return(metadata)
+    }
+    doxy_colname <- names(amr_data)[doxy_col[1]]
+    azi_colname <- names(amr_data)[azi_col[1]]
+    cipro_colname <- names(amr_data)[cipro_col[1]]
+    message("Found doxycycline column: ", doxy_colname)
+    message("Found azithromycin column: ", azi_colname)
+    message("Found ciprofloxacin column: ", cipro_colname)
+    message("Doxycycline values: ", paste(unique(amr_data[[doxy_colname]]), collapse=", "))
+    message("Azithromycin values: ", paste(unique(amr_data[[azi_colname]]), collapse=", "))
+    message("Ciprofloxacin values: ", paste(unique(amr_data[[cipro_colname]]), collapse=", "))
+    # DF for storing AMR resistance calls.
+    resistance_counts <- classify_amr_resistance_genotype(
+      amr_data[[doxy_colname]], amr_data[[azi_colname]], amr_data[[cipro_colname]]
+    )
+    amr_risk_df <- amr_data %>%
+      select(all_of(c(amr_name_colname, doxy_colname, azi_colname, cipro_colname))) %>%
+      mutate(
+        AMR_RESISTANCE_SCORE = amr_resistance_score(resistance_counts$full_resistant_count, resistance_counts$partial_resistant_count),
+        AMR_RESISTANCE_LABEL = describe_amr_resistance(.data[[doxy_colname]], .data[[azi_colname]], .data[[cipro_colname]], "PREDICTED")
+      ) %>%
+      select(all_of(c(amr_name_colname, "AMR_RESISTANCE_SCORE", "AMR_RESISTANCE_LABEL")))
+    message("AMR_RESISTANCE_SCORE values calculated: ", paste(unique(amr_risk_df$AMR_RESISTANCE_SCORE), collapse=", "))
+    message("First few AMR_RESISTANCE_LABEL values: ", paste(head(amr_risk_df$AMR_RESISTANCE_LABEL), collapse=", "))
+    message("Joining by setting '", amr_name_colname, "' = '", meta_name_colname, "'")
+    # match the genome names with metadata and add the AMR_RESISTANCE_SCORE/LABEL columns.
+    joined <- left_join(
+      metadata,
+      amr_risk_df,
+      by = setNames(amr_name_colname, meta_name_colname)
+    )
+    # check if join worked.
+    if ("AMR_RESISTANCE_SCORE" %in% names(joined)) {
+      message("Join successful! AMR_RESISTANCE_SCORE column created with values: ",
+              paste(unique(joined$AMR_RESISTANCE_SCORE), collapse=", "))
+    } else {
+      message("Join failed! AMR_RESISTANCE_SCORE column not created.")
+    }
+    # if the join failed and produced no usable scores at all, this is a fallback.
+    if (!"AMR_RESISTANCE_SCORE" %in% names(joined) || all(is.na(joined$AMR_RESISTANCE_SCORE))) {
+      message("Standard join didn't produce usable results, trying fallback method...")
+      joined$AMR_RESISTANCE_SCORE <- NA_real_
+      joined$AMR_RESISTANCE_LABEL <- "No Frontline AMR Score available (no AMR genotype data)"
+      amr_risk_df$clean_name <- trimws(tolower(amr_risk_df[[amr_name_colname]]))
+      joined$clean_name <- trimws(tolower(joined[[meta_name_colname]]))
+      for (i in 1:nrow(joined)) {
+        meta_name <- joined$clean_name[i]
+        # find the matching row in AMR resistance data.
+        match_idx <- which(amr_risk_df$clean_name == meta_name)
+        if (length(match_idx) > 0) {
+          joined$AMR_RESISTANCE_SCORE[i] <- amr_risk_df$AMR_RESISTANCE_SCORE[match_idx[1]]
+          joined$AMR_RESISTANCE_LABEL[i] <- amr_risk_df$AMR_RESISTANCE_LABEL[match_idx[1]]
+          message("Matched '", joined[[meta_name_colname]][i], "' to '",
+                  amr_risk_df[[amr_name_colname]][match_idx[1]], "' with score ",
+                  amr_risk_df$AMR_RESISTANCE_SCORE[match_idx[1]])
+        }
+      }
+      joined$clean_name <- NULL
+    }
+    message("Final AMR_RESISTANCE_SCORE values: ", paste(unique(joined$AMR_RESISTANCE_SCORE), collapse=", "))
+    message("AMR resistance calculation completed")
+    return(joined)
+  }
+  # function for consistent AMR_RESISTANCE_SCORE naming across the app.
+  standardise_amr_risk_column <- function(metadata) {
+    possible_names <- c("AMR_RESISTANCE_SCORE", "amr_resistance_score", "AMR.RESISTANCE.SCORE")
+    existing_col <- possible_names[possible_names %in% names(metadata)]
+    if (length(existing_col) > 0) {
+      result <- metadata
+      if (existing_col[1] != "AMR_RESISTANCE_SCORE") {
+        result <- metadata %>%
+          rename(AMR_RESISTANCE_SCORE = existing_col[1])
+      }
+      return(result)
+    }
+    return(metadata)
+  }
+  # values to store data & state.
+  values <- reactiveValues(
+  # file storage:
+    tree = NULL,
+    tree_metadata = NULL,
+    df_metadata = NULL,
+    raw_df_metadata = NULL,
+    amr_genes = NULL,
+    amr = NULL,
+    snp_data = NULL,
+    df_stats = NULL,
+    df_typing = NULL,
+    df_inctyper = NULL,
+    df_mlst = NULL,
+    snp_matrix = NULL,
+    score_matrix = NULL,
+    vir = NULL,
+    # state management:
+    qc_excluded_isolates = NULL,
+    files_validated = FALSE,
+    processed_data = NULL,
+    metadata = NULL,
+    report_title = NULL,
+    report_date = NULL,
+    geo_level = NULL,
+    geo_value = NULL,
+    report_type = NULL,
+    report_file = NULL,
+    report_generated = FALSE,
+    error_message = NULL,
+    uploaded_image_path = NULL,
+    uploaded_image_name = NULL
+  )
+  # output template status.
+  output$template_status <- renderPrint({
+    mid_template <- get_template_path("level_2_report.Rmd")
+    tech_template <- get_template_path("level_1_report.Rmd")
+    cat("Level 2 template:\n")
+    cat("Path:", mid_template, "\n")
+    cat("Exists:", file.exists(mid_template), "\n\n")
+    cat("Level 1 template:\n")
+    cat("Path:", tech_template, "\n")
+    cat("Exists:", file.exists(tech_template), "\n\n")
+    cat("Current working directory:", getwd(), "\n")
+    if (dir.exists("report_templates")) {
+      cat("Files in report_templates:\n")
+      cat(paste(" -", list.files("report_templates"), collapse = "\n"))
+    } else {
+      cat("report_templates directory does not exist\n")
+    }
+  })
+  # DEBUG params when generate is clicked.
+  output$params_debug <- renderPrint({
+    req(input$generate_report)
+    isolate({
+      list(
+        report_title = input$report_title,
+        report_date = input$report_date,
+        metadata = !is.null(values$df_metadata),
+        tree_data = !is.null(values$tree),
+        tree_metadata = !is.null(values$tree_metadata),
+        sample_data = list(
+          typing = !is.null(values$df_typing),
+          amr = !is.null(values$amr),
+          vir = !is.null(values$vir),
+          snp_matrix = !is.null(values$snp_matrix),
+          df_stats = !is.null(values$df_stats),
+          df_mlst = !is.null(values$df_mlst),
+          score_matrix = !is.null(values$score_matrix),
+          amr_genes = !is.null(values$amr_genes),
+          snp_data = !is.null(values$snp_data),
+          df_inctyper = !is.null(values$df_inctyper)
+        )
+      )
+    })
+  })
+  # function for reading CSV files.
+  read_csv_file <- function(file) {
+    if (is.null(file)) return(NULL)
+    tryCatch({
+      raw_text <- readLines(file$datapath, encoding = "UTF-8", warn = FALSE)
+      # Strip UTF-8 BOM from the first line if present... Pathogenwatch occasionally exports nearly-empty files (e.g. plasmidfinder when no replicons were detected) that contain nothing but a BOM marker - without this step those files crash into the error handler below...
+      if (length(raw_text) > 0) {
+        raw_text[1] <- sub("^\xef\xbb\xbf", "", raw_text[1])
+      }
+      # Drop any lines that are entirely whitespace, then check whether anything useful remains.
+      raw_text <- raw_text[nzchar(trimws(raw_text))]
+      if (length(raw_text) == 0) {
+        # This is a clean, expected empty - NO read failure. Return NULL quietly.
+        message("File appears empty after BOM/whitespace removal: ", file$name, " - treating as no data")
+        return(NULL)
+      }
+      writeLines(c(raw_text, ""), file.path(tempdir(), "fixed.csv"))
+      fixed_file_path <- file.path(tempdir(), "fixed.csv")
+      # read the CSV file.
+      data <- read.csv(fixed_file_path, 
+                       stringsAsFactors = FALSE, 
+                       check.names = FALSE, 
+                       na.strings = c("", "NA", "<NA>"),
+                       blank.lines.skip = TRUE,
+                       fill = TRUE)  
+      # check if DF is empty.
+      if (nrow(data) == 0) {
+        showNotification("File is empty", type = "warning")
+        return(NULL)
+      }
+      # replace empty strings with NA across all character columns.
+      data[] <- lapply(data, function(x) {
+        if (is.character(x)) {
+          # trim whitespace first, then convert anything blank to NA.
+          x[trimws(x) == ""] <- NA
+        }
+        return(x)
+      })
+      # the Inc Types column from PlasmidFinder needs NAs converted back to "No" rather than left as NA.
+      if ("Inc Types" %in% names(data)) {
+        data[["Inc Types"]][is.na(data[["Inc Types"]])] <- "No"
+      }
+      # columns that are entirely NA can cause problems downstream - convert to character type so they at least have a consistent type.
+      all_na_cols <- sapply(data, function(x) all(is.na(x)))
+      if (any(all_na_cols)) {
+        for (col in names(data)[all_na_cols]) {
+          data[[col]] <- as.character(data[[col]])
+        }
+      }
+      return(data)
+    }, error = function(e) {
+      # something actually went wrong - try second approach before giving up.
+      message("Error in first read attempt, trying different method...")
+      tryCatch({
+        # fread from data.table is more tolerant of malformed CSVs than base read.csv.
+        if (requireNamespace("data.table", quietly = TRUE)) {
+          data <- data.table::fread(file$datapath, data.table = FALSE, fill = TRUE)
+          data[] <- lapply(data, function(x) {
+            if (is.character(x)) {
+              x[trimws(x) == ""] <- NA
+            }
+            return(x)
+          })
+          if ("Inc Types" %in% names(data)) {
+            data[["Inc Types"]][is.na(data[["Inc Types"]])] <- "No"
+          }
+          return(data)
+        } else {
+          # last resort if data.table isnt available - open raw connection: read the lines manually, and write a clean temp file for read.csv.
+          con <- file(file$datapath, "r")
+          lines <- readLines(con, warn = FALSE)
+          close(con)
+          if (length(lines) > 0) {
+            writeLines(c(lines, ""), file.path(tempdir(), "fixed_final.csv"))
+            data <- utils::read.csv(file.path(tempdir(), "fixed_final.csv"), 
+                                    stringsAsFactors = FALSE,
+                                    check.names = FALSE,
+                                    na.strings = c("", "NA", "<NA>"),
+                                    blank.lines.skip = TRUE,
+                                    fill = TRUE)
+            data[] <- lapply(data, function(x) {
+              if (is.character(x)) {
+                x[trimws(x) == ""] <- NA
+              }
+              return(x)
+            })
+            if ("Inc Types" %in% names(data)) {
+              data[["Inc Types"]][is.na(data[["Inc Types"]])] <- "No"
+            }
+            return(data)
+          }
+        }
+      }, error = function(e2) {
+        message("Fallback read attempt also failed: ", e2$message)
+        showNotification(paste("Error reading file - both methods failed:", e$message, e2$message), type = "error")
+        return(NULL)
+      })
+      message("Error in file: ", file$name, " - ", e$message)
+      showNotification(paste("Error reading file:", e$message), type = "error")
+      return(NULL)
+    }, warning = function(w) {
+      message("Warning in file: ", file$name, " - ", w$message)
+      NULL
+    })
+  }
+  # function to specifically read tree file.
+  read_tree_file <- function(file) {
+    if (is.null(file)) return(NULL)
+    tryCatch({
+      ape::read.tree(file$datapath)
+    }, error = function(e) {
+      showNotification(paste("Error reading tree file:", e$message), type = "error")
+      NULL
+    })
+  }
+  # dynamic UI for file selection here.
+  output$preview_file_selector <- renderUI({
+    available_files <- c()
+    file_labels <- c()
+    file_mapping <- list(
+      "tree_metadata" = "Tree Metadata (Contextual)",
+      "df_metadata" = "Isolate Metadata",
+      "amr_genes" = "AMR Genes",
+      "amr" = "AMR Profile (Antibiotics)",
+      "snp_data" = "AMR Variants",
+      "df_stats" = "Assembly Stats",
+      "df_typing" = "Isolate Typing",
+      "df_inctyper" = "PlasmidFinder",
+      "df_mlst" = "MLST",
+      "vir" = "Virulence",
+      "snp_matrix" = "Difference Matrix",
+      "score_matrix" = "Score Matrix"
+    )
+    for (file_name in names(file_mapping)) {
+      if (!is.null(values[[file_name]])) {
+        available_files <- c(available_files, file_name)
+        file_labels <- c(file_labels, file_mapping[[file_name]])
+      }
+    }
+    if (length(available_files) == 0) {
+      return(HTML("<div class='alert alert-warning'>No files uploaded yet. Please upload files in the Upload tab.</div>"))
+    }
+    selectInput("preview_file", "Choose File:",
+                choices = setNames(available_files, file_labels),
+                selected = available_files[1])
+  })
+  # date range UI created dynamically based on the metadata.
+  output$date_range_ui <- renderUI({
+    req(values$df_metadata)
+    create_date_range_ui(values$df_metadata)
+  })
+  # filtered data reactive.
+  filtered_data <- reactive({
+    req(values$df_metadata)
+    if (is.null(input$date_range)) {
+      return(values$df_metadata)
+    }
+    filter_data_by_date(values$df_metadata, input$date_range)
+  })
+  # HANDLE FILE UPLOAD - this fires off every time the Smart Upload box is used, whether the user drops everything at once or one file at a time. Shiny replaces input$multi_file_uploads contents on
+  # every interaction (it doesnt accumulate...), so each firing only sees the file(s) just dropped - everything already uploaded lives on in values$ from previous firings.
+  observeEvent(input$multi_file_upload, {
+    req(input$multi_file_upload)
+    showNotification("Processing uploaded files...",
+                     id = "processing",
+                     duration = NULL,
+                     type = "message")
+    # classify uploaded files using utility function.
+    tryCatch({
+      classified <- classify_uploaded_files(input$multi_file_upload)
+      values$multi_upload_classified <- classified
+      metadata_arrived_this_batch <- FALSE
+      for (file_type in names(classified$matched)) {
+        file_info <- classified$matched[[file_type]]
+        # create mock file input object that matches what the existing code expects.
+        mock_file <- list(
+          name = file_info$filename,
+          size = file_info$size,
+          type = ifelse(grepl("\\.nwk$", file_info$filename), "text/plain", "text/csv"),
+          datapath = file_info$datapath
+        )
+        # process the files.
+        if (file_type == "tree") {
+          values$tree <- read_tree_file(mock_file)
+        } else if (file_type == "df_metadata") {
+        # store a durable raw copy - this is NOT cleared after use, so metadata uploaded before or after the analysis files makes no difference: the block below always reprocesses
+        # AMR status + the QC filter fresh from this raw copy against whatever analysis files currently exist in values$, every single time any file arrives.
+          values$raw_df_metadata <- standardise_date_column(normalise_metadata(read_csv_file(mock_file)))
+          metadata_arrived_this_batch <- TRUE
+        } else if (file_type == "amr") {
+          values$amr <- normalise_antibiotics(read_csv_file(mock_file))
+        } else if (file_type == "amr_genes") {
+          values$amr_genes <- normalise_amr_genes(read_csv_file(mock_file))
+        } else if (file_type == "snp_data") {
+          values$snp_data <- normalise_amr_variants(read_csv_file(mock_file))
+        } else if (file_type == "df_stats") {
+          values$df_stats <- normalise_assembly_stats(read_csv_file(mock_file))
+        } else if (file_type == "df_typing") {
+          values$df_typing <- normalise_typing(read_csv_file(mock_file))
+        } else if (file_type == "vir") {
+          values$vir <- normalise_virulence(read_csv_file(mock_file))
+        } else if (file_type == "df_inctyper") {
+        # Pathogenwatch sometimes exports a near-empty PlasmidFinder file when nothing was detected - use an empty placeholder rather than NULL.
+          new_inctyper <- read_csv_file(mock_file)
+          if (is.null(new_inctyper) || nrow(new_inctyper) == 0) {
+            values$df_inctyper <- data.frame(NAME = character(0), MATCH_ID = character(0), stringsAsFactors = FALSE)
+            message("No PlasmidFinder data available - using empty placeholder")
+          } else {
+            values$df_inctyper <- new_inctyper
+          }
+        } else {
+          values[[file_type]] <- read_csv_file(mock_file)
+        }
+      }
+      # reprocess metadata (AMR status + QC filter) unconditionally, whether or not this batch contained metadata - keeps upload order irrelevant.
+      if (!is.null(values$raw_df_metadata)) {
+        df_meta <- values$raw_df_metadata
+        if (metadata_arrived_this_batch) {
+          isolate_count <- nrow(df_meta)
+          showNotification(
+            paste0("Isolate metadata uploaded successfully! ", isolate_count, " isolates detected from metadata."),
+            type = "message",
+            duration = 10
+          )
+        }
+        # calculate AMR resistance from genotype data only. Any phenotype column stays untouched in df_meta for the concordance check in the reports.
+        if (!is.null(values$amr)) {
+          message("Calculating predicted AMR resistance from genotype data")
+          df_meta <- calculate_amr_risk_from_profile(values$amr, df_meta)
+          df_meta <- standardise_amr_risk_column(df_meta)
+          if (!is.null(df_meta)) {
+            df_meta$AMR_RESISTANCE_SOURCE <- "PREDICTED"
+          }
+        } else {
+          message("No AMR genotype data (Antibiotics.csv) uploaded yet - marking AMR resistance as not available")
+          df_meta$AMR_RESISTANCE_SCORE <- NA_real_
+          df_meta$AMR_RESISTANCE_LABEL <- "No Frontline AMR Score available (no AMR genotype data)"
+          df_meta$AMR_RESISTANCE_SOURCE <- "NOT_AVAILABLE"
+        }
+      # QC filter: drop isolates absent from every analysis file uploaded so far. Recomputed fresh from the raw metadata each time (not re-filtered on top of a previous result), so an
+       # incomplete analysis-file set at an earlier step never permanently drops an isolate.
+        filter_result <- filter_metadata_to_analysed_isolates(
+          df_meta,
+          analysis_files = list(
+            values$df_typing,
+            values$df_stats,
+            values$amr,
+            values$vir,
+            values$amr_genes,
+            values$snp_data
+          )
+        )
+        df_meta <- filter_result$metadata
+        # only notify when the excluded set actually changes, so re-uploading unrelated files later doesnt keep reshowing the same warning.
+        previously_excluded <- values$qc_excluded_isolates
+        if (is.null(previously_excluded)) previously_excluded <- character(0)
+        if (!setequal(filter_result$removed, previously_excluded)) {
+          if (filter_result$n_removed > 0) {
+            showNotification(
+              paste0(
+                filter_result$n_removed,
+                " isolate(s) in your metadata file were not found in any Pathogenwatch ",
+                "analysis output and have been excluded from the report. This is usually ",
+                "because Pathogenwatch excluded them during QC (e.g. >1500 contigs). ",
+                "Excluded: ", paste(filter_result$removed, collapse = ", ")
+              ),
+              type  = "warning",
+              duration = 15
+            )
+          }
+          values$qc_excluded_isolates <- filter_result$removed
+        }
+        values$df_metadata <- df_meta
+      }
+      # show success notification w/ summary.
+      matched_count <- length(classified$matched)
+      unmatched_count <- length(classified$unmatched)
+      success_msg <- paste0(
+        "Successfully processed ", matched_count, " file", if (matched_count != 1) "s" else "", "! ",
+        if (unmatched_count > 0) {
+          unmatched_names <- sapply(classified$unmatched, function(u) u$filename)
+          paste0(
+            unmatched_count, " file", if (unmatched_count != 1) "s" else "",
+            " couldn't be automatically classified (", paste(unmatched_names, collapse = ", "),
+            ") - try dropping ", if (unmatched_count == 1) "it" else "them",
+            " into the box above on ", if (unmatched_count == 1) "its own." else "their own, one at a time."
+          )
+        } else {
+          "All files were successfully classified!"
+        }
+      )
+      removeNotification("processing")
+      showNotification(success_msg, type = "message", duration = 8)
+    }, error = function(e) {
+      removeNotification("processing")
+      showNotification(paste("Error processing multi-file upload:", e$message), type = "error")
+      message("Multi-file upload error: ", e$message)
+    })
+  })
+  # live checklist of which expected files have been picked up so far.
+  output$dropzone_status <- renderUI({
+    file_slots <- list(
+      "df_metadata"   = "Private Isolate Metadata",
+      "tree_metadata" = "Contextual Metadata (Metadata.csv)",
+      "df_stats"      = "Assembly Stats",
+      "df_typing"     = "Isolate Typing",
+      "df_mlst"       = "MLST",
+      "vir"           = "Virulence",
+      "amr"           = "AMR Profile (Antibiotics)",
+      "amr_genes"     = "AMR Genes",
+      "snp_data"      = "AMR Variants",
+      "df_inctyper"   = "PlasmidFinder",
+      "score_matrix"  = "Score Matrix",
+      "snp_matrix"    = "Difference Matrix",
+      "tree"          = "Phylogenetic Tree"
+    )
+    items <- lapply(names(file_slots), function(slot) {
+      got <- !is.null(values[[slot]])
+      tags$li(
+        style = paste0("color: ", if (got) "#155724" else "#721c24", ";"),
+        if (got) "✅ " else "⬜ ",
+        file_slots[[slot]]
+      )
+    })
+    unmatched <- values$multi_upload_classified$unmatched
+    unmatched_note <- if (!is.null(unmatched) && length(unmatched) > 0) {
+      unmatched_names <- sapply(unmatched, function(u) u$filename)
+      div(class = "file-unmatched",
+          strong("Needs attention: "), paste(unmatched_names, collapse = ", "),
+          " - try dropping ", if (length(unmatched_names) == 1) "this file" else "these files",
+          " into the box above on ", if (length(unmatched_names) == 1) "its own." else "their own, one at a time."
+      )
+    } else {
+      NULL
+    }
+    tagList(
+      tags$ul(style = "list-style: none; padding-left: 0; margin-top: 10px;", items),
+      unmatched_note
+    )
+  })
+  # file preview table.
+  output$file_preview_table <- renderDT({
+    req(input$preview_file)
+    preview_data <- values[[input$preview_file]]
+    req(preview_data)
+    datatable(preview_data,
+              options = list(
+                pageLength = 10,
+                scrollX = TRUE,
+                scrollY = "400px",
+                dom = 'ftip'
+              ),
+              rownames = FALSE)
+  })
+    # isolate table.
+  output$isolateTable <- renderDT({
+    req(filtered_data())
+    datatable(filtered_data(), options = list(
+      pageLength = 10,
+      scrollX = TRUE,
+      autoWidth = TRUE
+    ))
+  })
+  # report preview.
+  output$report_preview <- renderUI({
+    req(input$report_type)
+    HTML(getReportPreviewHTML(input$report_type))
+  })
+  # helper function for preview function.
+  getReportPreviewHTML <- function(report_type) {
+    if(report_type == "level3") {
+      return("<div style='border-left: 4px solid #036A99; padding: 15px; background-color: #f8f9fa;'>
+         <h4 style='color: #036A99; margin-top: 0;'>🏛️ LEVEL 3 REPORT</h4>
+         <h5 style='color: #036A99; margin-top: 15px;'>📋 Report Sections:</h5>
+         <ul style='margin-bottom: 15px;'>
+           <li><strong>Key Findings:</strong> Isolate counts, locations, and analysis methodology overview</li>
+           <li><strong>Confidence Assessment:</strong> Reliability of genomic data (Low/Medium/High)</li>
+           <li><strong>Virulence Profile:</strong> Cholera toxin (ctxA/ctxB) gene presence and completeness</li>
+           <li><strong>Typing:</strong> Sequence type (ST) and serogroup breakdown</li>
+           <li><strong>Drug Resistance Assessment:</strong> Treatment implications based on genomic data</li>
+           <li><strong>Plasmid Detection:</strong> Mobile genetic element type and co-occurrence</li>
+           <li><strong>Genetic Diversity Analysis:</strong> SNP-based distance and clustering assessment</li>
+           <li><strong>Optional Background:</strong> Provides the user with an opportunity to personalise their introduction</li>
+           <li><strong>Geographic Distribution:</strong> Maps showing sample locations</li>
+           <li><strong>Public Health Implications:</strong> What the genomic findings may be suggestive of based on the GTFCC definition for cholera</li>
+           <li><strong>Optional Interpretations & Conclusions:</strong> Provides the user with an opportunity to add their own conclusions</li>
+           <li><strong>Supplementary Details:</strong> Drug resistance status criteria, data quality assessment, methodology, and references</li>
+         </ul>
+         </div>")
+    } else if(report_type == "executive") {
+      return("<div style='border-left: 4px solid #036A99; padding: 15px; background-color: #f8f9fa;'>
+         <h4 style='color: #036A99; margin-top: 0;'>🏛 EXECUTIVE SUMMARY REPORT</h4>
+         <h5 style='color: #036A99; margin-top: 15px;'>📋 Report Features:</h5>
+         <ul style='margin-bottom: 15px;'>
+           <li><strong>One-Page Format:</strong> Ultra-concise PDF designed for rapid review</li>
+           <li><strong>GTFCC Alert Banner:</strong> Colour-coded verdict flagging whether isolates of epidemic/pandemic potential were detected</li>
+           <li><strong>Sample & Quality Overview:</strong> Total isolates, locations, collection dates, and a data quality pass/fail assessment</li>
+           <li><strong>GTFCC Case Definition:</strong> Whether isolates meet the cholera case definition (toxigenic O1/O139, ctxAB genes, 7PET lineage)</li>
+           <li><strong>AMR & Plasmid Summary:</strong> Frontline drug resistance findings, including mobile genetic elements capable of transmitting resistance</li>
+           <li><strong>Genetic Relationships:</strong> SNP-based genetic diversity summary among isolates meeting quality thresholds</li>
+           <li><strong>Optional Additional Observations:</strong> Space for a brief closest-relative or follow-up note (about 250 characters, to keep the report to one page)</li>
+         </ul>
+         <p style='color: #666; font-style: italic;'>Perfect for briefing senior officials or rapid response situations.</p>
+         </div>")
+    } else if(report_type == "level2") {
+      return("<div style='border-left: 4px solid #036A99; padding: 15px; background-color: #f8f9fa;'>
+         <h4 style='color: #036A99; margin-top: 0;'>🔬 LEVEL 2 REPORT</h4>
+         <h5 style='color: #036A99; margin-top: 15px;'>📋 Report Sections:</h5>
+         <ul style='margin-bottom: 15px;'>
+           <li><strong>Executive Summary:</strong> Introduction and the GTFCC cholera case definition</li>
+           <li><strong>Summary of Key Genomic Findings:</strong> Auto-generated narrative on lineage, AMR, and virulence, plus a downloadable Integrated Genomic Summary Table</li>
+           <li><strong>Sample Metadata:</strong> Collapsible table of isolate-level metadata</li>
+           <li><strong>Data Quality Summary:</strong> Assembly QC plots against colour-coded quality thresholds</li>
+           <li><strong>Isolate Characterisation:</strong> MLST, serogroup, plasmid (Inc types), and 7PET lineage/GTFCC assessment</li>
+           <li><strong>Virulence & AMR Overview:</strong> Virulence gene heatmap and predicted AMR profile heatmap with phenotype/genotype concordance</li>
+           <li><strong>Contextual Phylogenetic Tree:</strong> Tree of closest relatives with a 7PET-specific SNP distance matrix</li>
+           <li><strong>Geographic Distribution & Genetic Relatedness:</strong> Interactive map showing isolate locations and pairwise SNP relatedness</li>
+           <li><strong>GTFCC Assessment:</strong> Public health implications based on the GTFCC cholera case definition</li>
+           <li><strong>Appendix:</strong> Methodological references and citations</li>
+         </ul>
+         </div>")
+    } else {
+      return("<div style='border-left: 4px solid #036A99; padding: 15px; background-color: #f8f9fa;'>
+         <h4 style='color: #036A99; margin-top: 0;'>🔬 LEVEL 1 REPORT</h4>
+         <h5 style='color: #036A99; margin-top: 15px;'>📋 Report Sections:</h5>
+         <ul style='margin-bottom: 15px;'>
+           <li><strong>Executive Summary:</strong> High-level overview of key genomic findings</li>
+           <li><strong>Interactive Sample Timeline:</strong> Collection dates plotted with AMR status colouring</li>
+           <li><strong>Comprehensive Genomic Summary:</strong> Integrated data table combining metadata, typing, AMR, virulence, and assembly statistics for every isolate</li>
+           <li><strong>Complete Sample Metadata:</strong> Full isolate-level metadata table</li>
+           <li><strong>Assembly Statistics:</strong> Genome quality metrics for every isolate</li>
+           <li><strong>Typing & Plasmid Detection:</strong> Lineage, serogroup, MLST profile, and PlasmidFinder Inc type results</li>
+           <li><strong>Virulence Factor Analysis:</strong> Complete virulence gene presence/absence heatmap</li>
+           <li><strong>AMR Profile, Concordance & Genes:</strong> Predicted resistance heatmap, AMR SNPs, AMR genes, and phenotype-genotype concordance (when phenotype data is available)</li>
+           <li><strong>Contextual Phylogenetic Tree:</strong> Closest relatives and evolutionary placement</li>
+           <li><strong>Geographic Distribution & Genetic Relatedness:</strong> Interactive maps and SNP-based relationships</li>
+           <li><strong>Appendix:</strong> Methods and reference list</li>
+         </ul>
+         </div>")
+    }
+  }
+  # dynamic header for PDF report config.
+  output$pdf_report_config_header <- renderUI({
+    if (input$report_type == "level3") {
+      h4("Level 3 Report Configuration")
+    } else if (input$report_type == "executive") {
+      h4("Executive Summary Report Configuration")
+    } else {
+      h4("PDF Report Configuration")
+    }
+  })
+  # handle image upload.
+  observeEvent(input$report_header_image, {
+    req(input$report_header_image)
+    tryCatch({
+      filename <- input$report_header_image$name
+      if (is.null(filename) || filename == "" || is.na(filename)) {
+        return()
+      }
+      file_ext <- tolower(tools::file_ext(filename))
+      if (!file_ext %in% c("png", "jpg", "jpeg")) {
+        showNotification("Please upload a PNG or JPEG image file.", 
+                         type = "error", duration = 5)
+        return()
+      }
+      # validate file size (limit to 10MB!!).
+      if (input$report_header_image$size > 10 * 1024 * 1024) {
+        showNotification("Image file too large. Please upload an image smaller than 10MB.", 
+                         type = "error", duration = 5)
+        return()
+      }
+      values$uploaded_image_path <- input$report_header_image$datapath
+      values$uploaded_image_name <- input$report_header_image$name
+      showNotification("Image uploaded successfully!", type = "message", duration = 3)
+    }, error = function(e) {
+      message("Error in image upload: ", e$message)
+    })
+  })
+  # handle image removal.
+  observeEvent(input$remove_image, {
+    values$uploaded_image_path <- NULL
+    values$uploaded_image_name <- NULL
+    shinyjs::reset("report_header_image")
+    showNotification("Image removed.", type = "message", duration = 2)
+  })
+  # output for conditional image preview display.
+  output$image_uploaded <- reactive({
+    !is.null(values$uploaded_image_path)
+  })
+  outputOptions(output, "image_uploaded", suspendWhenHidden = FALSE)
+    output$image_preview <- renderImage({
+    req(values$uploaded_image_path)
+    list(
+      src = values$uploaded_image_path,
+      alt = "Uploaded header image",
+      style = "max-width: 200px; max-height: 150px; border: 1px solid #ddd; border-radius: 4px;"
+    )
+  }, deleteFile = FALSE)
+  # selected report display.
+  output$selected_report_display <- renderUI({
+    if (is.null(input$report_type) || input$report_type == "") {
+      div(class = "audience-info",
+          p("⚠️ No report type selected. Please go to the 'Report Type' tab first.")
+      )
+    } else {
+      report_name <- switch(input$report_type,
+                            "level3" = "🏛 Level 3 Report",
+                            "level2" = "🔬 Level 2 Report", 
+                            "level1" = "🔬 Level 1 Report",
+                            "executive" = "🏛 Executive Summary Report")
+      div(style = "background-color: #e7f3ff; border: 1px solid #b3d9ff; border-radius: 5px; padding: 15px; margin-bottom: 15px;",
+          h4(report_name, style = "margin-top: 0; color: #036A99;"),
+          if(input$report_type == "level3" || input$report_type == "executive") "Professional PDF Document" else "Interactive HTML Document")
+    }
+  })
+  # continue button on the upload tab - moves the user on to select their report type.
+  observeEvent(input$continue_to_report, {
+    updateTabItems(session, "tabs", "report")
+  })
+  # CONFIRM REPORT TYPE.
+  observeEvent(input$confirm_report, {
+    req(input$report_type)
+    # check if all required files for the selected report type are present:
+    required_files_check <- check_required_files(values, input$report_type)
+    if (required_files_check$complete) {
+      values$report_type <- input$report_type
+      updateTabItems(session, "tabs", "generate")
+      showNotification(paste("Report type set to", input$report_type), type = "message")
+    } else {
+      showNotification(paste(
+        "Missing files required for", input$report_type, "report:",
+        paste(gsub("_", " ", required_files_check$missing), collapse = ", ")
+      ), type = "error", duration = 10)
+    }
+  })
+  # store report details.
+  observeEvent(input$generate_report, {
+    values$report_title <- input$report_title
+    values$report_date <- input$report_date
+  })
+  # observe when report type is changed & set format accordingly.
+  observeEvent(input$report_type, {
+    values$report_generated <- FALSE
+    values$report_file <- NULL
+    if(input$report_type == "level3" || input$report_type == "executive") {
+      report_name <- if(input$report_type == "level3") "Level 3" else "Executive summary"
+      showNotification(paste(report_name, "reports are generated as PDF documents"), 
+                       type = "message", duration = 3)
+    }
+  })
+  # show missing dependencies.
+  output$missing_dependencies <- renderUI({
+    req(input$report_type)
+    file_check <- check_required_files(values, input$report_type)
+    if (!file_check$complete) {
+      div(
+        class = "alert alert-warning",
+        tags$b("Missing required data:"),
+        tags$ul(
+          lapply(gsub("_", " ", file_check$missing), function(x) tags$li(x))
+        ),
+        "Please ensure all required files are uploaded and validated."
+      )
+    }
+  })
+  # copy resources/images to output function:
+  copy_resources_to_output <- function(output_file) {
+    output_dir <- dirname(output_file)
+    # create Images subdirectory.
+    images_dir <- file.path(output_dir, "Images")
+    if (!dir.exists(images_dir)) {
+      dir.create(images_dir, recursive = TRUE)
+    }
+    # create www subdirectory in output directory.
+    www_dir <- file.path(output_dir, "www")
+    if (!dir.exists(www_dir)) {
+      dir.create(www_dir, recursive = TRUE)
+    }
+    # copy CSS (needed for HTML reports).
+    if (file.exists("style.css")) {
+      file.copy("style.css", file.path(output_dir, "style.css"), overwrite = TRUE)
+    }
+    # copy all images from www directory (including logos for HTML reports).
+    if (dir.exists("www")) {
+      img_files <- list.files("www", pattern = "\\.(png|jpg|jpeg|gif)$", 
+                              full.names = TRUE, ignore.case = TRUE)
+      for (img in img_files) {
+        # copy all images to both directories.
+        file.copy(img, file.path(images_dir, basename(img)), overwrite = TRUE)
+        file.copy(img, file.path(www_dir, basename(img)), overwrite = TRUE)
+      }
+    }
+    # copy directly from Images directory if it exists (including all logos).
+    if (dir.exists("Images")) {
+      existing_img_files <- list.files("Images", pattern = "\\.(png|jpg|jpeg|gif)$", 
+                                       full.names = TRUE, ignore.case = TRUE)
+      for (img in existing_img_files) {
+        # copy all images.
+        file.copy(img, file.path(images_dir, basename(img)), overwrite = TRUE)
+        file.copy(img, file.path(www_dir, basename(img)), overwrite = TRUE)
+      }
+    }
+    # copy header.tex (NB for LaTeX/PDF reports!). the master copy lives in report_templates/ - that
+    # is the one pandoc actually resolves, since rmarkdown renders w/ the templates own directory as
+    # the working directory. verified by marking both copies & checking which reached the PDF.
+    if (file.exists(HEADER_TEX)) {
+      file.copy(HEADER_TEX, file.path(output_dir, "header.tex"), overwrite = TRUE)
+    } else {
+      minimal_header <- c("% Minimal header.tex for reports", "\\usepackage{graphicx}", "\\usepackage{textpos}", "\\usepackage{xcolor}", "\\definecolor{cholerablue}{HTML}{036A99}", "\\definecolor{cholerapurple}{HTML}{71319D}"
+      )
+      writeLines(minimal_header, file.path(output_dir, "header.tex"))
+    }
+    return(output_dir)
+  }
+  # generate report.
+  observeEvent(input$generate_report, {
+    req(input$report_type)
+    values$error_message <- NULL
+    progress_id <- showNotification("Preparing report...", duration = NULL, type = "message")
+    on.exit(removeNotification(progress_id), add = TRUE)
+    file_check <- check_required_files(values, input$report_type)
+    if (!file_check$complete) {
+      values$error_message <- paste(
+        "Missing required files for", input$report_type, "report:",
+        paste(gsub("_", " ", file_check$missing), collapse = ", ")
+      )
+      output$generate_status <- renderText(values$error_message)
+      showNotification(values$error_message, type = "error", duration = 10)
+      shinyjs::enable("generate_report")
+      updateActionButton(session, "generate_report", label = "Generate Report")
+      return()
+    }
+    # get template file path.
+    template_name <- switch(input$report_type, 
+                            "level3" = "level_3_report.Rmd",
+                            "level2" = "level_2_report.Rmd", 
+                            "level1" = "level_1_report.Rmd",
+                            "executive" = "executive_summary_report.Rmd")
+    template_file <- get_template_path(template_name)
+    if (is.null(template_file) || !file.exists(template_file)) {
+      error_msg <- paste("Template file not found. Searched in multiple locations including:", 
+                         file.path(getwd(), "report_templates", template_name))
+      values$error_message <- error_msg
+      output$generate_status <- renderText(error_msg)
+      showNotification(error_msg, type = "error", duration = 10)
+      shinyjs::enable("generate_report")
+      updateActionButton(session, "generate_report", label = "Generate Report")
+      return()
+    }
+    # create output file.
+    output_format <- if(input$report_type == "level3" || input$report_type == "executive") {
+      "pdf"
+    } else {
+      if (!is.null(input$download_format) && input$download_format %in% c("html", "pdf")) {
+        input$download_format
+      } else {
+        "html" 
+      }
+    }
+    output_file <- tempfile(fileext = paste0(".", output_format))
+    # define report params:
+    params <- list(
+      report_title = input$report_title,
+      report_date = input$report_date,
+      metadata = values$df_metadata,
+      tree_data = values$tree,
+      tree_metadata = values$tree_metadata,
+      sample_data = list(
+        value = list(
+          typing = values$df_typing,
+          amr = values$amr,
+          vir = values$vir,
+          snp_matrix = values$snp_matrix,
+          df_stats = values$df_stats,
+          df_mlst = values$df_mlst,
+          score_matrix = values$score_matrix,
+          amr_genes = values$amr_genes,
+          snp_data = values$snp_data,
+          df_inctyper = values$df_inctyper
+        )
+      )
+    )
+    # add level 3 and executive report specific parameters.
+    if (input$report_type == "level3" || input$report_type == "executive") {
+      params$country_name <- input$country_name
+      params$organisation_name <- input$organisation_name
+      params$advisor_name <- input$advisor_name
+      # executive summary specific parameters.
+      if (input$report_type == "executive") {
+        params$include_genomic_epi_background <- input$include_genomic_epi_background
+        params$additional_observations <- input$exec_additional_observations
+      }
+      # level 3 report custom sections parameters.
+      if (input$report_type == "level3") {
+        params$add_background_section <- input$add_background_section
+        params$background_title <- input$background_title
+        params$background_content <- input$background_content
+        params$add_conclusions_section <- input$add_conclusions_section
+        params$conclusions_title <- input$conclusions_title
+        params$conclusions_content <- input$conclusions_content
+      }
+    }
+    # TRYCATCH.
+    tryCatch({
+      showNotification("Copying resources for report generation...", duration = NULL, type = "message", id = "copy_resources")
+      output_dir <- dirname(output_file)
+      # copy utils.R for report rendering.
+      if (file.exists("utils.R")) {
+        file.copy("utils.R", file.path(output_dir, "utils.R"), overwrite = TRUE)
+      }
+      if (input$report_type == "level3" || input$report_type == "executive") {
+        # copy LaTeX header file (master copy is in report_templates/ - see HEADER_TEX).
+        if (file.exists(HEADER_TEX)) {
+          file.copy(HEADER_TEX, file.path(output_dir, "header.tex"), overwrite = TRUE)
+        } else {
+          showNotification("Warning: header.tex file not found. 
+                     This may affect report formatting.", 
+                           type = "warning", duration = 5)
+        }
+        # create images directory for logo (if it doesn't already exist).
+        images_dir <- file.path(output_dir, "Images")
+        if (!dir.exists(images_dir)) {
+          dir.create(images_dir, recursive = TRUE)
+        }
+        # copy ONLY the vibriowatch logo.
+        vibriowatch_logo_path <- file.path("www", "vibriowatch_logo.png")
+        if (file.exists(vibriowatch_logo_path)) {
+          file.copy(vibriowatch_logo_path, file.path(images_dir, "vibriowatch_logo.png"), overwrite = TRUE)
+          message("Copied vibriowatch logo to Images directory")
+        } else {
+          showNotification("Warning: vibriowatch_logo.png not found in www directory. 
+                     The report may have a missing logo.",
+                           type = "warning", duration = 5)
+        }
+        # handle custom header image upload.
+        if (!is.null(values$uploaded_image_path) && file.exists(values$uploaded_image_path)) {
+          custom_image_name <- paste0("custom_header_image.", tools::file_ext(values$uploaded_image_name))
+          custom_image_dest <- file.path(output_dir, custom_image_name)
+          file.copy(values$uploaded_image_path, custom_image_dest, overwrite = TRUE)
+          file.copy(values$uploaded_image_path, 
+                    file.path(images_dir, custom_image_name), 
+                    overwrite = TRUE)
+          message("Copied custom header image to: ", custom_image_dest)
+          # NB!!!: Store the ABSOLUTE PATH for the R Markdown template.
+          params$custom_header_image <- custom_image_dest
+          params$custom_header_image_name <- custom_image_name
+        } else {
+          params$custom_header_image <- NULL
+          params$custom_header_image_name <- NULL
+        }
+      }
+      removeNotification("copy_resources")
+      showNotification("Rendering report...", duration = NULL, type = "message", id = "rendering")
+      # create a new env for rendering.
+      render_env <- new.env(parent = globalenv())
+      # determine output format based on report type only.
+      if(input$report_type == "level3") {
+        # level 3 report ALWAYS uses PDF with lualatex.
+        output_format <- "pdf_document"
+        latex_engine <- "lualatex"
+      } else {
+        # level 1 and level 2 reports ALWAYS use HTML.
+        output_format <- "html_document"
+        latex_engine <- NULL  # LaTeX not needed for HTML.
+      }
+      # SMART LATEX CHECK: for PDF reports, verify LaTeX is actually available before attempting to render. TinyTeX should have been installed at Docker build time - we deliberately dont try to install anything here because that would need outbound internet access, which wont be available in a container at runtime.
+      if (input$report_type == "level3" || input$report_type == "executive") {
+        showNotification("Checking LaTeX setup...", duration = NULL, type = "message", id = "check_latex")
+        lualatex_on_path <- nchar(Sys.which("lualatex")) > 0
+        tinytex_present  <- tinytex::is_tinytex()
+        if (!lualatex_on_path && !tinytex_present) {
+          removeNotification("check_latex")
+          showNotification(
+            "LaTeX (lualatex) not found. PDF reports require LaTeX to be present in the Docker image. Please rebuild the image.",
+            type = "error",
+            duration = 15
+          )
+          stop("LaTeX not available - cannot render PDF report.")
+        }
+        # Log which LaTeX installation were using so its visible in the server logs.
+        if (tinytex_present) {
+          message("Using TinyTeX installation at: ", tinytex::tinytex_root())
+        } else {
+          message("TinyTeX not detected - using system lualatex at: ", Sys.which("lualatex"))
+        }
+        showNotification("LaTeX ready.", type = "message", duration = 2)
+        removeNotification("check_latex")
+      }
+      # make sure all resources are properly copied to the output dir.
+      output_dir <- copy_resources_to_output(output_file)
+      # for HTML reports, ALSO copy www directory to the templates directory so R Markdown can find images during rendering with self_contained: true.
+      if(input$report_type != "level3" && input$report_type != "executive") {
+        template_dir <- dirname(template_file)
+        template_www_dir <- file.path(template_dir, "www")
+        if (!dir.exists(template_www_dir)) {
+          dir.create(template_www_dir, recursive = TRUE)
+        }
+        if (dir.exists("www")) {
+          img_files <- list.files("www", pattern = "\\.(png|jpg|jpeg|gif|svg)$", 
+                                  full.names = TRUE, ignore.case = TRUE)
+          for (img in img_files) {
+            file.copy(img, file.path(template_www_dir, basename(img)), overwrite = TRUE)
+          }
+        }
+        message("Copied images to template directory for HTML rendering: ", template_www_dir)
+      }
+      showNotification("Resources copied successfully", type = "message")
+      # render call based on the report type.
+      if(input$report_type == "level3" || input$report_type == "executive") {
+        # for level 3 and executive reports with LuaLaTeX:
+        rmarkdown::render(
+          input = template_file,
+          output_file = output_file,
+          output_format = "pdf_document",
+          params = params,
+          envir = render_env,
+          quiet = FALSE
+        )
+      } else {
+        # for level 2 and level 1 reports - ALWAYS use HTML:
+        rmarkdown::render(
+          input = template_file,
+          output_file = output_file,
+          output_format = "html_document", 
+          params = params,
+          envir = render_env,
+          quiet = FALSE
+        )
+      }
+      removeNotification("rendering")
+      values$report_file <- output_file
+      # for level 3 and executive reports, we gotta capture the actual PDF output path.
+      if(input$report_type == "level3" || input$report_type == "executive") {
+        # check console output for the actual file path / search for recently created PDFs & try to find the actual PDF in case the reported path is incorrect.
+        actual_pdf_path <- values$report_file
+        if(!file.exists(actual_pdf_path) || tools::file_ext(actual_pdf_path) != "pdf") {
+          message("Searching for actual PDF output file...")
+          if(exists("find_latest_pdf")) {
+            actual_pdf_path <- find_latest_pdf(tempdir())
+            message("Found PDF at: ", actual_pdf_path)
+          } else {
+            # fallback: try to find PDFs in the temp directory.
+            pdf_files <- list.files(path = tempdir(), 
+                                    pattern = "\\.pdf$", 
+                                    full.names = TRUE,
+                                    recursive = FALSE)
+            if(length(pdf_files) > 0) {
+              # get most recently modified PDF.
+              file_info <- file.info(pdf_files)
+              most_recent <- rownames(file_info)[which.max(file_info$mtime)]
+              actual_pdf_path <- most_recent
+              message("Found most recent PDF: ", actual_pdf_path)
+            }
+          }
+        }
+        # make sure its accessible.
+        if(exists("ensure_accessible_file")) {
+          accessible_path <- ensure_accessible_file(actual_pdf_path)
+          if(!is.null(accessible_path)) {
+            values$report_file <- accessible_path
+            message("Using accessible PDF path: ", accessible_path)
+          }
+        } else {
+          values$report_file <- actual_pdf_path
+        }
+        # verify valid PDF path.
+        if(file.exists(values$report_file) && tools::file_ext(values$report_file) == "pdf") {
+          message("PDF report file confirmed at: ", values$report_file)
+        } else {
+          warning("Could not confirm PDF report file at: ", values$report_file)
+        }
+      }
+      values$report_generated <- TRUE
+      values$error_message <- NULL
+      output$generate_status <- renderText({
+        if(file.exists(values$report_file)) {
+          paste0("Report generated successfully! You can now download it from: ", values$report_file)
+        } else {
+          "Report generation appears to have completed, but the output file cannot be located."
+        }
+      })
+      showNotification("Report generated successfully!", type = "message")
+      # update the final_preview output.
+      output$final_preview <- renderUI({
+        req(values$report_generated)
+        req(values$report_file)
+        if (input$report_type == "level3") {
+          tags$div(
+            class = "alert alert-success",
+            tags$h4("PDF Report Generated Successfully!"),
+            tags$p("Your level 3 report is ready. You can download it here:"),
+            tags$div(
+              style = "margin: 15px 0;",
+              fluidRow(
+                column(6, downloadButton("download_pdf_report", "Download PDF Report", class = "btn-primary"))
+              )
+            ),
+            tags$p("Note: The PDF version is formatted for printing and sharing with public health decision makers.")
+          )
+        } else if (input$report_type == "executive") {
+          tags$div(
+            class = "alert alert-success",
+            tags$h4("PDF Report Generated Successfully!"),
+            tags$p("Your executive summary report is ready. You can download it here:"),
+            tags$div(
+              style = "margin: 15px 0;",
+              fluidRow(
+                column(6, downloadButton("download_pdf_report", "Download PDF Report", class = "btn-primary"))
+              )
+            ),
+            tags$p("Note: This one-page PDF is designed for rapid briefing of senior officials.")
+          )
+        } else if (file.exists(values$report_file)) {
+          # for level 1 & level 2 reports (HTML!!!).
+          tags$div(
+            class = "alert alert-success",
+            tags$h4("HTML Report Generated Successfully!"),
+            tags$p("Your HTML report is ready. You can download it here:"),
+            tags$div(
+              style = "margin: 15px 0;",
+              downloadButton("download_report", "Download Report", class = "btn-primary")
+            )
+          )
+        } else {
+          tags$div(
+            class = "alert alert-warning",
+            tags$h4("Report Not Found"),
+            tags$p("The report file was not found or has not been generated yet."),
+            tags$p("Please click 'Generate Report' to create your report.")
+          )
+        }
+      })
+    }, error = function(e) {
+      error_msg <- paste("Error generating report:", e$message, "\n",
+                         "Template file:", template_file, "\n",
+                         "Parameters provided:", paste(names(params), collapse = ", "))
+      values$error_message <- error_msg
+      output$generate_status <- renderText(error_msg)
+      showNotification(paste("Error generating report:", e$message), type = "error", duration = 10)
+      if (input$report_type == "level3" && grepl("LaTeX|xelatex|tinytex", e$message, ignore.case = TRUE)) {
+        showNotification(
+          "LaTeX compilation error. Make sure tinytex is installed: install.packages('tinytex'); tinytex::install_tinytex()",
+          type = "warning",
+          duration = 15
+        )
+      }
+    })
+  # reenable generate button:
+    shinyjs::enable("generate_report")
+    updateActionButton(session, "generate_report", label = "Generate Report")
+  })
+  # download handler for the report.
+  output$download_report <- downloadHandler(
+    filename = function() {
+      "cholera_genomic_report.html"
+    },
+    content = function(file) {
+      id <- showNotification("Preparing download...", duration = NULL, type = "message")
+      on.exit(removeNotification(id), add = TRUE)
+      if (!is.null(values$report_file) && file.exists(values$report_file)) {
+        file.copy(values$report_file, file, overwrite = TRUE)
+        showNotification("Report ready for download!", type = "message", duration = 3)
+      } else {
+        showNotification("Error: Report file not found. Please generate the report first.", 
+                         type = "error", duration = 5)
+      }
+    },
+    contentType = "text/html"
+  )
+  # download handler for PDF.
+  output$download_pdf_report <- downloadHandler(
+    filename = function() {
+      "cholera_genomic_report.pdf"
+    },
+    content = function(file) {
+      id <- showNotification("Preparing PDF report...", duration = NULL, type = "message")
+      on.exit(removeNotification(id), add = TRUE)
+      pdf_files <- list.files(path = tempdir(), 
+                              pattern = "\\.pdf$", 
+                              full.names = TRUE,
+                              recursive = FALSE)
+      if(length(pdf_files) > 0) {
+        file_info <- file.info(pdf_files)
+        most_recent <- pdf_files[which.max(file_info$mtime)]
+        message("Using most recent PDF file: ", most_recent)
+        file.copy(most_recent, file)
+        showNotification("PDF report ready!", type = "message", duration = 3)
+      } else {
+        tempReport <- file.path(tempdir(), "pdf_not_found.Rmd")
+        writeLines(
+          c("---",
+            "title: \"PDF Report Not Found\"",
+            "output: pdf_document",
+            "---",
+            "",
+            "## PDF Report Not Found",
+            "",
+            "Please generate the level 3 report again. The PDF file could not be located."),
+          tempReport
+        )
+        # render to PDF.
+        rmarkdown::render(
+          tempReport,
+          output_file = file,
+          quiet = TRUE
+        )
+        showNotification("Error: Could not find PDF report", type = "error", duration = 5)
+      }
+    },
+    contentType = "application/pdf"
+  )
+}
+
+
+#########################
+#### END OF SERVER.R ####
+#########################

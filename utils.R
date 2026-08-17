@@ -1,6 +1,8 @@
-#######################################################################
-#
-# utils.R - Utility functions for generating cholera genomic report cards using VibReport.
+###############################################################################################
+###                                                                                         ###
+### utils.R - Utility functions for generating cholera genomic report cards using VibReport ###
+###                                                                                         ###
+###############################################################################################
 #
 # load libraries.
 library(dplyr)
@@ -21,7 +23,7 @@ library(lubridate)
 # Each mapping entry lists ALL known aliases for that column across Pathogenwatch versions. 
 # To handle a future rename, just add the new name to the relevant alias list.
 #
-# Helper function that do the actual renaming work: Takes a dataframe, a target internal column name, and a vector of known aliases to search for. 
+# Helper function that does the actual renaming work: takes a dataframe, a target internal column name, and a vector of known aliases to search for.
 # Renames the first alias it finds, skips if the target name already exists.
 
 
@@ -42,14 +44,12 @@ rename_first_match <- function(df, target_name, aliases) {
 # the private metadata file is preferred as it contains coordinates for mapping.
 normalise_metadata <- function(df) {
   if (is.null(df)) return(NULL)
-
-  # Before col_map runs, check if we have the three-column DAY/MONTH/YEAR format.
+  # before col_map runs, check if we have the three-column DAY/MONTH/YEAR format.
   # We do this FIRST so that the assembled DATE column goes into col_map as-is,
   # and YEAR never gets a chance to be renamed to DATE before we've used it.
   has_day   <- "DAY"   %in% names(df)
   has_month <- "MONTH" %in% names(df)
   has_year  <- "YEAR"  %in% names(df)
-
   if (has_day && has_month && has_year) {
     # All three columns present - assemble a full DD/MM/YYYY date string.
     # Pad day and month with leading zeros for consistent parsing.
@@ -67,7 +67,6 @@ normalise_metadata <- function(df) {
     # second branch below handles this after col_map runs.
     message("normalise_metadata: found DAY and MONTH but no YEAR column - will try to assemble after col_map")
   }
-
   col_map <- list(
     "NAME"      = c("name", "NAME", "Genome Name", "genome_name"),
     "DATE"      = c("year", "Year", "YEAR", "metadata/Time & Location/Year",
@@ -105,7 +104,6 @@ normalise_metadata <- function(df) {
   for (target_name in names(col_map)) {
     df <- rename_first_match(df, target_name, col_map[[target_name]])
   }
-
   # Second-pass: if DAY and MONTH exist but DATE was just created by col_map
   # from a bare YEAR value, rebuild DATE properly as DD/MM/YYYY.
   if ("DAY" %in% names(df) && "MONTH" %in% names(df) && "DATE" %in% names(df)) {
@@ -117,11 +115,9 @@ normalise_metadata <- function(df) {
     df <- df[, !names(df) %in% c("DAY", "MONTH"), drop = FALSE]
     message("normalise_metadata: assembled DATE from DAY/MONTH + existing DATE (year) (e.g. ", df$DATE[1], ")")
   }
-
   # Lat/long aliases for backwards compatibility.
   if ("LATITUDE"  %in% names(df) && !"LAT"  %in% names(df)) df$LAT  <- df$LATITUDE
   if ("LONGITUDE" %in% names(df) && !"LONG" %in% names(df)) df$LONG <- df$LONGITUDE
-
   return(df)
 }
 
@@ -145,7 +141,13 @@ normalise_typing <- function(df) {
                                            "MLST Profile", "mlst_profile"),
     "MLST ST (O1/O139 (PubMLST))"      = c("typing/MLST/ST",
                                            "MLST ST (O1/O139 (PubMLST))",
-                                           "MLST ST", "ST", "mlst_st")
+                                           "MLST ST", "ST", "mlst_st"),
+    "GENO7PET SUBLINEAGE"              = c("typing/Geno7PET/Sublineage",
+                                           "GENO7PET SUBLINEAGE",
+                                           "Geno7PET Sublineage",
+                                           "geno7pet_sublineage",
+                                           "typing_geno7pet_sublineage",
+                                           "Sublineage", "sublineage")
   )
   for (target_name in names(col_map)) {
     df <- rename_first_match(df, target_name, col_map[[target_name]])
@@ -215,7 +217,7 @@ normalise_virulence <- function(df) {
 
 
 # normalise the AMR genes file (Genes.csv):
-# the new format uses "genes/Antibiotic/geneName" namespacing. Strip down to just the gene name so the technical report table still renders correctly.
+# the new format uses "genes/Antibiotic/geneName" namespacing. Strip down to just the gene name so the level 1 report table still renders correctly.
 normalise_amr_genes <- function(df) {
   if (is.null(df)) return(NULL)
   col_map <- list(
@@ -231,7 +233,7 @@ normalise_amr_genes <- function(df) {
 
 
 # normalise the AMR variants file (AMR Variants.csv):
-# the new format uses "variants/Antibiotic/(gene)mutation" namespacing. Strip down to "(gene)mutation" so the technical report table still renders correctly.
+# the new format uses "variants/Antibiotic/(gene)mutation" namespacing. Strip down to "(gene)mutation" so the level 1 report table still renders correctly.
 normalise_amr_variants <- function(df) {
   if (is.null(df)) return(NULL)
   col_map <- list(
@@ -258,9 +260,9 @@ normalise_amr_variants <- function(df) {
 # passes and appears in all files, or fails and appears in none), then drop any metadata rows whose name is not in that set.
 #
 # returns a list with:
-#   $metadata   - the filtered dataframe
-#   $n_removed  - how many rows were dropped
-#   $removed    - character vector of the dropped isolate names
+# $metadata - the filtered dataframe
+# $n_removed - how many rows were dropped
+# $removed - character vector of the dropped isolate names
 filter_metadata_to_analysed_isolates <- function(df_metadata, analysis_files) {
   if (is.null(df_metadata) || nrow(df_metadata) == 0) return(
     list(metadata = df_metadata, n_removed = 0, removed = character(0))
@@ -318,9 +320,9 @@ filter_metadata_to_analysed_isolates <- function(df_metadata, analysis_files) {
 
 # Prepare metadata for use inside report templates.
 #
-# This replaces the pattern of calling clean_names() on already-normalised data inside the Rmd chunks, which was causing a mismatch between uppercase column
+# The Rmd chunks used to call clean_names() on already-normalised data, which caused a mismatch between the uppercase column
 # names set by normalise_metadata() and the lowercase names the report code expected. Instead of lowercasing everything (which messes up column names that
-# downstream utils functions rely on), we can just add lowercase aliases for handful of columns the report accesses directly by name. The uppercase
+# downstream utils functions rely on), we just add lowercase aliases for the handful of columns the report accesses directly by name. The uppercase
 # originals stay intact so utils functions keep working.
 prepare_metadata_for_report <- function(df) {
   if (is.null(df)) return(df)
@@ -350,6 +352,8 @@ prepare_metadata_for_report <- function(df) {
 # Canonical AMR phenotype column detection helpers
 .AMR_PHENO_ALIASES <- c(
   "AMR_PHENOTYPE",
+  "amr_phenotype",
+  "amr.phenotype",
   "AMR PHENOTYPE",
   "AMR.PHENOTYPE",
   "PHENOTYPE",
@@ -361,6 +365,8 @@ prepare_metadata_for_report <- function(df) {
 
 .AMR_PHENO_TESTED_ALIASES <- c(
   "AMR_PHENOTYPE_TESTED",
+  "amr_phenotype_tested",
+  "amr.phenotype.tested",
   "AMR PHENOTYPE TESTED",
   "AMR.PHENOTYPE.TESTED",
   "TESTED_PANEL",
@@ -419,54 +425,166 @@ normalise_amr_phenotype_column <- function(df) {
 }
 
 
-# Resolve AMR status for a metadata dataframe inside report templates: app.R calculates AMR_STATUS before passing data to the report, so in the normal flow it already exists. 
-# This function is the single place that handles all three cases cleanly, replacing the duplicated tryCatch blocks that previously appeared inline in the Rmd.
-# examples:
-# Case 1 – amr_phenotype column present (user added it to private metadata):
-#          recalculate from phenotype, takes priority.
-# Case 2 – AMR_STATUS already present (set by app.R from Antibiotics.csv):
-#          normalise the casing and use it as-is.
-# Case 3 – neither present: set every row to UNKNOWN so downstream code doesnt crash looking for the column.
-resolve_amr_status <- function(df) {
+# classify predicted (genotype) resistance from the 3 frontline antibiotic columns in Antibiotics.csv. each drug is RESISTANT/INTERMEDIATE/NOT_FOUND. vectorised over isolates, returns a tibble w/ full_resistant_count (how many of the 3 are full RESISTANT, 0-3) and partial_resistant_count (how many are INTERMEDIATE, 0-3).
+classify_amr_resistance_genotype <- function(doxy, azi, cipro) {
+  is_resistant <- function(x) toupper(x) == "RESISTANT"
+  is_intermediate <- function(x) toupper(x) == "INTERMEDIATE"
+  tibble::tibble(
+    full_resistant_count = rowSums(cbind(is_resistant(doxy), is_resistant(azi), is_resistant(cipro)), na.rm = TRUE),
+    partial_resistant_count = rowSums(cbind(is_intermediate(doxy), is_intermediate(azi), is_intermediate(cipro)), na.rm = TRUE)
+  )
+}
+
+
+# classify observed (phenotype) resistance from the free-text AMR_PHENOTYPE field - just presence/absence
+# of the DOX/AZM/CIP abbreviations. No "partial" concept on this side - a phenotype call is either
+# reported resistant or it isnt, theres no lab-testing convention here for intermediate.
+classify_amr_resistance_phenotype <- function(phenotype_text) {
+  has_dox <- grepl("DOX", phenotype_text, ignore.case = TRUE)
+  has_azm <- grepl("AZM", phenotype_text, ignore.case = TRUE)
+  has_cip <- grepl("CIP", phenotype_text, ignore.case = TRUE)
+  tibble::tibble(
+    full_resistant_count = rowSums(cbind(has_dox, has_azm, has_cip), na.rm = TRUE),
+    partial_resistant_count = 0
+  )
+}
+
+
+# single source of truth for the AMR resistance display text. takes each of the 3 frontline antibiotics individual genotype calls rather than the collapsed counts, so the label can name which antibiotic drove the score.
+describe_amr_resistance <- function(doxy_status, azi_status, cipro_status, source) {
+  # recycle source to match the status vectors length - callers usually pass a scalar source w/ per-isolate status vectors, and without this the length-1 source collapses every ifelse() below down to length 1.
+  n <- max(length(doxy_status), length(azi_status), length(cipro_status), length(source))
+  doxy_status <- rep_len(doxy_status, n)
+  azi_status <- rep_len(azi_status, n)
+  cipro_status <- rep_len(cipro_status, n)
+  source <- rep_len(source, n)
+  source_word <- case_when(
+    source == "PREDICTED" ~ "predicted",
+    source == "OBSERVED" ~ "observed",
+    TRUE ~ NA_character_
+  )
+  # each full resistance call is worth 1 point & each partial/intermediate call 0.5, summed across the 3 frontline antibiotics.
+  counts <- classify_amr_resistance_genotype(doxy_status, azi_status, cipro_status)
+  score <- amr_resistance_score(counts$full_resistant_count, counts$partial_resistant_count)
+  # per-antibiotic status word - full/partial/none, never a count, so nothing gets mistaken for a second score-like fraction.
+  status_word <- function(x) {
+    case_when(
+      is.na(x) ~ "no data",
+      toupper(x) == "RESISTANT" ~ "full",
+      toupper(x) == "INTERMEDIATE" ~ "partial",
+      toupper(x) == "NOT_FOUND" ~ "none",
+      TRUE ~ "no data"
+    )
+  }
+  breakdown <- paste0(
+    "Doxycycline: ", status_word(doxy_status), ", ",
+    "Azithromycin: ", status_word(azi_status), ", ",
+    "Ciprofloxacin: ", status_word(cipro_status)
+  )
+  ifelse(
+    is.na(source_word) | source == "NOT_AVAILABLE",
+    "No Frontline AMR Score available (no AMR genotype data)",
+    paste0("Frontline AMR Score: ", score, "/3 (", source_word, " resistance per antibiotic - ", breakdown, ")")
+  )
+}
+
+
+# the Frontline AMR Score - use this exact name everywhere its shown to a reader, never a bare AMR score. objective 0-3 value from genotypic calls only, across just the 3 GTFCC frontline antibiotics (doxycycline, azithromycin, ciprofloxacin). each adds 1 point for full RESISTANT, 0.5 for INTERMEDIATE, 0 for NOT_FOUND. deliberately not a discrete status.
+amr_resistance_score <- function(full_count, partial_count) {
+  full_count + 0.5 * partial_count
+}
+
+
+# bands the continuous 0-3 score into the 4 legend groups for colouring & counting. the exact full/partial breakdown stays in AMR_RESISTANCE_LABEL - this is just for keeping the legend to a sensible no. of swatches.
+amr_resistance_band <- function(score) {
+  case_when(
+    is.na(score) ~ NA_character_,
+    score >= 3 ~ "3",
+    score >= 2 ~ "2",
+    score >= 1 ~ "1",
+    TRUE ~ "0"
+  )
+}
+
+
+# what each exact Frontline AMR Score means in terms of the (full, partial) antibiotic combos that could produce it. only 7 possible values & several are genuinely ambiguous - 1.0 could be full to 1 or partial to 2, 1.5 could be full+partial to 2 or partial to all 3, 2.0 could be full to 2 or full to 1 plus partial to 2. only 0, 0.5, 2.5 & 3 are unambiguous, so this hedges w/ or rather than picking one. source-neutral, since every caller adds its own verb.
+AMR_SCORE_DESCRIPTIONS <- c(
+  "3"   = "resistance to all 3 frontline antibiotics",
+  "2.5" = "resistance to 2 of the 3 frontline antibiotics, plus partial resistance to the 3rd",
+  "2"   = "resistance equivalent to full resistance to 2 of the 3 frontline antibiotics (either full resistance to 2, or full resistance to 1 plus partial resistance to the other 2)",
+  "1.5" = "resistance equivalent to full resistance to 1 of the 3 frontline antibiotics plus partial resistance to a 2nd (either that, or partial resistance to all 3)",
+  "1"   = "resistance equivalent to full resistance to 1 of the 3 frontline antibiotics (either full resistance to 1, or partial resistance to 2)",
+  "0.5" = "partial resistance to exactly 1 of the 3 frontline antibiotics",
+  "0"   = "no frontline resistance, full or partial"
+)
+
+
+# single source of truth for how many isolates scored what - anywhere that narrates score counts should come through here rather than re-deriving band counts locally. one row per distinct score present, descending, w/ its count & description text. NA (no genotype data) isolates are dropped.
+describe_amr_score_breakdown <- function(scores) {
+  present <- scores[!is.na(scores)]
+  if (length(present) == 0) {
+    return(tibble::tibble(score = numeric(0), count = integer(0), description = character(0)))
+  }
+  tab <- table(present)
+  tibble::tibble(
+    score = as.numeric(names(tab)),
+    count = as.integer(tab)
+  ) %>%
+    dplyr::arrange(dplyr::desc(score)) %>%
+    dplyr::mutate(description = AMR_SCORE_DESCRIPTIONS[as.character(score)])
+}
+
+
+# true continuous gradient over the 0-3 score, same colorNumeric() mechanism as the SNP-distance lines on the map. viridis is deliberately a different palette member so the 2 gradients never look confusable on one map. works for per-point colouring & as the pal= arg to addLegend(). neutral grey is kept for no data so it never reads as confirmed zero resistance.
+amr_resistance_colour <- leaflet::colorNumeric("viridis", domain = c(0, 3), na.color = "#9E9E9E")
+
+
+# 4 discrete swatches sampled from the gradient above at each whole number, for the few places that need a fixed small colour set rather than the true gradient.
+AMR_RESISTANCE_COLOURS <- c(
+  "0" = amr_resistance_colour(0),
+  "1" = amr_resistance_colour(1),
+  "2" = amr_resistance_colour(2),
+  "3" = amr_resistance_colour(3),
+  "NOT_AVAILABLE" = "#9E9E9E"
+)
+
+
+# resolve AMR resistance for a metadata dataframe inside the report templates. server.R works out AMR_RESISTANCE_SCORE/LABEL/SOURCE from genotype data before the report gets it, so normally they already exist. this is the one place every Rmd reads from, so theres a single source of truth rather than duplicated logic per template.
+#
+# the main AMR display is genotype (PREDICTED) only. phenotype data is never used here & never overrides a genotype call - its kept for the separate concordance check. an isolate w/ phenotype but no genotype data gets NOT_AVAILABLE, same as one w/ neither.
+resolve_amr_resistance <- function(df) {
   if (is.null(df)) return(df)
-  # look for amr_phenotype regardless of case.
-  phenotype_col <- find_amr_phenotype_column(df)
-  if (!is.null(phenotype_col)) {
-    message("resolve_amr_status: using AMR phenotype column '", phenotype_col, "'")
-    df <- df %>%
-      mutate(
-        AMR_STATUS = case_when(
-          grepl("DOX", .data[[phenotype_col]], ignore.case = TRUE) &
-            grepl("AZM", .data[[phenotype_col]], ignore.case = TRUE) &
-            grepl("CIP", .data[[phenotype_col]], ignore.case = TRUE) ~ "CRITICAL-STATUS",
-          (grepl("DOX", .data[[phenotype_col]], ignore.case = TRUE) &
-             (grepl("AZM", .data[[phenotype_col]], ignore.case = TRUE) |
-                grepl("CIP", .data[[phenotype_col]], ignore.case = TRUE))) |
-            (grepl("AZM", .data[[phenotype_col]], ignore.case = TRUE) &
-               grepl("CIP", .data[[phenotype_col]], ignore.case = TRUE)) ~ "HIGH-STATUS",
-          grepl("DOX", .data[[phenotype_col]], ignore.case = TRUE) |
-            grepl("AZM", .data[[phenotype_col]], ignore.case = TRUE) |
-            grepl("CIP", .data[[phenotype_col]], ignore.case = TRUE) ~ "LOW-STATUS",
-          TRUE ~ "UNKNOWN"
-        )
-      )
-    return(df)
-  }
-  # look for an existing AMR_STATUS column, case-insensitively.
-  status_col <- names(df)[toupper(names(df)) == "AMR_STATUS"]
-  if (length(status_col) > 0) {
-    status_col <- status_col[1]
-    message("resolve_amr_status: using existing column '", status_col, "'")
-    if (status_col != "AMR_STATUS") {
-      df <- df %>% rename(AMR_STATUS = !!sym(status_col))
+  # look for an existing AMR_RESISTANCE_SCORE column, case-insensitively (set upstream by server.R from genotype data only).
+  score_col <- names(df)[toupper(names(df)) == "AMR_RESISTANCE_SCORE"]
+  if (length(score_col) > 0) {
+    score_col <- score_col[1]
+    message("resolve_amr_resistance: using existing genotype-derived column '", score_col, "'")
+    if (score_col != "AMR_RESISTANCE_SCORE") {
+      df <- df %>% rename(AMR_RESISTANCE_SCORE = !!sym(score_col))
     }
-    df <- df %>% mutate(AMR_STATUS = toupper(as.character(AMR_STATUS)))
-    return(df)
+    df$AMR_RESISTANCE_SCORE <- as.numeric(df$AMR_RESISTANCE_SCORE)
+    if (!"AMR_RESISTANCE_LABEL" %in% names(df)) {
+      df$AMR_RESISTANCE_LABEL <- NA_character_
+    }
+    if (!"AMR_RESISTANCE_SOURCE" %in% names(df)) {
+      df$AMR_RESISTANCE_SOURCE <- ifelse(is.na(df$AMR_RESISTANCE_SCORE), NA_character_, "PREDICTED")
+    }
+  } else {
+    df$AMR_RESISTANCE_SCORE <- NA_real_
+    df$AMR_RESISTANCE_LABEL <- NA_character_
+    df$AMR_RESISTANCE_SOURCE <- NA_character_
   }
-  # neither column found - add a placeholder so downstream code doesn't fail.
-  message("resolve_amr_status: no AMR data found, setting AMR_STATUS to UNKNOWN")
-  df$AMR_STATUS <- "UNKNOWN"
-  return(df)
+  # anything without a genotype-derived source at this point has no AMR data to show here.
+  still_missing <- is.na(df$AMR_RESISTANCE_SOURCE)
+  if (any(still_missing)) {
+    df$AMR_RESISTANCE_SCORE[still_missing] <- NA_real_
+    df$AMR_RESISTANCE_LABEL[still_missing] <- "No Frontline AMR Score available (no AMR genotype data)"
+    df$AMR_RESISTANCE_SOURCE[still_missing] <- "NOT_AVAILABLE"
+  }
+  if (all(df$AMR_RESISTANCE_SOURCE == "NOT_AVAILABLE")) {
+    message("resolve_amr_resistance: no AMR data found for any isolate, marking AMR_RESISTANCE_SOURCE as NOT_AVAILABLE")
+  }
+  df
 }
 
 
@@ -502,9 +620,7 @@ classify_uploaded_files <- function(file_list) {
   # remains unmatched once all other known file types have been accounted for.
   classifications <- list()
   unmatched_files <- list()
-  
-  # patterns are matched case-sensitively (ignore.case = FALSE) so that Pathogenwatch's
-  # capital-M 'Metadata.csv' export cannot accidentally match a user's private metadata file.
+  # patterns are matched case-sensitively so Pathogenwatchs capital-M Metadata.csv export cant match a users private metadata file.
   file_patterns <- list(
     # contextual tree metadata comes from Pathogenwatch with a 'pathogenwatch-' prefix and ends in '-metadata.csv'. must be checked first so it doesn't get swept up by anything else.
     "tree_metadata" = list(
@@ -567,7 +683,6 @@ classify_uploaded_files <- function(file_list) {
       description = "Phylogenetic Tree"
     )
   )
-  
   # go through each uploaded file and try to match it.
   for (i in seq_along(file_list$name)) {
     filename <- file_list$name[i]  # preserve original case - matching is now case-sensitive
@@ -580,8 +695,7 @@ classify_uploaded_files <- function(file_list) {
       }
       patterns <- file_patterns[[file_type]]$patterns
       for (pattern in patterns) {
-        # case-sensitive matching is intentional - it's what distinguishes Pathogenwatch's
-        # capital-M 'Metadata.csv' from a user's private metadata file further down.
+        # case-sensitive matching is intentional - its what separates Pathogenwatchs capital-M Metadata.csv from a private metadata file.
         if (grepl(pattern, filename, ignore.case = FALSE)) {
           classifications[[file_type]] <- list(
             file_index = i,
@@ -607,17 +721,11 @@ classify_uploaded_files <- function(file_list) {
       )
     }
   }
-  
   # private metadata inference step.
-  # if exactly one unmatched file remains and it isn't Pathogenwatch's capital-M 'Metadata.csv'
-  # export (which should have been caught above, but we double-check here to be safe), we treat
-  # it as the user's private isolate metadata regardless of what it's actually called.
-  # if two or more files are unmatched we can't safely guess, so we leave them for the user
-  # to assign manually via the individual file inputs.
+  # if exactly one unmatched file is left & it isnt Pathogenwatchs capital-M Metadata.csv, treat it as the users private metadata whatever its called. if 2 or more are unmatched we cant safely guess, so leave them - dropping them in one at a time usually sorts it.
   is_pathogenwatch_metadata <- function(fname) {
     grepl("^Metadata(\\(\\d+\\))?\\.csv$", fname, ignore.case = FALSE)
   }
-  
   if (length(unmatched_files) == 1 &&
       !is_pathogenwatch_metadata(unmatched_files[[1]]$filename) &&
       !"df_metadata" %in% names(classifications)) {
@@ -638,10 +746,9 @@ classify_uploaded_files <- function(file_list) {
     message(paste(
       length(unmatched_files),
       "unmatched files remain - cannot safely infer private metadata.",
-      "Please use the individual file inputs to assign these manually."
+      "Try dropping them into the Smart Upload box one at a time instead."
     ))
   }
-  
   return(list(
     matched = classifications,
     unmatched = unmatched_files
@@ -649,33 +756,15 @@ classify_uploaded_files <- function(file_list) {
 }
 
 
-# function to auto-populate file inputs from dropzone.
-auto_populate_from_dropzone <- function(session, classified_files) {
-  # this function updates the individual file inputs based on what was classified from the multi-file upload.
-  for (file_type in names(classified_files$matched)) {
-    file_info <- classified_files$matched[[file_type]]
-    file_obj <- list(
-      name = file_info$filename,
-      size = file_info$size,
-      type = ifelse(grepl("\\.nwk$", file_info$filename), "text/plain", "text/csv"),
-      datapath = file_info$datapath
-    )
-    # we cant directly update fileInput, but we can store this in the reactive values - the individual fileInputs will show as "populated" in the UI.
-    message(paste("Auto-populated", file_type, "with", file_info$filename))
-  }
-  return(classified_files)
-}
-
-
 # function to check if all required files for a report are present - really all files are required to generate reports. This is a function we kept in just so users make sure to upload all files.
 check_required_files <- function(values, report_type) {
   # Base required files for all report types.
   required <- c("tree", "tree_metadata", "df_metadata")
-  # Additional requirements for mid-level and technical reports.
-  if (report_type == "mid" || report_type == "technical") {
+  # Additional requirements for level 2 and level 1 reports.
+  if (report_type == "level2" || report_type == "level1") {
     required <- c(required, "amr", "vir", "snp_matrix", "df_typing")
   }
-  if (report_type == "technical") {
+  if (report_type == "level1") {
     required <- c(required, "df_stats", "df_mlst", "score_matrix")
   }
   # Walk the list and collect anything missing.
@@ -746,7 +835,7 @@ AMR_ALIASES <- c(
 
 
 # The standard frontline panel - what we assume was tested if the user has provided an AMR_PHENOTYPE column but no AMR_PHENOTYPE_TESTED column.
-# Aligned with the GTFCC-recommended frontline drugs that drive the existing AMR_STATUS critical/high/low classification.
+# Aligned with the GTFCC-recommended frontline drugs that drive the AMR_RESISTANCE_SCORE classification.
 AMR_FRONTLINE_PANEL <- c("DOX", "AZM", "CIP")
 
 
@@ -840,7 +929,7 @@ build_concordance_table <- function(amr_data, metadata,
                         values_to = "genotype_call_raw") %>%
     dplyr::rename(isolate = !!amr_name_col) %>%
     dplyr::left_join(AMR_VOCAB, by = "full_name") %>%
-    # Tidy up the values into a stable vocabulary.
+    # tidy up the values into a stable vocabulary.
     dplyr::mutate(
       genotype_call = dplyr::case_when(
         toupper(as.character(genotype_call_raw)) == "RESISTANT"    ~ "Resistant",
@@ -850,6 +939,36 @@ build_concordance_table <- function(amr_data, metadata,
       )
     ) %>%
     dplyr::select(isolate, abbr, full_name, class, genotype_call)
+  # 2b) make a Co-trimoxazole (SXT) genotype call from its 2 constituent components. 
+  if (!("Co-trimoxazole" %in% geno_cols) &&
+      all(c("Sulfamethoxazole", "Trimethoprim") %in% geno_cols)) {
+    component_call <- function(x) {
+      dplyr::case_when(
+        toupper(as.character(x)) == "RESISTANT"    ~ "Resistant",
+        toupper(as.character(x)) == "INTERMEDIATE" ~ "Intermediate",
+        toupper(as.character(x)) == "NOT_FOUND"    ~ "Not found",
+        TRUE                                       ~ NA_character_
+      )
+    }
+    sxt_combined <- amr_long %>%
+      dplyr::select(dplyr::all_of(c(amr_name_col, "Sulfamethoxazole", "Trimethoprim"))) %>%
+      dplyr::rename(isolate = !!amr_name_col) %>%
+      dplyr::mutate(
+        sss_call = component_call(Sulfamethoxazole),
+        tmp_call = component_call(Trimethoprim),
+        genotype_call = dplyr::case_when(
+          is.na(sss_call) | is.na(tmp_call) ~ NA_character_,
+          sss_call == "Not found" | tmp_call == "Not found" ~ "Not found",
+          sss_call == "Resistant" & tmp_call == "Resistant" ~ "Resistant",
+          TRUE ~ "Intermediate"
+        ),
+        abbr = "SXT",
+        full_name = "Co-trimoxazole",
+        class = "Folate Pathway Inhibitors"
+      ) %>%
+      dplyr::select(isolate, abbr, full_name, class, genotype_call)
+    geno_long <- dplyr::bind_rows(geno_long, sxt_combined)
+  }
   # 3) build the phenotype side as a long-form table
   # For each isolate, parse AMR_PHENOTYPE into a list of resistant abbrs and (optionally) AMR_PHENOTYPE_TESTED into a list of tested abbrs. Then expand
   # to one row per (isolate, antibiotic) over the union of tested + genotyped antibiotics, with phenotype_call set to R/S/NT.
@@ -870,28 +989,47 @@ build_concordance_table <- function(amr_data, metadata,
       tested_parsed = list(parse_phenotype_field(tested_field))
     ) %>%
     dplyr::ungroup()
-  # Tested set per isolate: if the user provided a tested column AND it had content, use that. Otherwise fall back to the frontline panel.
-  build_pheno_rows <- function(isolate, pheno_parsed, tested_parsed) {
+  # tested set per isolate, in three cases:
+  # explicit - the tested column exists and this isolate names at least one recognised antibiotic. Use it.
+  # none_tested - the tested column exists but this isolate's cell is empty. The lab tested nothing for this isolate, so
+  # assert nothing: an empty tested set makes every genotyped agent fall through to phenotype_call "NT" / category
+  # "Untested", which summarise_concordance() then excludes from the scored stats.
+  # assumed_frontline - no tested column at all, so fall back to the frontline panel for every isolate (documented behaviour).
+  #
+  # the none_tested case must be kept distinct from assumed_frontline. Collapsing the two (as this did before) fabricates "tested and susceptible" calls for isolates that were never tested, which then score as Concordant S or Genotype-only off the back of data that does not exist.
+  tested_col_supplied <- !is.null(tested_col)
+  resolve_tested_set <- function(pheno_parsed, tested_parsed) {
     resistant_abbrs <- pheno_parsed$matched
     if (length(tested_parsed$matched) > 0) {
-      tested_abbrs <- tested_parsed$matched
-      tested_source <- "explicit"
+      # sanity check: every resistant abbr should be in the tested set. If not, add it and let the caller surface it.
+      list(abbrs = union(tested_parsed$matched, resistant_abbrs), source = "explicit")
+    } else if (tested_col_supplied) {
+      list(abbrs  = resistant_abbrs,
+           source = if (length(resistant_abbrs) > 0) "inferred_from_phenotype" else "none_tested")
     } else {
-      tested_abbrs <- AMR_FRONTLINE_PANEL
-      tested_source <- "assumed_frontline"
+      list(abbrs = union(AMR_FRONTLINE_PANEL, resistant_abbrs), source = "assumed_frontline")
     }
-    # sanity check: every resistant abbr should be in the tested set. If not,add it (you cant be R to something you didnt test) and emit a warning for the parse_warnings slot upstream.
-    tested_abbrs <- union(tested_abbrs, resistant_abbrs)
+  }
+  parsed <- parsed %>%
+    dplyr::rowwise() %>%
+    dplyr::mutate(tested_resolved = list(resolve_tested_set(pheno_parsed, tested_parsed))) %>%
+    dplyr::ungroup()
+  tested_source_by_isolate <- tibble::tibble(
+    isolate       = parsed$isolate,
+    tested_source = purrr::map_chr(parsed$tested_resolved, "source")
+  )
+  build_pheno_rows <- function(isolate, pheno_parsed, tested_resolved) {
+    resistant_abbrs <- pheno_parsed$matched
+    tested_abbrs    <- tested_resolved$abbrs
     # Build the row set: one row per tested antibiotic, plus any abbr thats in the genotype data but not in the tested set (those become NT).
     tibble::tibble(
       isolate        = isolate,
       abbr           = tested_abbrs,
-      phenotype_call = dplyr::if_else(tested_abbrs %in% resistant_abbrs, "R", "S"),
-      tested_source  = tested_source
+      phenotype_call = dplyr::if_else(tested_abbrs %in% resistant_abbrs, "R", "S")
     )
   }
   pheno_long <- purrr::pmap_dfr(
-    list(parsed$isolate, parsed$pheno_parsed, parsed$tested_parsed),
+    list(parsed$isolate, parsed$pheno_parsed, parsed$tested_resolved),
     build_pheno_rows
   )
   # 4) outer-join phenotype + genotype on (isolate, abbr).
@@ -924,11 +1062,16 @@ build_concordance_table <- function(amr_data, metadata,
       notes = dplyr::case_when(
         abbr == "CHL" & category == "Genotype-only R" ~
           "Possible silent gene - see catB9 note in AMR Genes section",
+        abbr == "SXT" & genotype_call != "Absent from panel" ~
+          "Genotype call combines Vibriowatch's separate Sulfamethoxazole + Trimethoprim predictions",
         TRUE ~ ""
       )
     ) %>%
+    # attach each isolates tested-panel provenance. Carried through to the report so a reader can tell a real susceptibility result from an assumed one.
+    dplyr::left_join(tested_source_by_isolate, by = "isolate") %>%
+    dplyr::mutate(tested_source = dplyr::coalesce(tested_source, "unknown")) %>%
     dplyr::select(isolate, abbr, full_name, class,
-                  phenotype_call, genotype_call, category, notes)
+                  phenotype_call, genotype_call, category, notes, tested_source)
   # hold onto any phenotype tokens that never matched the vocabulary so the report can warn about them rather than dropping them in silence ... a typo, or an agent we havent added to AMR_VOCAB yet.
   attr(joined, "unmatched_tokens") <- sort(unique(unlist(
     lapply(parsed$pheno_parsed, function(x) x$unmatched)
@@ -951,15 +1094,26 @@ summarise_concordance <- function(concordance_df) {
   scored <- concordance_df %>%
     dplyr::filter(!category %in% c("Untested", "Not in genotype panel"))
   total <- nrow(scored)
+  # provenance of each isolates tested panel, so a report can disclose which calls rest on an assumption rather than a lab result. 
+  src_col  <- if ("tested_source" %in% names(concordance_df)) concordance_df$tested_source else rep("unknown", nrow(concordance_df))
+  n_iso_by <- function(df, srcs, s) dplyr::n_distinct(df$isolate[srcs == s])
+  scored_src <- if ("tested_source" %in% names(scored)) scored$tested_source else rep("unknown", nrow(scored))
+  provenance <- list(
+    assumed_pairs        = sum(scored_src == "assumed_frontline"),
+    assumed_isolates     = n_iso_by(scored, scored_src, "assumed_frontline"),
+    inferred_isolates    = n_iso_by(scored, scored_src, "inferred_from_phenotype"),
+    none_tested_isolates = n_iso_by(concordance_df, src_col, "none_tested")
+  )
   if (total == 0) {
-    return(list(total = 0, concordant = 0, pct = 0,
-                pheno_only = 0, geno_only = 0, partial = 0,
-                not_assessable = nrow(no_geno),
-                not_assessable_agents = not_assessable_agents,
-                n_isolates = dplyr::n_distinct(concordance_df$isolate)))
+    return(c(list(total = 0, concordant = 0, pct = 0,
+                  pheno_only = 0, geno_only = 0, partial = 0,
+                  not_assessable = nrow(no_geno),
+                  not_assessable_agents = not_assessable_agents,
+                  # same basis as the main return below: isolates contributing a scored pair
+                  n_isolates = dplyr::n_distinct(scored$isolate)),
+             provenance))
   }
-  concordant_n <- sum(scored$category %in% c("Concordant R", "Concordant S",
-                                             "Concordant (R/I)"))
+  concordant_n <- sum(scored$category %in% c("Concordant R", "Concordant S", "Concordant (R/I)"))
   list(
     total                 = total,
     concordant            = concordant_n,
@@ -968,9 +1122,51 @@ summarise_concordance <- function(concordance_df) {
     partial               = sum(scored$category == "Possible discordance (S/I)"),
     not_assessable        = nrow(no_geno),
     not_assessable_agents = not_assessable_agents,
-    n_isolates            = dplyr::n_distinct(concordance_df$isolate),
+    # isolates that actually contributed a scored pair, not every isolate in the table. An isolate whose AMR PHENOTYPE TESTED cell was empty appears here as all-Untested rows and contributes nothing, so
+    # counting it would have the report claim "N pairs evaluated across 20 isolate(s)" when only 15 were.
+    n_isolates            = dplyr::n_distinct(scored$isolate),
     pct                   = round(100 * concordant_n / total, 1)
-  )
+  ) %>%
+    c(provenance)
+}
+
+
+# display labels for the tested_source codes carried on the concordance table. Keyed by the internal code so a template never hardcodes the user-facing wording.
+TESTED_SOURCE_LABELS <- c(
+  explicit                = "Lab-specified",
+  assumed_frontline       = "Assumed frontline",
+  inferred_from_phenotype = "Inferred from phenotype",
+  none_tested             = "None tested",
+  unknown                 = "Unknown"
+)
+
+
+# one sentence disclosing how each isolates tested panel was arrived at, for the concordance summary boxes. Returns "" when every panel came from the users own AMR PHENOTYPE TESTED column and there is nothing to disclose.
+describe_tested_provenance <- function(smry) {
+  if (is.null(smry)) return("")
+  n <- function(k) if (is.null(smry[[k]])) 0L else smry[[k]]
+  parts <- character(0)
+  if (n("assumed_pairs") > 0) {
+    parts <- c(parts, glue::glue(
+      "{n('assumed_pairs')} of the {n('total')} evaluated pair(s), across {n('assumed_isolates')} isolate(s), ",
+      "assume the frontline panel ({paste(AMR_FRONTLINE_PANEL, collapse = ', ')}) was tested, because no ",
+      "'AMR PHENOTYPE TESTED' column was supplied - susceptible calls for those agents are inferred, not lab-confirmed"
+    ))
+  }
+  if (n("inferred_isolates") > 0) {
+    parts <- c(parts, glue::glue(
+      "{n('inferred_isolates')} isolate(s) had an empty 'AMR PHENOTYPE TESTED' cell but named resistant agents, ",
+      "so their panel was taken to be just those agents"
+    ))
+  }
+  if (n("none_tested_isolates") > 0) {
+    parts <- c(parts, glue::glue(
+      "{n('none_tested_isolates')} isolate(s) had no antimicrobials recorded as tested and are reported as ",
+      "Untested throughout rather than assumed susceptible"
+    ))
+  }
+  if (length(parts) == 0) return("")
+  paste0("Test-panel provenance: ", paste(parts, collapse = "; "), ".")
 }
 
 
@@ -979,8 +1175,7 @@ generate_amr_summary <- function(amr_data) {
   if (is.null(amr_data) || nrow(amr_data) == 0) {
     return("No AMR data available.")
   }
-  # Drop the isolate identifier column by name rather than by position: Previously this was amr_data[, 5:ncol(amr_data)], which assumed exactly 4 non-antibiotic columns — 
-  # that assumption broke when Pathogenwatch changed its export format. Now we just exclude any column whose name matches a known identifier pattern and keep everything else as antibiotic data.
+  # Drop the isolate identifier column by name rather than by position. Here we just exclude any column whose name matches a known identifier pattern and keep everything else as antibiotic data.
   id_col_patterns <- c("genome name", "genome.name", "genome_name",
                        "genome id", "genome.id", "genome_id",
                        "library version", "library.version", "library_version",
@@ -1003,23 +1198,24 @@ generate_amr_summary <- function(amr_data) {
            glue("**{names}** *(frontline treatment)*"),
            names)
   }
-  
-  # Build resistant sentence fragments.
+  # build resistant sentence fragments - isolate/isolates & was/were are both dynamic on the count, not a static isolate(s) were.
   resist_rows <- amr_summary_df %>% filter(RESISTANT > 0)
   resist_text <- if (nrow(resist_rows) > 0) {
     resist_rows$antibiotic_fmt <- highlight_abx(resist_rows$antibiotic)
+    resist_rows$isolate_word <- ifelse(resist_rows$RESISTANT == 1, "isolate", "isolates")
+    resist_rows$verb_word <- ifelse(resist_rows$RESISTANT == 1, "was", "were")
     glue_data(resist_rows,
-              "{RESISTANT} isolate(s) were resistant to {antibiotic_fmt}")
+              "{RESISTANT} {isolate_word} {verb_word} resistant to {antibiotic_fmt}")
   } else {
     character(0)
   }
-  
-  # Build intermediate sentence fragments (same pattern).
+  # build intermediate sentence fragments (same pattern) - had doesnt change w/ count, so only the isolate/isolates word does.
   inter_rows <- amr_summary_df %>% filter(INTERMEDIATE > 0)
   inter_text <- if (nrow(inter_rows) > 0) {
     inter_rows$antibiotic_fmt <- highlight_abx(inter_rows$antibiotic)
+    inter_rows$isolate_word <- ifelse(inter_rows$INTERMEDIATE == 1, "isolate", "isolates")
     glue_data(inter_rows,
-              "{INTERMEDIATE} isolate(s) had intermediate resistance to {antibiotic_fmt}")
+              "{INTERMEDIATE} {isolate_word} had intermediate resistance to {antibiotic_fmt}")
   } else {
     character(0)
   }
@@ -1100,77 +1296,76 @@ generate_snp_summary <- function(snp_matrix, threshold = 20) {
 }
 
 
-# generate AMR status stratification summary.
+# generate AMR resistance stratification summary.
 generate_amr_risk_summary <- function(metadata) {
   if (is.null(metadata) || nrow(metadata) == 0) {
-    return("No AMR status data available.")
+    return("No Frontline AMR Score available.")
   }
-  # check for standardised AMR_STATUS column.
-  if (!"AMR_STATUS" %in% names(metadata)) {
-    # try to calculate from AMR phenotype data if available. Uses the canonical detection helper so all column-name variants are handled.
-    phenotype_col <- find_amr_phenotype_column(metadata)
-    if (!is.null(phenotype_col)) {
-      metadata <- metadata %>%
-        mutate(
-          AMR_STATUS = case_when(
-            grepl("DOX", .data[[phenotype_col]], ignore.case = TRUE) &
-              grepl("AZM", .data[[phenotype_col]], ignore.case = TRUE) &
-              grepl("CIP", .data[[phenotype_col]], ignore.case = TRUE) ~ "CRITICAL-STATUS",
-            (grepl("DOX", .data[[phenotype_col]], ignore.case = TRUE) &
-               (grepl("AZM", .data[[phenotype_col]], ignore.case = TRUE) | 
-                  grepl("CIP", .data[[phenotype_col]], ignore.case = TRUE))) |
-              (grepl("AZM", .data[[phenotype_col]], ignore.case = TRUE) &
-                 grepl("CIP", .data[[phenotype_col]], ignore.case = TRUE)) ~ "HIGH-STATUS",
-            grepl("DOX", .data[[phenotype_col]], ignore.case = TRUE) |
-              grepl("AZM", .data[[phenotype_col]], ignore.case = TRUE) |
-              grepl("CIP", .data[[phenotype_col]], ignore.case = TRUE) ~ "LOW-STATUS",
-            TRUE ~ NA_character_
-          )
-        )
-    } else {
-      return("No AMR profile data available (neither AMR_STATUS nor amr_phenotype columns found).")
-    }
+  # resolve resistance score/label/source if not already present, using the shared helper.
+  if (!"AMR_RESISTANCE_SCORE" %in% names(metadata)) {
+    metadata <- resolve_amr_resistance(metadata)
   }
-  # count isolates by AMR status.
+  if (all(is.na(metadata$AMR_RESISTANCE_SCORE))) {
+    return("No Frontline AMR Score available (no AMR genotype data found).")
+  }
+  metadata$AMR_RESISTANCE_BAND <- amr_resistance_band(metadata$AMR_RESISTANCE_SCORE)
+  # source verb for prose - use whichever source is present. datasets shouldnt mix, but fall back to
+  # a generic phrasing if they somehow do.
+  sources_present <- unique(na.omit(metadata$AMR_RESISTANCE_SOURCE))
+  source_verb <- if (length(sources_present) == 1 && sources_present == "OBSERVED") {
+    "observed"
+  } else if (length(sources_present) == 1 && sources_present == "PREDICTED") {
+    "predicted"
+  } else {
+    "observed or predicted"
+  }
+  # count isolates by resistance band.
   risk_counts <- metadata %>%
-    count(AMR_STATUS) %>%
-    arrange(match(AMR_STATUS, c("CRITICAL-STATUS", "HIGH-STATUS", "LOW-STATUS")))
+    count(AMR_RESISTANCE_BAND) %>%
+    filter(!is.na(AMR_RESISTANCE_BAND))
   risk_sentences <- c()
-  # critical status.
-  high_risk <- risk_counts %>% filter(AMR_STATUS == "CRITICAL-STATUS") %>% pull(n)
-  if (length(high_risk) > 0 && high_risk > 0) {
-    risk_sentences <- c(risk_sentences, 
-                        glue("**{high_risk}** isolates were classified as having a **CRITICAL-STATUS** AMR profile, meaning they are potentially resistant to all three first-line antibiotics"))
+  # resistant to all 3 frontline antibiotics.
+  band_3 <- risk_counts %>% filter(AMR_RESISTANCE_BAND == "3") %>% pull(n)
+  if (length(band_3) > 0 && band_3 > 0) {
+    risk_sentences <- c(risk_sentences,
+                        glue("**{band_3}** isolate(s) were {source_verb} to have resistance to all 3 frontline antibiotics (doxycycline, azithromycin, ciprofloxacin)"))
   }
-  # high status.
-  medium_risk <- risk_counts %>% filter(AMR_STATUS == "HIGH-STATUS") %>% pull(n)
-  if (length(medium_risk) > 0 && medium_risk > 0) {
-    risk_sentences <- c(risk_sentences, 
-                        glue("**{medium_risk}** isolates were classified as having a **HIGH-STATUS** AMR profile, meaning they are potentially resistant to two of the three key antibiotics"))
+  # resistant to 2 of 3, or partial resistance across all 3.
+  band_2 <- risk_counts %>% filter(AMR_RESISTANCE_BAND == "2") %>% pull(n)
+  if (length(band_2) > 0 && band_2 > 0) {
+    risk_sentences <- c(risk_sentences,
+                        glue("**{band_2}** isolate(s) were {source_verb} to have resistance to 2 of the 3 frontline antibiotics (including any partial resistance)"))
   }
-  # low status.
-  low_risk <- risk_counts %>% filter(AMR_STATUS == "LOW-STATUS") %>% pull(n)
-  if (length(low_risk) > 0 && low_risk > 0) {
-    risk_sentences <- c(risk_sentences, 
-                        glue("**{low_risk}** isolates were classified as having a **LOW-STATUS** AMR profile, meaning they are potentially resistant to one or none of the key antibiotics"))
+  # resistant to 1 of 3, or partial resistance.
+  band_1 <- risk_counts %>% filter(AMR_RESISTANCE_BAND == "1") %>% pull(n)
+  if (length(band_1) > 0 && band_1 > 0) {
+    risk_sentences <- c(risk_sentences,
+                        glue("**{band_1}** isolate(s) were {source_verb} to have resistance to 1 of the 3 frontline antibiotics (including any partial resistance)"))
+  }
+  # band 0 (score < 1) is NOT the same as no resistance at all - a single partial call scores 0.5 & still falls under the <1 threshold. split genuinely-zero isolates from partial-only ones so this never claims no frontline resistance for an isolate that has a partial call.
+  partial_only <- metadata %>% filter(AMR_RESISTANCE_BAND == "0" & AMR_RESISTANCE_SCORE > 0) %>% nrow()
+  if (partial_only > 0) {
+    risk_sentences <- c(risk_sentences,
+                        glue("**{partial_only}** isolate(s) were {source_verb} to have partial resistance to 1 of the 3 frontline antibiotics (Frontline AMR Score 0.5/3)"))
+  }
+  zero_resistance <- metadata %>% filter(AMR_RESISTANCE_SCORE == 0) %>% nrow()
+  if (zero_resistance > 0) {
+    risk_sentences <- c(risk_sentences,
+                        glue("**{zero_resistance}** isolate(s) were {source_verb} to have no frontline resistance, full or partial"))
   }
   # if theres specific locations, analyse by location.
   if ("isolation" %in% names(metadata) && any(!is.na(metadata$isolation))) {
-    risk_by_location <- metadata %>%
-      filter(!is.na(isolation), !is.na(AMR_STATUS)) %>%
-      count(isolation, AMR_STATUS) %>%
-      pivot_wider(names_from = AMR_STATUS, values_from = n, values_fill = 0)
-    high_risk_locations <- metadata %>%
-      filter(AMR_STATUS == "CRITICAL-STATUS" & !is.na(isolation)) %>%
+    top_band_locations <- metadata %>%
+      filter(AMR_RESISTANCE_BAND == "3" & !is.na(isolation)) %>%
       distinct(isolation) %>%
       pull(isolation)
-    if (length(high_risk_locations) > 0) {
-      location_summary <- glue("Critical-Status AMR profiles were detected in: **{paste(high_risk_locations, collapse = ', ')}**")
+    if (length(top_band_locations) > 0) {
+      location_summary <- glue("Resistance to all 3 frontline antibiotics was detected in: **{paste(top_band_locations, collapse = ', ')}**")
       risk_sentences <- c(risk_sentences, location_summary)
     }
   }
   if (length(risk_sentences) == 0) {
-    return("No AMR risk classification was possible.")
+    return("No AMR resistance classification was possible.")
   }
   return(paste(risk_sentences, collapse = ". "))
 }
@@ -1263,7 +1458,310 @@ parse_poppunk_cluster <- function(cluster_value) {
 }
 
 
-# CONFIDENCE SCORING SYSTEM 
+# GENO7PET SUBLINEAGE SUPPORT
+#
+# Geno7PET places an isolate WITHIN the 7PET lineage, whereas PopPUNK decides whether it belongs to 7PET at all. the 2 are computed independently, so the display helpers below dont re-derive a 7PET/non-7PET verdict of their own - enhanced_gtfcc_lineage_assessment() stays the single place that makes that call. these just format what the typing file already says.
+
+
+# described lineages for each PopPUNK cluster Vibriowatch can assign. single source of truth for the reference table printed in the Level 1 & 2 reports, & for the lineage name poppunk_lineage_label() appends in tooltips & map popups.
+POPPUNK_LINEAGE_REFERENCE <- data.frame(
+  cluster = c("1", "2", "7", "9", "13",
+              "18", "21", "25", "39", "48",
+              "49", "61", "75", "76", "106",
+              "128", "166", "263", "276", "351",
+              "352", "363", "364", "381", "382",
+              "589", "604", "776", "786", "871",
+              "883", "900", "1053", "1173", "1348",
+              "1510", "1511", "1515", "1534", "1645",
+              "1757"),
+  lineage = c("7PET", "part of L3b", "part of L3b", "MX-2 / part of L3b", "Gulf Coast",
+              "Classical", "part of L3b", "ELA-3 / part of L9", "part of L3b", "part of L3b",
+              "MX-1", "part of L9", "part of ELA-1", "part of ELA-1", "part of L3b",
+              "part of L9", "A1", "Sudan", "A3", "A2",
+              "A4", "part of ELA-2", "ELA-4", "part of L9", "MX-3",
+              "part of ELA-5", "part of L9", "part of L3b", "part of ELA-2", "part of ELA-2",
+              "part of L3b", "part of ELA-5", "part of L9", "part of L3b", "part of L3b",
+              "part of L3b", "part of L3b", "part of L3b", "part of ELA-2", "part of ELA-2",
+              "part of ELA-2"),
+  stringsAsFactors = FALSE
+)
+
+
+# reference set counts & literature correspondences for each Geno7PET class, from the Vibriowatch 6,014-genome reference set. drives both the reference table in the Level 1 report & the annotation appended to each isolates class in the tooltips.
+GENO7PET_SUBLINEAGE_REFERENCE <- data.frame(
+  class = c("1.0", "2.0", "3.1.0", "3.1.1.0", "3.1.1.1", "3.1.1.2.0", "3.1.1.2.1",
+            "3.1.1.3", "3.1.1.4", "3.1.1.5", "3.1.2.0", "3.1.2.1.0", "3.1.2.1.1.0",
+            "3.1.2.1.1.1", "3.1.2.2", "3.1.3", "3.1.4", "3.1.5"),
+  n_genomes = c(547, 712, 38, 425, 315, 8, 98,
+                156, 122, 8, 16, 391, 246,
+                312, 110, 188, 313, 49),
+  correspondence = c("wave 1",
+                     "wave 2",
+                     "basal and unplaced wave 3",
+                     "basal and unplaced BD-1, including LAT3, BD-1.1",
+                     "AFR13/T13 and close Asian relatives",
+                     "basal and unplaced 3.1.1.2",
+                     "AFR11/T11 and close Asian relatives",
+                     "AFR14/T14 and BD1.2",
+                     "AFR12/T12 and close Asian relatives",
+                     "AFR15/T15 and close Asian relatives",
+                     "basal and unplaced BD-2",
+                     "basal and unplaced 3.1.2.1",
+                     "basal and unplaced 3.1.2.1.1",
+                     "BD-2a and BD-2b",
+                     "BD-3",
+                     "AFR9/T9 and close Asian relatives",
+                     "AFR10/T10 and close Asian relatives",
+                     "unnamed Asian sublineage"),
+  stringsAsFactors = FALSE
+)
+
+
+# generic column finder that matches on .normalise_colname() keys rather than literal names, so a column survives clean_names(), the raw namespaced name & the canonical uppercase name alike.
+.find_col_by_key <- function(df, keys) {
+  if (is.null(df) || length(names(df)) == 0) return(NULL)
+  col_keys <- .normalise_colname(names(df))
+  for (key in keys) {
+    hit <- which(col_keys == key)
+    if (length(hit) > 0) return(names(df)[hit[1]])
+  }
+  NULL
+}
+
+
+# find the isolate identifier column in a typing-like dataframe, across the naming variants the app sees (raw Pathogenwatch, clean_names(), canonical uppercase).
+.find_isolate_name_column <- function(df) {
+  .find_col_by_key(df, c("NAME", "GENOME_NAME", "SAMPLE_NAME",
+                         "ISOLATE", "ISOLATE_ID", "SAMPLE_ID", "ID"))
+}
+
+
+# find the PopPUNK lineage (VC) column in a typing-like dataframe.
+find_poppunk_lineage_column <- function(df) {
+  .find_col_by_key(df, c("VC", "TYPING_POPPUNK_LINEAGE", "POPPUNK_LINEAGE",
+                         "POPPUNK_CLUSTER", "POPPUNK", "LINEAGE"))
+}
+
+
+# find the predicted serogroup column in a typing-like dataframe.
+find_serogroup_column <- function(df) {
+  .find_col_by_key(df, c("V_CHOLERAE_SEROGROUP", "TYPING_VISTA_SEROGROUP", "SEROGROUP"))
+}
+
+
+# which epidemic serogroup has this isolate been predicted as? returns O1, O139 or NA. has_epidemic_serogroup collapses the 2 into one flag, which is fine for the 7PET evidence score but not for reporting, where they need naming apart. the word-boundary match matters - a naive starts with O1 test reads O139 as O1.
+.epidemic_serogroup_of <- function(values) {
+  raw <- toupper(trimws(as.character(values)))
+  ifelse(is.na(raw) | raw == "", NA_character_,
+    ifelse(grepl("^O139\\b", raw), "O139",
+      ifelse(grepl("^O1\\b", raw), "O1", NA_character_)))
+}
+
+
+# find the Geno7PET sublineage column in a typing-like dataframe. exact keys first, then a grepl() fallback for any unknown spelling ending in sublineage.
+find_geno7pet_sublineage_column <- function(df) {
+  exact <- .find_col_by_key(df, c("GENO7PET_SUBLINEAGE", "TYPING_GENO7PET_SUBLINEAGE",
+                                  "GENO7PET", "SUBLINEAGE"))
+  if (!is.null(exact)) return(exact)
+  if (is.null(df) || length(names(df)) == 0) return(NULL)
+  col_keys <- .normalise_colname(names(df))
+  hit <- which(grepl("SUBLINEAGE", col_keys))
+  if (length(hit) > 0) return(names(df)[hit[1]])
+  NULL
+}
+
+
+# is this value effectively empty? Pathogenwatch writes several different placeholders.
+.is_blank_value <- function(x) {
+  is.na(x) | trimws(as.character(x)) %in% c("", "-", "NA", "N/A", "None", "null")
+}
+
+
+# what the Geno7PET result means depends entirely on the isolates PopPUNK cluster, & there are 3 genuinely different situations - conflating any 2 of them misreports the isolate:
+#
+#   SEVEN_PET  clean cluster 1. the genome is 7PET & the class is a real result.
+#   NON_7PET   a clean non-1 cluster, or a merged cluster of non-1 clusters. not 7PET, so no 7PET sublineage - a positive finding. where the CSV carries a class code anyway its a by-product of the method & gets disregarded.
+#   UNCERTAIN  a merged cluster containing 1 (e.g. 1_823_923), or a novel cluster. PopPUNK hasnt placed the genome in VC1, but hasnt placed it outside 7PET either - the classic older-ONT case. Vibriowatch writes Not 7PET for these too, but passing that through would assert a non-pandemic finding the data doesnt support. reported as not determined instead.
+#
+# NA comes back when theres no cluster assignment at all, in which case callers leave the raw value alone.
+geno7pet_gate_status <- function(poppunk_values) {
+  raw <- as.character(poppunk_values)
+  if (length(raw) == 0) return(character(0))
+  vapply(raw, function(value) {
+    if (.is_blank_value(value)) return(NA_character_)
+    cluster_info <- parse_poppunk_cluster(trimws(value))
+    is_cluster_1 <- isTRUE(cluster_info$primary_cluster == "1")
+    if (isTRUE(cluster_info$is_novel)) return("UNCERTAIN")
+    # a merged cluster is only uncertain if cluster 1 is one of the possibilities - merged non-1 clusters (e.g. 9_12) are vague about which lineage, but not about being outside 7PET.
+    if (isTRUE(cluster_info$is_concatenated)) return(if (is_cluster_1) "UNCERTAIN" else "NON_7PET")
+    if (is_cluster_1) return("SEVEN_PET")
+    "NON_7PET"
+  }, character(1), USE.NAMES = FALSE)
+}
+
+
+# the 2 texts that stand in for a Geno7PET class when one cant be reported. named constants because the label function & the summary table both emit them & have to stay identical.
+GENO7PET_NON_7PET_TEXT   <- "Not 7PET"
+GENO7PET_UNCERTAIN_TEXT  <- "Not determined (PopPUNK cluster is not VC1)"
+
+
+# display label for a Geno7PET class - the class code w/ its literature correspondence where known. Not 7PET passes through unchanged & an unrecognised class shows verbatim rather than being dropped. pass poppunk_values to resolve the class against the isolates cluster, per the 3 situations at geno7pet_gate_status().
+geno7pet_sublineage_label <- function(values, poppunk_values = NULL) {
+  raw <- as.character(values)
+  labels <- rep(NA_character_, length(raw))
+  if (length(raw) == 0) return(character(0))
+  blank <- .is_blank_value(raw)
+  labels[blank] <- "Not available"
+  trimmed <- trimws(raw)
+  not_7pet <- !blank & grepl("^not[[:space:][:punct:]]*7pet$", trimmed, ignore.case = TRUE)
+  labels[not_7pet] <- GENO7PET_NON_7PET_TEXT
+  known <- !blank & !not_7pet
+  if (any(known)) {
+    correspondence <- GENO7PET_SUBLINEAGE_REFERENCE$correspondence[
+      match(trimmed[known], GENO7PET_SUBLINEAGE_REFERENCE$class)
+    ]
+    labels[known] <- ifelse(
+      is.na(correspondence),
+      trimmed[known],
+      paste0(trimmed[known], " (", correspondence, ")")
+    )
+  }
+  if (!is.null(poppunk_values) && length(poppunk_values) == length(raw)) {
+    status <- geno7pet_gate_status(poppunk_values)
+    labels[!is.na(status) & status == "NON_7PET"]  <- GENO7PET_NON_7PET_TEXT
+    labels[!is.na(status) & status == "UNCERTAIN"] <- GENO7PET_UNCERTAIN_TEXT
+  }
+  labels
+}
+
+
+# display label for a PopPUNK cluster - the cluster w/ the usual VC prefix, its described lineage where POPPUNK_LINEAGE_REFERENCE has one, plus a flag for the 2 assignment shapes a reader should treat w/ caution. no 7PET verdict is derived here, thats the GTFCC assessments job.
+poppunk_lineage_label <- function(values) {
+  raw <- as.character(values)
+  if (length(raw) == 0) return(character(0))
+  vapply(raw, function(value) {
+    if (.is_blank_value(value)) return("Not available")
+    cluster <- trimws(value)
+    cluster_info <- parse_poppunk_cluster(cluster)
+    display <- if (grepl("^[0-9]", cluster)) paste0("VC", cluster) else cluster
+    if (isTRUE(cluster_info$is_novel)) {
+      paste0(display, " (novel cluster)")
+    } else if (isTRUE(cluster_info$is_concatenated)) {
+      paste0(display, " (merged cluster)")
+    } else {
+      # the reference table is keyed on the bare cluster number, so strip any "VC" the file wrote.
+      described <- POPPUNK_LINEAGE_REFERENCE$lineage[
+        match(sub("^VC", "", cluster, ignore.case = TRUE), POPPUNK_LINEAGE_REFERENCE$cluster)
+      ]
+      if (is.na(described)) display else paste0(display, " (", described, ")")
+    }
+  }, character(1), USE.NAMES = FALSE)
+}
+
+
+# resolve the PopPUNK lineage & Geno7PET sublineage display labels for a vector of isolate names against a typing-like dataframe. one row per requested name, in order, w/ Not available wherever the isolate or column is missing, so callers can paste straight into a tooltip.
+lineage_calls_for_isolates <- function(isolate_names, df_typing) {
+  n <- length(isolate_names)
+  calls <- data.frame(
+    poppunk_lineage     = rep("Not available", n),
+    geno7pet_sublineage = rep("Not available", n),
+    stringsAsFactors    = FALSE
+  )
+  if (n == 0 || is.null(df_typing) || nrow(df_typing) == 0) return(calls)
+  name_col <- .find_isolate_name_column(df_typing)
+  if (is.null(name_col)) return(calls)
+  idx <- match(toupper(trimws(as.character(isolate_names))),
+               toupper(trimws(as.character(df_typing[[name_col]]))))
+  vc_col  <- find_poppunk_lineage_column(df_typing)
+  sub_col <- find_geno7pet_sublineage_column(df_typing)
+  vc_values <- if (!is.null(vc_col)) df_typing[[vc_col]][idx] else NULL
+  if (!is.null(vc_col))  calls$poppunk_lineage     <- poppunk_lineage_label(vc_values)
+  # the sublineage is gated on the PopPUNK cluster whenever the typing file gives us one, so a non-7PET isolate never has a meaningless class code read off a popup.
+  if (!is.null(sub_col)) calls$geno7pet_sublineage <- geno7pet_sublineage_label(df_typing[[sub_col]][idx],
+                                                                               vc_values)
+  calls
+}
+
+
+# tally the Geno7PET sublineages across a set of isolates, using the same 3-way resolution the tooltips & popups use. optionally restrict to isolate_names, e.g. only the quality-passing ones or only those meeting the GTFCC definition. returns structured counts rather than a finished sentence so each report can word it for its own audience.
+summarise_geno7pet_sublineages <- function(df_typing, isolate_names = NULL) {
+  empty_counts <- data.frame(class = character(0), correspondence = character(0),
+                             n = integer(0), stringsAsFactors = FALSE)
+  result <- list(has_data = FALSE, counts = empty_counts, n_total = 0, n_vc1 = 0,
+                 n_assigned = 0, n_not_7pet = 0, n_undetermined = 0, n_no_result = 0)
+  if (is.null(df_typing) || nrow(df_typing) == 0) return(result)
+  sub_col <- find_geno7pet_sublineage_column(df_typing)
+  if (is.null(sub_col)) return(result)
+  df <- df_typing
+  if (!is.null(isolate_names)) {
+    name_col <- .find_isolate_name_column(df)
+    if (is.null(name_col)) return(result)
+    df <- df[toupper(trimws(as.character(df[[name_col]]))) %in%
+               toupper(trimws(as.character(isolate_names))), , drop = FALSE]
+  }
+  if (nrow(df) == 0) return(result)
+  vc_col <- find_poppunk_lineage_column(df)
+  status <- if (!is.null(vc_col)) geno7pet_gate_status(df[[vc_col]]) else rep(NA_character_, nrow(df))
+  raw <- trimws(as.character(df[[sub_col]]))
+  blank <- .is_blank_value(raw)
+  literal_not_7pet <- !blank & grepl("^not[[:space:][:punct:]]*7pet$", raw, ignore.case = TRUE)
+  # resolved in priority order so no isolate is counted twice - an isolate w/ an uncertain cluster is undetermined even though its column reads Not 7PET.
+  undetermined <- !is.na(status) & status == "UNCERTAIN"
+  non_7pet     <- !undetermined &
+                    ((!is.na(status) & status == "NON_7PET") | (is.na(status) & literal_not_7pet))
+  assigned     <- !undetermined & !non_7pet & !blank & !literal_not_7pet
+  result$n_total       <- nrow(df)
+  result$n_vc1         <- sum(!is.na(status) & status == "SEVEN_PET")
+  result$n_assigned    <- sum(assigned)
+  result$n_not_7pet    <- sum(non_7pet)
+  result$n_undetermined <- sum(undetermined)
+  result$n_no_result   <- sum(!undetermined & !non_7pet & !assigned)
+  if (any(assigned)) {
+    tally <- as.data.frame(table(raw[assigned]), stringsAsFactors = FALSE)
+    names(tally) <- c("class", "n")
+    tally$correspondence <- GENO7PET_SUBLINEAGE_REFERENCE$correspondence[
+      match(tally$class, GENO7PET_SUBLINEAGE_REFERENCE$class)
+    ]
+    # commonest first, ties broken by class so the ordering is stable between runs.
+    tally <- tally[order(-tally$n, tally$class), c("class", "correspondence", "n")]
+    rownames(tally) <- NULL
+    result$counts <- tally
+  }
+  result$has_data <- result$n_assigned > 0 || result$n_undetermined > 0 || result$n_not_7pet > 0
+  result
+}
+
+
+# render the counts as a readable list, e.g. 12 isolates are 3.1.4 (AFR10/T10 and close Asian relatives) and 1 isolate is 2.0 (wave 2). max_items caps how many get named individually, collapsing the rest into a trailing N isolates across M further sublineages.
+geno7pet_sublineage_list_text <- function(counts, include_correspondence = TRUE,
+                                          max_items = Inf) {
+  if (is.null(counts) || nrow(counts) == 0) return("")
+  overflow <- NULL
+  if (is.finite(max_items) && nrow(counts) > max_items) {
+    overflow <- counts[(max_items + 1):nrow(counts), , drop = FALSE]
+    counts   <- counts[seq_len(max_items), , drop = FALSE]
+  }
+  parts <- vapply(seq_len(nrow(counts)), function(i) {
+    # class codes go out unstyled - the surrounding prose adds its own emphasis, & this text is reused in the LaTeX reports.
+    class_text <- counts$class[i]
+    if (include_correspondence && !is.na(counts$correspondence[i])) {
+      class_text <- paste0(class_text, " (", counts$correspondence[i], ")")
+    }
+    paste0(counts$n[i], " ", if (counts$n[i] == 1) "isolate is" else "isolates are", " ", class_text)
+  }, character(1))
+  if (!is.null(overflow)) {
+    overflow_n <- sum(overflow$n)
+    parts <- c(parts, paste0(overflow_n, " ", if (overflow_n == 1) "isolate" else "isolates",
+                             " across ", nrow(overflow), " further ",
+                             if (nrow(overflow) == 1) "sublineage" else "sublineages"))
+  }
+  if (length(parts) == 1) return(parts)
+  if (length(parts) == 2) return(paste(parts, collapse = " and "))
+  paste0(paste(head(parts, -1), collapse = ", "), ", and ", tail(parts, 1))
+}
+
+
+# CONFIDENCE SCORING SYSTEM
 calculate_7pet_confidence <- function(cluster_info, supporting_markers) {
   confidence_score <- 0
   confidence_factors <- c()
@@ -1577,9 +2075,8 @@ enhanced_gtfcc_lineage_assessment <- function(df_typing, vir_data = NULL) {
     )
   }  
   # generate summary.
-  total_7pet_evidence <- definitive_7pet + probable_7pet + possible_7pet
   meets_criteria <- definitive_7pet > 0 || probable_7pet > 0
-  # start building the summary text.
+  # start building summary text.
   summary_parts <- c()
   if (definitive_7pet > 0) {
     summary_parts <- c(summary_parts, paste0(definitive_7pet, " isolates (", 
@@ -1587,7 +2084,7 @@ enhanced_gtfcc_lineage_assessment <- function(df_typing, vir_data = NULL) {
                                              "%) are definitively 7PET (clean PopPUNK cluster VC1)"))
   }
   if (probable_7pet > 0) {
-    # count how many are novel vs concatenated/merged.
+  # count how many are novel vs concatenated/merged.
     novel_probable <- 0
     concat_probable <- 0
     for (isolate_name in names(quality_concerns)) {
@@ -1608,33 +2105,31 @@ enhanced_gtfcc_lineage_assessment <- function(df_typing, vir_data = NULL) {
       summary_parts <- c(summary_parts, 
                          paste0(probable_7pet, " isolates (", 
                                 round(probable_7pet/total_isolates * 100, 1), 
-                                "%) are possibly 7PET (", novel_probable, " novel clusters, ", 
-                                concat_probable, " merged PopPUNK clusters, both with supporting evidence)"))
+                                "%) have an unresolved lineage assignment with supporting 7PET evidence (", novel_probable, " novel clusters, ",
+                                concat_probable, " merged PopPUNK clusters)"))
     } else if (novel_probable > 0) {
       summary_parts <- c(summary_parts, 
                          paste0(probable_7pet, " isolates (", 
                                 round(probable_7pet/total_isolates * 100, 1), 
-                                "%) are possibly 7PET (novel PopPUNK clusters with strong supporting evidence)"))
+                                "%) have an unresolved lineage assignment with strong supporting 7PET evidence (novel PopPUNK clusters)"))
     } else {
       summary_parts <- c(summary_parts, 
                          paste0(probable_7pet, " isolates (", 
                                 round(probable_7pet/total_isolates * 100, 1), 
-                                "%) are possibly 7PET (merged PopPUNK clusters with supporting evidence)"))
+                                "%) have an unresolved lineage assignment with supporting 7PET evidence (merged PopPUNK clusters)"))
     }
   }
   if (possible_7pet > 0) {
     summary_parts <- c(summary_parts, 
                        paste0(possible_7pet, " isolates (", 
                               round(possible_7pet/total_isolates * 100, 1), 
-                              "%) are possibly 7PET (requiring quality review)"))
+                              "%) have an unresolved lineage assignment requiring quality review"))
   }
-  # summary statement.
+  # summary statement:
   if (meets_criteria) {
     # calculate different confidence levels separately.
-    confident_7pet <- definitive_7pet + probable_7pet  # high-confidence cases!
-    total_with_evidence <- definitive_7pet + probable_7pet + possible_7pet  # all evidence levels!
     # main summary statement.
-    main_summary <- paste0("> **Lineage Analysis:** A method for figuring out whether an isolate belongs to the pandemic lineage (7PET) or not, is to look at the PopPUNK cluster of the isolate. PopPUNK is a tool for classifying bacterial isolates into lineages. If the PopPUNK cluster of the isolate is VC1, then the isolate belongs to the current pandemic lineage (7PET) and is the only known epidemic-causing lineage. If the PopPUNK cluster of an isolate is not VC1 (but instead another VC number), there is still a small possibility that the isolate belongs to the pandemic lineage. If an isolate is classified by PopPUNK as belonging to PopPUNK cluster VC1870, then this means that PopPUNK has assigned your isolate to a novel lineage that is not currently in the PopPUNK database. If the isolate has a merged PopPUNK cluster assignment (e.g. 1_923 or 1_823_923_1496_1499), it may be assigning multiple PopPUNK clusters to the one isolate. In the first example, we can see that the isolate has been assigned clusters 1 and 923. This indicates that the isolate may well be 7PET, however the clustering algorithm has detected additional genomic DNA and assigned it to cluster 923 resulting in the merged PopPUNK cluster assignment. In cases like this, it is important to check the QC metrics for any isolate with a merged PopPUNK cluster, as sample contamination may be interfering with lineage assignment.")
+    main_summary <- paste0("> **Lineage Analysis:** A method for figuring out whether an isolate belongs to the pandemic lineage (7PET) or not, is to look at the PopPUNK cluster of the isolate. PopPUNK is a tool for classifying bacterial isolates into lineages. If the PopPUNK cluster of the isolate is VC1, then the isolate belongs to the current pandemic lineage (7PET) and is the only known epidemic-causing lineage. If the PopPUNK cluster of an isolate is not VC1 (but instead another VC number), there is still a small possibility that the isolate belongs to the pandemic lineage. If an isolate is classified by PopPUNK as belonging to PopPUNK cluster VC1870, then this means that PopPUNK has assigned your isolate to a novel lineage that is not currently in the PopPUNK database. If the isolate has a merged PopPUNK cluster assignment (e.g. 1_923 or 1_823_923_1496_1499), it may be assigning multiple PopPUNK clusters to the one isolate. In the first example, we can see that the isolate has been assigned clusters 1 and 923. This indicates that the isolate may well be 7PET, however the clustering algorithm has detected additional genomic DNA and assigned it to cluster 923 resulting in the merged PopPUNK cluster assignment. In cases like this, it is important to check the QC metrics for any isolate with a merged PopPUNK cluster, as isolate contamination may be interfering with lineage assignment.")
     # generate summary statement: 
     if (definitive_7pet > 0) {
       definitive_pct <- round(definitive_7pet / total_isolates * 100, 1)
@@ -1695,12 +2190,12 @@ enhanced_gtfcc_lineage_assessment <- function(df_typing, vir_data = NULL) {
     }
   } else {
     # NO isolate meet criteria.
-    main_summary <- paste0("> **Lineage Analysis:** A method for figuring out whether an isolate belongs to the pandemic lineage (7PET) or not, is to look at the PopPUNK cluster of the isolate. PopPUNK is a tool for classifying bacterial isolates into lineages. If the PopPUNK cluster of the isolate is VC1, then the isolate belongs to the current pandemic lineage (7PET) and is the only known epidemic-causing lineage. If the PopPUNK cluster of an isolate is not VC1 (but instead another VC number), there is still a small possibility that the isolate belongs to the pandemic lineage. If an isolate is classified by PopPUNK as belonging to PopPUNK cluster VC1870, then this means that PopPUNK has assigned your isolate to a novel lineage that is not currently in the PopPUNK database. If the isolate has a merged PopPUNK cluster assignment (e.g. 1_923 or 1_823_923_1496_1499), it may be assigning multiple PopPUNK clusters to the one isolate. In the first example, we can see that the isolate has been assigned clusters 1 and 923. This indicates that the isolate may well be 7PET, however the clustering algorithm has detected additional genomic DNA and assigned it to cluster 923 resulting in the merged PopPUNK cluster assignment. In cases like this, it is important to check the QC metrics for any isolate with a merged PopPUNK cluster, as sample contamination may be interfering with lineage assignment. No isolates in this dataset were assigned to PopPUNK cluster VC1 (7PET lineage) nor were any assigned to uncertain PopPUNK clusters (i.e. merged PopPUNK clusters or novel PopPUNK clusters).")
+    main_summary <- paste0("> **Lineage Analysis:** A method for figuring out whether an isolate belongs to the pandemic lineage (7PET) or not, is to look at the PopPUNK cluster of the isolate. PopPUNK is a tool for classifying bacterial isolates into lineages. If the PopPUNK cluster of the isolate is VC1, then the isolate belongs to the current pandemic lineage (7PET) and is the only known epidemic-causing lineage. If the PopPUNK cluster of an isolate is not VC1 (but instead another VC number), there is still a small possibility that the isolate belongs to the pandemic lineage. If an isolate is classified by PopPUNK as belonging to PopPUNK cluster VC1870, then this means that PopPUNK has assigned your isolate to a novel lineage that is not currently in the PopPUNK database. If the isolate has a merged PopPUNK cluster assignment (e.g. 1_923 or 1_823_923_1496_1499), it may be assigning multiple PopPUNK clusters to the one isolate. In the first example, we can see that the isolate has been assigned clusters 1 and 923. This indicates that the isolate may well be 7PET, however the clustering algorithm has detected additional genomic DNA and assigned it to cluster 923 resulting in the merged PopPUNK cluster assignment. In cases like this, it is important to check the QC metrics for any isolate with a merged PopPUNK cluster, as isolate contamination may be interfering with lineage assignment. No isolates in this dataset were assigned to PopPUNK cluster VC1 (7PET lineage) nor were any assigned to uncertain PopPUNK clusters (i.e. merged PopPUNK clusters or novel PopPUNK clusters).")
     # still report possible cases if they exist.
     if (possible_7pet > 0) {
       main_summary <- paste0(main_summary, " However, ", possible_7pet, " isolates (", 
                              round(possible_7pet/total_isolates * 100, 1), 
-                             "%) show possible 7PET evidence requiring quality review.")
+                             "%) have an unresolved lineage assignment requiring quality review.")
     }
   }
   return(list(
@@ -1757,9 +2252,20 @@ generate_quality_concerns_report <- function(quality_concerns) {
           evidence_items = evidence_items
         ))
       } else {
+        # a novel cluster thats toxigenic & an epidemic serogroup but has NO 7PET-associated sequence type is exactly what the reports flag as an isolate of interest, so it gets named that here too. the other 2-marker combos arent isolates of interest & keep the existing label.
+        is_isolate_of_interest <- isTRUE(supporting_markers$has_toxigenic) &&
+          isTRUE(supporting_markers$has_epidemic_serogroup) &&
+          !isTRUE(supporting_markers$has_pandemic_st)
+        if (is_isolate_of_interest) {
+          return(list(
+            likelihood = "Isolate of interest",
+            reason = "Novel PopPUNK cluster, toxigenic and O1/O139, but no 7PET-associated sequence type (ST69/ST515)",
+            evidence_items = evidence_items
+          ))
+        }
         return(list(
-          likelihood = "Possibly 7PET",
-          reason = "Novel PopPUNK cluster with moderate supporting evidence", 
+          likelihood = "Potential isolate of concern",
+          reason = "Novel PopPUNK cluster with supporting 7PET evidence - lineage assignment unresolved",
           evidence_items = evidence_items
         ))
       }
@@ -1780,8 +2286,8 @@ generate_quality_concerns_report <- function(quality_concerns) {
   # start the unified report.
   report_html <- '
 <div style="background-color: #fff8e1; border: 1px solid #ffcc02; border-radius: 5px; padding: 15px; margin: 15px 0;">
-<h4 style="color: #e65100; margin-top: 0;">🔬 Samples With Uncertain Lineage Assignment</h4>
-<p>The following isolates have uncertain PopPUNK cluster assignments that may indicate sample quality issues or novel variants:</p>
+<h4 style="color: #e65100; margin-top: 0;">🔬 Isolates With Uncertain Lineage Assignment</h4>
+<p>The following isolates have uncertain PopPUNK cluster assignments that may indicate isolate quality issues or novel variants:</p>
 <ul>'
   # process all concerns in unified list.
   for (isolate_name in names(quality_concerns)) {
@@ -1805,7 +2311,9 @@ generate_quality_concerns_report <- function(quality_concerns) {
     # setting colour based on likelihood (red = highest priority).
     likelihood_colour <- case_when(
       likelihood_result$likelihood == "Likely 7PET" ~ "#d32f2f", # red (high priority).
-      likelihood_result$likelihood == "Possibly 7PET" ~ "#f57c00", # orange (medium priority).
+      likelihood_result$likelihood == "Potential isolate of concern" ~ "#f57c00", # orange (medium priority).
+      likelihood_result$likelihood == "Isolate of interest" ~ "#9a7d0a", # dark yellow, matching the
+                                                                        # Isolates of Interest flag.
       likelihood_result$likelihood == "Unlikely 7PET" ~ "#2e7d32", # green (low priority).
       likelihood_result$likelihood == "Likely Not 7PET" ~ "#2e7d32", # green (low priority).
       TRUE ~ "#666666"  # grey fallback.
@@ -1820,7 +2328,7 @@ generate_quality_concerns_report <- function(quality_concerns) {
   # finish the unified report w/ guidance.
   report_html <- paste0(report_html, '</ul>
 <p style="margin-bottom: 0; font-size: 0.9em; color: #e65100;">
-<strong>Interpretation:</strong> Merged PopPUNK clusters suggest potential sample quality issues (contamination, mixed cultures, or assembly problems). Novel clusters may indicate genuine new lineages or assembly quality preventing proper cluster assignment. Isolates classified as "Likely 7PET" should be treated the same as PopPUNK cluster 1 (7PET) isolates until confirmation is complete through recommended actions below.
+<strong>Interpretation:</strong> Merged PopPUNK clusters suggest potential isolate quality issues (contamination, mixed cultures, or assembly problems). Novel clusters may indicate genuine new lineages or assembly quality preventing proper cluster assignment. Isolates classified as "Likely 7PET" should be treated the same as PopPUNK cluster 1 (7PET) isolates until confirmation is complete through recommended actions below.
 </p>
 <p style="margin-bottom: 0; font-size: 0.9em; color: #e65100;">
 <strong>Recommendation:</strong> Consider assembly quality review, repeat sequencing, or additional laboratory confirmation for definitive lineage determination.
@@ -1831,6 +2339,718 @@ generate_quality_concerns_report <- function(quality_concerns) {
 
 
 # function to generate tabular summary from all uploads.
+# POTENTIAL ISOLATES OF CONCERN
+#
+# isolates in the 7PET pandemic lineage that do NOT carry a complete cholera toxin gene profile (ctxA + ctxB). they fall outside the GTFCC definition & are rightly left out of that count, but theyre not ordinary negatives - an incomplete profile can just as easily be an assembly or detection gap as a genuinely non-toxigenic strain.
+#
+# the isolate set is exactly the one the reports count as lineage only, so a banner built from this always agrees w/ the non-qualifying breakdown further down the same report.
+#
+# where the virulence table is supplied, each isolates per-gene toxin profile gets recorded so reports can say what was really found. Pathogenwatch writes Present, Incomplete or Not found, & the difference matters - ctxB in full w/ ctxA incomplete is a very different finding from ctxB alone w/ ctxA absent. has_ctx_detail is only TRUE if every isolate matched in the virulence table.
+summarise_potential_isolates_of_concern <- function(enhanced_results, vir_data = NULL) {
+  empty_profiles <- data.frame(ctxA = character(0), ctxB = character(0),
+                               n = integer(0), stringsAsFactors = FALSE)
+  result <- list(n = 0, isolates = character(0), isolate_labels = character(0),
+                 reasons = character(0), n_incomplete_toxin = 0, n_unresolved_lineage = 0,
+                 ctx_profiles = empty_profiles, has_ctx_detail = FALSE)
+  if (is.null(enhanced_results) || is.null(enhanced_results$detailed_results) ||
+      length(enhanced_results$detailed_results) == 0) {
+    return(result)
+  }
+  for (isolate_name in names(enhanced_results$detailed_results)) {
+    isolate_data <- enhanced_results$detailed_results[[isolate_name]]
+    markers <- isolate_data$supporting_markers
+    has_complete_toxigenic <- !is.null(markers) && isTRUE(markers$has_toxigenic)
+    has_7pet_evidence <- !is.null(isolate_data$category) &&
+      isolate_data$category %in% c("definitive", "probable", "possible")
+    cluster_info <- parse_poppunk_cluster(isolate_data$cluster_assignment)
+    # Two ways to be one criterion short of the GTFCC definition, and they are opposites:
+    reason <- if (has_7pet_evidence && !has_complete_toxigenic) {
+      # the lineage is there, the toxin profile is not.
+      "incomplete_toxin"
+    } else if (has_complete_toxigenic && isTRUE(cluster_info$is_novel) &&
+               isTRUE(markers$has_pandemic_st) &&
+               !.counts_toward_gtfcc(isolate_name, isolate_data, enhanced_results$quality_concerns)) {
+      # the toxin profile & a 7PET-associated sequence type are there, but PopPUNK couldnt place the genome, so the lineage half of the definition is unconfirmed rather than absent.
+      "unresolved_lineage"
+    } else {
+      NA_character_
+    }
+    if (is.na(reason)) next
+    result$isolates <- c(result$isolates, isolate_name)
+    result$reasons  <- c(result$reasons, reason)
+    # name the isolate by the cluster it was actually given, so a report can print
+    # "33816_1_8 (VC1)" or "SA1 (VC1870)" without naming a lineage category.
+    cluster_raw <- trimws(as.character(isolate_data$cluster_assignment))
+    cluster_display <- if (is.na(cluster_raw) || cluster_raw == "") {
+      "no cluster assignment"
+    } else if (grepl("^[0-9]", cluster_raw)) {
+      paste0("VC", cluster_raw)
+    } else {
+      cluster_raw
+    }
+    result$isolate_labels <- c(result$isolate_labels,
+                               paste0(isolate_name, " (", cluster_display, ")"))
+  }
+  result$n <- length(result$isolates)
+  result$n_incomplete_toxin   <- sum(result$reasons == "incomplete_toxin")
+  result$n_unresolved_lineage <- sum(result$reasons == "unresolved_lineage")
+  if (result$n == 0 || is.null(vir_data) || nrow(vir_data) == 0) return(result)
+  vir_name_col <- .find_isolate_name_column(vir_data)
+  ctxA_col <- .find_col_by_key(vir_data, "CTXA")
+  ctxB_col <- .find_col_by_key(vir_data, "CTXB")
+  if (is.null(vir_name_col) || is.null(ctxA_col) || is.null(ctxB_col)) return(result)
+  # only the incomplete-toxin isolates get a profile description - the unresolved-lineage ones carry both genes in full by definition.
+  profiled <- result$isolates[result$reasons == "incomplete_toxin"]
+  if (length(profiled) == 0) return(result)
+  idx <- match(toupper(trimws(profiled)),
+               toupper(trimws(as.character(vir_data[[vir_name_col]]))))
+  ctxA_state <- .ctx_gene_state(vir_data[[ctxA_col]][idx])
+  ctxB_state <- .ctx_gene_state(vir_data[[ctxB_col]][idx])
+  # an unmatched isolate contributes nothing rather than being described as carrying neither gene.
+  matched <- !is.na(idx)
+  result$has_ctx_detail <- sum(matched) == length(profiled) && length(profiled) > 0
+  if (any(matched)) {
+    profiles <- as.data.frame(table(ctxA = ctxA_state[matched], ctxB = ctxB_state[matched]),
+                              stringsAsFactors = FALSE)
+    names(profiles)[names(profiles) == "Freq"] <- "n"
+    profiles <- profiles[profiles$n > 0, c("ctxA", "ctxB", "n"), drop = FALSE]
+    # ordered by how much toxin gene was actually detected (full = 2, partial = 1), commonest first within a tier, so the isolates closest to a complete profile lead the description rather than whichever group is just the biggest.
+    detected_score <- function(state) ifelse(state == "full", 2L, ifelse(state == "partial", 1L, 0L))
+    evidence <- detected_score(profiles$ctxA) + detected_score(profiles$ctxB)
+    profiles <- profiles[order(-evidence, -profiles$n, profiles$ctxA, profiles$ctxB), , drop = FALSE]
+    rownames(profiles) <- NULL
+    result$ctx_profiles <- profiles
+  }
+  result
+}
+
+
+# classify a Pathogenwatch virulence gene call into full / partial / absent. Incomplete is what Pathogenwatch writes for a gene thats detected but not intact, & the aliases cover other spellings so an upstream wording change only degrades to absent as a last resort.
+.ctx_gene_state <- function(x) {
+  value <- toupper(trimws(as.character(x)))
+  ifelse(is.na(value) | value == "", "absent",
+    ifelse(value == "PRESENT", "full",
+      ifelse(value %in% c("INCOMPLETE", "PARTIAL", "FRAGMENT", "FRAGMENTED", "TRUNCATED"),
+             "partial", "absent")))
+}
+
+
+# describe the toxin-gene profiles of the potential isolates of concern in plain prose, e.g. 1 carries ctxB in full with ctxA incomplete, and 2 carry neither toxin gene. returns "" when theres nothing to describe. set latex = TRUE for the PDF reports, where gene names need \textit{} rather than markdown asterisks.
+describe_ctx_profiles <- function(ctx_profiles, latex = FALSE, include_counts = TRUE) {
+  if (is.null(ctx_profiles) || nrow(ctx_profiles) == 0) return("")
+  gene <- function(name) if (latex) paste0("\\textit{", name, "}") else paste0("*", name, "*")
+  phrase_for <- function(a_state, b_state, n) {
+    verb <- if (n == 1) "carries" else "carry"
+    states <- c(ctxA = a_state, ctxB = b_state)
+    full_genes    <- names(states)[states == "full"]
+    partial_genes <- names(states)[states == "partial"]
+    absent_genes  <- names(states)[states == "absent"]
+    detail <- if (length(full_genes) == 2) {
+      # cant arise for this isolate set (both genes intact meets the GTFCC definition), but handled rather than falling through.
+      paste0("both ", gene("ctxA"), " and ", gene("ctxB"), " in full")
+    } else if (length(full_genes) == 1 && length(partial_genes) == 1) {
+      paste0(gene(full_genes), " in full with ", gene(partial_genes), " incomplete")
+    } else if (length(full_genes) == 1) {
+      paste0(gene(full_genes), " in full with ", gene(absent_genes), " not detected")
+    } else if (length(partial_genes) == 2) {
+      paste0("both ", gene("ctxA"), " and ", gene("ctxB"), " in incomplete form")
+    } else if (length(partial_genes) == 1) {
+      paste0("an incomplete ", gene(partial_genes), " with ", gene(absent_genes), " not detected")
+    } else {
+      "neither toxin gene"
+    }
+    if (include_counts) paste0(n, " ", verb, " ", detail) else paste0(verb, " ", detail)
+  }
+  parts <- vapply(seq_len(nrow(ctx_profiles)), function(i) {
+    phrase_for(ctx_profiles$ctxA[i], ctx_profiles$ctxB[i], ctx_profiles$n[i])
+  }, character(1))
+  if (length(parts) == 1) return(parts)
+  if (length(parts) == 2) return(paste(parts, collapse = ", and "))
+  paste0(paste(head(parts, -1), collapse = ", "), ", and ", tail(parts, 1))
+}
+
+
+# the full what was actually found sentence for a set of potential isolates of concern, ready to drop into either a markdown paragraph or a LaTeX banner. returns "" when the virulence table couldnt resolve every isolate, so no report describes profiles it only partly knows.
+ctx_profile_sentence <- function(potential_concern, latex = FALSE) {
+  if (is.null(potential_concern) || !isTRUE(potential_concern$has_ctx_detail)) return("")
+  n_profiled <- potential_concern$n_incomplete_toxin
+  if (is.null(n_profiled) || n_profiled == 0) return("")
+  # when the set also holds unresolved-lineage isolates (which carry a complete profile), Of these would over-claim - only the incomplete-toxin ones are being described.
+  mixed <- n_profiled < potential_concern$n
+  if (n_profiled == 1) {
+    detail <- describe_ctx_profiles(potential_concern$ctx_profiles, latex = latex,
+                                    include_counts = FALSE)
+    if (!nzchar(detail)) return("")
+    return(if (mixed) paste0("The isolate with an incomplete toxin profile ", detail, ". ")
+           else paste0("It ", detail, ". "))
+  }
+  detail <- describe_ctx_profiles(potential_concern$ctx_profiles, latex = latex)
+  if (!nzchar(detail)) return("")
+  if (mixed) paste0("Of the ", n_profiled, " with an incomplete toxin profile, ", detail, ". ")
+  else paste0("Of these, ", detail, ". ")
+}
+
+
+# which GTFCC criterion couldnt be confirmed, phrased for whichever sub-cases are actually present. a dataset w/ only the far commoner incomplete-toxin case keeps its specific wording; the general wording only shows up when both kinds are there.
+.potential_concern_criterion_phrase <- function(potential_concern, latex = FALSE) {
+  ital <- function(x) if (latex) paste0("\\textit{", x, "}") else paste0("*", x, "*")
+  n <- potential_concern$n
+  n_toxin     <- potential_concern$n_incomplete_toxin
+  n_unresolved <- potential_concern$n_unresolved_lineage
+  toxin_phrase <- function(count) {
+    paste0(if (count == 1) "belongs" else "belong", " to the 7PET pandemic lineage but ",
+           if (count == 1) "does not carry" else "do not carry",
+           " complete cholera toxin genes (", ital("ctxA"), " and ", ital("ctxB"), ")")
+  }
+  unresolved_phrase <- function(count) {
+    paste0(if (count == 1) "carries" else "carry",
+           " complete cholera toxin genes (", ital("ctxA"), " and ", ital("ctxB"),
+           ") and a 7PET-associated sequence type, but ", if (count == 1) "could" else "could",
+           " not be assigned to a known PopPUNK lineage")
+  }
+  if (n_unresolved == 0) return(toxin_phrase(n))
+  if (n_toxin == 0)      return(unresolved_phrase(n))
+  paste0("may meet the GTFCC definition for cholera but could not be confirmed against it: ",
+         n_toxin, " ", toxin_phrase(n_toxin), ", and ", n_unresolved, " ", unresolved_phrase(n_unresolved))
+}
+
+
+# why these isolates shouldnt be read as negatives - which depends on WHICH criterion couldnt be confirmed. saying an incomplete toxin profile may reflect a detection gap about an isolate carrying both toxin genes in full would be nonsense.
+.potential_concern_rationale <- function(potential_concern) {
+  n_toxin      <- potential_concern$n_incomplete_toxin
+  n_unresolved <- potential_concern$n_unresolved_lineage
+  toxin_reason <- paste0("an incomplete toxin profile may simply reflect an assembly or detection ",
+                         "gap, and membership of the 7PET lineage is itself the strongest indicator ",
+                         "of epidemic potential in this analysis.")
+  unresolved_reason <- paste0("the cholera toxin genes and a 7PET-associated sequence type are both ",
+                              "present, and it is only the PopPUNK lineage assignment that is ",
+                              "unresolved - which a novel cluster assignment does not settle either ",
+                              "way.")
+  if (n_unresolved == 0) return(toxin_reason)
+  if (n_toxin == 0)      return(unresolved_reason)
+  paste0("in each case only one of the two GTFCC criteria is unconfirmed, and the evidence that is ",
+         "present points towards the pandemic lineage rather than away from it.")
+}
+
+
+# the orange potential isolates of concern banner for the 2 PDF reports, returned as a complete tcolorbox so both emit an identical banner from identical numbers. takes the whole summarise_potential_isolates_of_concern() result so the per-gene profiles travel w/ the count. returns "" when theres nothing to report.
+potential_concern_banner_latex <- function(potential_concern, isolate_count,
+                                           include_ctx_detail = TRUE) {
+  if (is.null(potential_concern)) return("")
+  n_potential <- potential_concern$n
+  if (is.null(n_potential) || is.na(n_potential) || n_potential < 1) return("")
+  pct <- .format_pct(n_potential, isolate_count)
+  paste0(
+    "\\begin{tcolorbox}[colback=orange!10,colframe=orange!50!black,",
+    "title={POTENTIAL ISOLATES OF CONCERN - FURTHER INVESTIGATION NEEDED}]\n",
+    "\\textbf{Potential ", if (n_potential == 1) "isolate" else "isolates", " of concern detected - ",
+    n_potential, " of ", isolate_count, " ", if (isolate_count == 1) "isolate" else "isolates",
+    " meeting quality thresholds", if (!is.na(pct)) paste0(" (", pct, "\\%)") else "", " ",
+    .potential_concern_criterion_phrase(potential_concern, latex = TRUE), ".}\n\n",
+    "\\textit{",
+    # the per-gene profile is optional - the Level 3 report carries it in its Implications of Findings section, so repeating it in the banner would say the same thing twice. the Executive Summary has no such section & keeps it here.
+    if (isTRUE(include_ctx_detail)) ctx_profile_sentence(potential_concern, latex = TRUE) else "",
+    if (n_potential == 1) {
+      paste0("This isolate does not fully meet the GTFCC definition for cholera and therefore is ",
+             "not included in the total number of isolates meeting the GTFCC definition. Further ",
+             "investigation of this isolate is recommended before its GTFCC status can be confirmed.")
+    } else {
+      paste0("These isolates do not fully meet the GTFCC definition for cholera and therefore are ",
+             "not included in the total number of isolates meeting the GTFCC definition. Further ",
+             "investigation of these isolates is recommended before their GTFCC status can be ",
+             "confirmed.")
+    },
+    "}\n",
+    "\\end{tcolorbox}\n\n"
+  )
+}
+
+
+# ISOLATES OF INTEREST
+#
+# toxigenic isolates of an epidemic serogroup (O1 or O139) that confidently do NOT belong to the 7PET pandemic lineage. they fail the GTFCC definition on lineage alone, so they sit outside the GTFCC count & outside the potential isolates of concern flag, which is the mirror-image case. worth naming because toxigenic non-7PET O1/O139 isolates do cause sporadic cases & localised outbreaks.
+#
+# required of every isolate:
+#   * a complete toxin profile (ctxA + ctxB), from supporting_markers$has_toxigenic
+#   * a predicted serogroup of O1 or O139, resolved from the typing table (has_epidemic_serogroup cant be used - it doesnt say WHICH of the 2, & the report names it)
+#   * not already counted toward the GTFCC total (see .counts_toward_gtfcc), so nothing gets double-reported
+#
+# and then one of 2 lineage situations:
+#
+#   KNOWN cluster - a clean, non-VC1 PopPUNK cluster, category non_7pet. the cluster string gets re-parsed rather than trusting the category, because a MERGED non-1 cluster like 9_12 is also categorised non_7pet while its assignment is uncertain.
+#
+#   NOVEL cluster (VC1870) - PopPUNK couldnt place the genome, so non-7PET cant be asserted from the cluster. only admitted when the isolate has NO 7PET-associated sequence type (ST69/ST515): without a pandemic ST its a candidate non-7PET toxigenic lineage, w/ one its far more likely a 7PET genome PopPUNK failed to place.
+summarise_isolates_of_interest <- function(enhanced_results, typing_data = NULL) {
+  result <- list(n = 0, isolates = character(0), isolate_labels = character(0),
+                 clusters = character(0), serogroups = character(0),
+                 cluster_types = character(0), n_known = 0, n_novel = 0)
+  if (is.null(enhanced_results) || is.null(enhanced_results$detailed_results) ||
+      length(enhanced_results$detailed_results) == 0 || is.null(typing_data) ||
+      nrow(typing_data) == 0) {
+    return(result)
+  }
+  serogroup_col <- find_serogroup_column(typing_data)
+  name_col <- .find_isolate_name_column(typing_data)
+  # without a serogroup call there is no way to make this claim, so make none.
+  if (is.null(serogroup_col) || is.null(name_col)) return(result)
+  typing_names <- toupper(trimws(as.character(typing_data[[name_col]])))
+  for (isolate_name in names(enhanced_results$detailed_results)) {
+    isolate_data <- enhanced_results$detailed_results[[isolate_name]]
+    markers <- isolate_data$supporting_markers
+    if (!isTRUE(markers$has_toxigenic)) next
+    # never claim an isolate the report has already counted as meeting the GTFCC definition.
+    if (.counts_toward_gtfcc(isolate_name, isolate_data, enhanced_results$quality_concerns)) next
+    cluster_info <- parse_poppunk_cluster(isolate_data$cluster_assignment)
+    if (is.na(cluster_info$primary_cluster)) next
+    cluster_type <- if (isTRUE(cluster_info$is_novel)) {
+      # a novel cluster says nothing about 7PET on its own, & a 7PET-associated ST would point the other way, so those are left to the lineage assessment.
+      if (isTRUE(markers$has_pandemic_st)) next
+      "novel"
+    } else {
+      # a merged cluster CONTAINING 1 is a probable-7PET case & belongs to the lineage assessment, but a merged cluster of non-1 clusters (e.g. 9_12) is still a confident call that the genome is outside 7PET, so it qualifies here.
+      if (identical(cluster_info$primary_cluster, "1")) next
+      if (!identical(isolate_data$category, "non_7pet")) next
+      "known"
+    }
+    row <- match(toupper(trimws(isolate_name)), typing_names)
+    if (is.na(row)) next
+    serogroup <- .epidemic_serogroup_of(typing_data[[serogroup_col]][row])
+    if (is.na(serogroup)) next
+    # display the cluster as written, so a merged assignment stays visible as 9_12 rather than being reduced to its primary cluster.
+    cluster_raw <- trimws(as.character(isolate_data$cluster_assignment))
+    cluster_display <- if (grepl("^[0-9]", cluster_raw)) paste0("VC", cluster_raw) else cluster_raw
+    result$isolates       <- c(result$isolates, isolate_name)
+    result$isolate_labels <- c(result$isolate_labels,
+                               paste0(isolate_name, " (", cluster_display, ", ", serogroup, ")"))
+    result$clusters       <- c(result$clusters, cluster_display)
+    result$serogroups     <- c(result$serogroups, serogroup)
+    result$cluster_types  <- c(result$cluster_types, cluster_type)
+  }
+  result$n       <- length(result$isolates)
+  result$n_known <- sum(result$cluster_types == "known")
+  result$n_novel <- sum(result$cluster_types == "novel")
+  result
+}
+
+
+# does this isolate count toward the GTFCC total? mirrors the inclusion rule the reports apply when they build that count, so anything already reported there never also shows up as an isolate of interest. the rule is toxin genes plus a definitive or probable lineage category. quality_concerns is kept in the signature for callers that pass it, but is unused.
+.counts_toward_gtfcc <- function(isolate_name, isolate_data, quality_concerns = NULL) {
+  if (!isTRUE(isolate_data$supporting_markers$has_toxigenic)) return(FALSE)
+  isolate_data$category %in% c("definitive", "probable")
+}
+
+
+# serogroup O1, serogroup O139 or serogroups O1 and O139, depending whats actually in the set - the reports name the serogroup rather than saying an epidemic serogroup.
+.serogroup_phrase <- function(serogroups, with_noun = TRUE) {
+  present <- intersect(c("O1", "O139"), unique(serogroups))
+  if (length(present) == 0) return("")
+  noun <- if (!with_noun) "" else if (length(present) == 1) "serogroup " else "serogroups "
+  paste0(noun, paste(present, collapse = " and "))
+}
+
+
+# the distinct PopPUNK clusters involved, e.g. "VC13 and VC49", truncated on long lists.
+.cluster_phrase <- function(clusters, max_shown = 4) {
+  distinct <- unique(clusters)
+  numeric_key <- suppressWarnings(as.numeric(sub("^VC", "", distinct)))
+  distinct <- distinct[order(is.na(numeric_key), numeric_key, distinct)]
+  if (length(distinct) == 0) return("")
+  if (length(distinct) > max_shown) {
+    remaining <- length(distinct) - max_shown
+    return(paste0(paste(head(distinct, max_shown), collapse = ", "), " and ", remaining,
+                  if (remaining == 1) " further cluster" else " further clusters"))
+  }
+  if (length(distinct) == 1) return(distinct)
+  if (length(distinct) == 2) return(paste(distinct, collapse = " and "))
+  paste0(paste(head(distinct, -1), collapse = ", "), " and ", tail(distinct, 1))
+}
+
+
+# escape LaTeX special characters in a DATA value before it goes into one of the banner functions. the banners emit raw LaTeX which pandoc passes straight through, so anything interpolated has to be escaped here - a merged cluster like 9_12 otherwise hits LaTeX as a subscript outside math mode & kills the whole PDF.
+.latex_escape <- function(x) {
+  x <- gsub("\\\\", "\\\\textbackslash{}", x)
+  x <- gsub("([&%$#_{}])", "\\\\\\1", x)
+  x <- gsub("~", "\\\\textasciitilde{}", x)
+  gsub("\\^", "\\\\textasciicircum{}", x)
+}
+
+
+# RESIDUAL ISOLATES - everything left once the 3 flags have taken their isolates.
+#
+# counted from the assessments own results rather than by subtracting the flag totals, so the no. cant drift if a flags rule changes. also counts how many still carry a complete toxin profile - those are toxigenic non-7PET isolates of no epidemic serogroup, & little or no evidence on its own would hide the one fact about them a reader would want.
+summarise_residual_isolates <- function(enhanced_results, flagged_isolates = character(0)) {
+  result <- list(n = 0, n_toxigenic = 0, isolates = character(0))
+  if (is.null(enhanced_results) || is.null(enhanced_results$detailed_results) ||
+      length(enhanced_results$detailed_results) == 0) {
+    return(result)
+  }
+  flagged <- toupper(trimws(as.character(flagged_isolates)))
+  for (isolate_name in names(enhanced_results$detailed_results)) {
+    if (toupper(trimws(isolate_name)) %in% flagged) next
+    isolate_data <- enhanced_results$detailed_results[[isolate_name]]
+    result$isolates <- c(result$isolates, isolate_name)
+    if (isTRUE(isolate_data$supporting_markers$has_toxigenic)) {
+      result$n_toxigenic <- result$n_toxigenic + 1
+    }
+  }
+  result$n <- length(result$isolates)
+  result
+}
+
+
+# the green no epidemic/pandemic potential banner - last in the sequence, so a reader sees red, orange, yellow & then whats left. only meaningful when something else WAS flagged: w/ nothing flagged theres no remainder & the all-clear banner already says so. returns "" in that case.
+residual_isolates_banner_latex <- function(residual, isolate_count, something_else_flagged = TRUE) {
+  if (is.null(residual) || is.null(residual$n) || residual$n < 1) return("")
+  if (!isTRUE(something_else_flagged)) return("")
+  pct <- .format_pct(residual$n, isolate_count)
+  n <- residual$n
+  paste0(
+    "\\begin{tcolorbox}[colback=green!10,colframe=green!50!black,",
+    "title={ISOLATES WITH NO EPIDEMIC/PANDEMIC POTENTIAL}]\n",
+    "\\textbf{The remaining ", n, " of ", isolate_count, " ",
+    if (isolate_count == 1) "isolate" else "isolates", " meeting quality thresholds",
+    if (!is.na(pct)) paste0(" (", pct, "\\%)") else "",
+    " show little or no evidence of epidemic or pandemic potential.}\n",
+    if (residual$n_toxigenic > 0) {
+      paste0("\n\\textit{Note that ", residual$n_toxigenic, " of ", if (n == 1) "these" else "these",
+             " ", if (residual$n_toxigenic == 1) "carries" else "carry",
+             " both cholera toxin genes (\\textit{ctxA} and \\textit{ctxB}) but ",
+             if (residual$n_toxigenic == 1) "shows" else "show",
+             " no other evidence of the 7PET pandemic lineage.}\n")
+    } else "",
+    "\\end{tcolorbox}\n\n"
+  )
+}
+
+
+# THE EXECUTIVE SUMMARYS SINGLE ASSESSMENT BANNER
+#
+# the Level 3 report gives each isolate category its own banner, which is fine when the banners are a whole section. the Executive Summary has one page for everything, where 4 boxes would spend a quarter of it on 4 numbers - so it carries ONE box, coloured & headed by the highest-priority category present, w/ every other category on a single Also detected line beneath.
+#
+# colour ladder: red (meets the GTFCC definition) -> orange (potential concern) -> yellow (interest) -> green (nothing but residual). deliberately NOT folded any further - a dataset whose only finding is a toxigenic non-7PET O1 isolate gets a yellow box, not a green one, because green is the fastest-read all-clear on the page & has to keep meaning nothing here to act on.
+executive_assessment_banner_latex <- function(n_gtfcc, potential_concern, isolates_of_interest,
+                                              n_residual, isolate_count,
+                                              data_quality_acceptable = TRUE,
+                                              quality_data_available = TRUE,
+                                              assembly_quality_score = NA) {
+  box <- function(back, frame, title, body, also = "") {
+    paste0("\\begin{tcolorbox}[colback=", back, ",colframe=", frame, ",title={", title, "}]\n",
+           "\\textbf{", body, "}\n",
+           if (nzchar(also)) paste0("\n\\textit{", also, "}\n") else "",
+           "\\end{tcolorbox}\n\n")
+  }
+  if (!isTRUE(quality_data_available)) {
+    return(box("orange!10", "orange!50!black",
+               "ASSESSMENT NOT PERFORMED - ASSEMBLY STATISTICS NOT SUPPLIED",
+               paste0("Genome quality could not be assessed, so no public health assessment was ",
+                      "performed. No conclusion about the GTFCC status of these isolates should be ",
+                      "drawn from this report.")))
+  }
+  if (!isTRUE(data_quality_acceptable)) {
+    return(box("orange!10", "orange!50!black", "ASSESSMENT INCONCLUSIVE - DATA QUALITY CONCERNS",
+               paste0("Results inconclusive due to data quality concerns (score: ",
+                      assembly_quality_score, "/3.0, threshold $\\geq$ 1.5).")))
+  }
+  n_potential <- if (!is.null(potential_concern)) potential_concern$n else 0
+  n_interest  <- if (!is.null(isolates_of_interest)) isolates_of_interest$n else 0
+  pct <- function(n) {
+    p <- .format_pct(n, isolate_count)
+    if (is.na(p)) "" else paste0(" (", p, "\\%)")
+  }
+  of_total <- function(n) paste0(n, " of ", isolate_count, " ",
+                                 if (isolate_count == 1) "isolate" else "isolates",
+                                 " meeting quality thresholds", pct(n))
+  # every category EXCEPT the one already in the headline, so nothing is stated twice..
+  also_line <- function(exclude) {
+    items <- c(
+      if (!("gtfcc" %in% exclude) && n_gtfcc > 0)
+        paste0(n_gtfcc, " meeting the GTFCC definition"),
+      if (!("potential" %in% exclude) && n_potential > 0)
+        paste0(n_potential, " potential ", if (n_potential == 1) "isolate" else "isolates",
+               " of concern (7PET lineage, incomplete toxin genes)"),
+      if (!("interest" %in% exclude) && n_interest > 0)
+        paste0(n_interest, " ", if (n_interest == 1) "isolate" else "isolates",
+               " of interest (toxigenic ", .serogroup_phrase(isolates_of_interest$serogroups,
+                                                             with_noun = FALSE), ", not 7PET)"),
+      if (!("residual" %in% exclude) && n_residual > 0)
+        paste0(n_residual, " with no epidemic/pandemic potential")
+    )
+    if (length(items) == 0) return("")
+    paste0("Also detected: ", paste(items, collapse = "; "), ".")
+  }
+  if (n_gtfcc > 0) {
+    box("red!10", "red!50!black",
+        paste0(toupper(if (n_gtfcc == 1) "ISOLATE" else "ISOLATES"), " OF PUBLIC HEALTH CONCERN"),
+        paste0(if (n_gtfcc == 1) "Isolate" else "Isolates", " of concern detected - ", of_total(n_gtfcc),
+               " ", if (n_gtfcc == 1) "meets" else "meet", " the GTFCC definition for cholera."),
+        also_line("gtfcc"))
+  } else if (n_potential > 0) {
+    box("orange!10", "orange!50!black", "POTENTIAL ISOLATES OF CONCERN - FURTHER INVESTIGATION NEEDED",
+        paste0("No isolates meet the GTFCC definition for cholera. ", of_total(n_potential), " ",
+               if (n_potential == 1) "belongs" else "belong",
+               " to the 7PET pandemic lineage but ",
+               if (n_potential == 1) "does not carry" else "do not carry",
+               " complete cholera toxin genes - further investigation is recommended before ",
+               if (n_potential == 1) "its" else "their", " GTFCC status can be confirmed."),
+        also_line("potential"))
+  } else if (n_interest > 0) {
+    box("yellow!15", "yellow!60!black", "ISOLATES OF INTEREST",
+        paste0("No isolates of epidemic/pandemic potential were detected. ", of_total(n_interest),
+               " ", if (n_interest == 1) "is a toxigenic " else "are toxigenic ",
+               .serogroup_phrase(isolates_of_interest$serogroups),
+               if (n_interest == 1) " isolate" else " isolates",
+               " that ", if (n_interest == 1) "is" else "are",
+               " not 7PET - capable of sporadic cases and localised outbreaks, not epidemic cholera."),
+        also_line("interest"))
+  } else {
+    box("green!10", "green!50!black", "NO ISOLATES OF PUBLIC HEALTH CONCERN",
+        paste0("No isolates of epidemic/pandemic potential detected - none of the ", isolate_count,
+               " ", if (isolate_count == 1) "isolate" else "isolates",
+               " meeting quality thresholds ", if (isolate_count == 1) "meets" else "meet",
+               " the GTFCC definition for cholera."),
+        "")
+  }
+}
+
+
+# the yellow isolates of interest banner for the PDF reports. third in the severity sequence: red (meets the GTFCC definition), orange (7PET but incomplete toxin profile), yellow (toxigenic epidemic serogroup but confidently not 7PET).
+isolates_of_interest_banner_latex <- function(interest, isolate_count) {
+  if (is.null(interest) || is.null(interest$n) || interest$n < 1) return("")
+  n <- interest$n
+  pct <- .format_pct(n, isolate_count)
+  # every interpolated value gets escaped - this is raw LaTeX, so a merged cluster like 9_12 would otherwise reach the engine as a subscript & abort the whole render.
+  serogroup_text <- .latex_escape(.serogroup_phrase(interest$serogroups))
+  serogroup_bare <- .latex_escape(.serogroup_phrase(interest$serogroups, with_noun = FALSE))
+  cluster_text   <- .latex_escape(.cluster_phrase(interest$clusters))
+  paste0(
+    "\\begin{tcolorbox}[colback=yellow!15,colframe=yellow!60!black,",
+    "title={ISOLATES OF INTEREST}]\n",
+    "\\textbf{", if (n == 1) "Isolate" else "Isolates", " of interest detected - ",
+    n, " of ", isolate_count, " ", if (isolate_count == 1) "isolate" else "isolates",
+    " meeting quality thresholds", if (!is.na(pct)) paste0(" (", pct, "\\%)") else "", " ",
+    if (n == 1) {
+      paste0("is a toxigenic \\textit{V. cholerae} isolate of ", serogroup_text)
+    } else {
+      paste0("are toxigenic \\textit{V. cholerae} isolates of ", serogroup_text)
+    },
+    # not assigned to the 7PET lineage rather than non-7PET, because a novel-cluster isolate hasnt been placed anywhere - calling it non-7PET would claim more than PopPUNK has established.
+    " that ", if (n == 1) "has" else "have", " not been assigned to the 7PET lineage (PopPUNK ",
+    if (length(unique(interest$clusters)) == 1) "cluster " else "clusters ",
+    cluster_text, ").}\n\n",
+    "\\textit{",
+    if (n == 1) "It carries" else "They carry", " both cholera toxin genes but ",
+    if (n == 1) "is" else "are", " not assigned to 7PET, so ",
+    if (n == 1) "it falls" else "they fall",
+    " outside the GTFCC definition for cholera and ", if (n == 1) "is" else "are",
+    " not expected to cause epidemic cholera. Toxigenic non-7PET ",
+    serogroup_bare,
+    " isolates can nonetheless cause sporadic cases and localised outbreaks.}\n",
+    "\\end{tcolorbox}\n\n"
+  )
+}
+
+
+# spell out which PopPUNK situation each isolate of interest is in - a known non-VC1 cluster (a settled non-7PET call) or a novel cluster (an unplaced genome). always ends w/ a trailing space so it drops straight into the paragraph.
+.interest_lineage_sentence <- function(interest) {
+  known_clusters <- unique(interest$clusters[interest$cluster_types == "known"])
+  novel_clusters <- unique(interest$clusters[interest$cluster_types == "novel"])
+  n_known <- interest$n_known
+  n_novel <- interest$n_novel
+  # a single isolate reads as "It belongs to ..." rather than the stilted "Of these, 1 belongs ...".
+  single <- (n_known + n_novel) == 1
+  known_part <- if (n_known > 0) {
+    paste0(if (single) "It belongs" else paste0(n_known, if (n_known == 1) " belongs" else " belong"),
+           if (length(known_clusters) == 1) " to a non-7PET PopPUNK cluster (" else " to non-7PET PopPUNK clusters (",
+           .cluster_phrase(known_clusters), ")")
+  } else NULL
+  novel_part <- if (n_novel > 0) {
+    paste0(if (single) "It is" else paste0(n_novel, if (n_novel == 1) " is" else " are"),
+           if (length(novel_clusters) == 1) " assigned to the novel PopPUNK cluster " else " assigned to novel PopPUNK clusters ",
+           .cluster_phrase(novel_clusters))
+  } else NULL
+  parts <- c(known_part, novel_part)
+  if (length(parts) == 0) return("")
+  if (single) return(paste0(parts[1], ". "))
+  paste0("Of these, ", paste(parts, collapse = " and "), ". ")
+}
+
+
+# the matching Isolates of Interest paragraph for an Implications of Findings section, in markdown (Level 2) or LaTeX (Level 3) from one source, same as potential_concern_paragraph().
+isolates_of_interest_paragraph <- function(interest, total_isolates, latex = FALSE) {
+  if (is.null(interest) || is.null(interest$n) || interest$n < 1) return("")
+  n <- interest$n
+  bold <- function(x) if (latex) paste0("\\textbf{", x, "}") else paste0("**", x, "**")
+  ital <- function(x) if (latex) paste0("\\textit{", x, "}") else paste0("*", x, "*")
+  pct_sign <- if (latex) "\\%" else "%"
+  pct <- .format_pct(n, total_isolates)
+  paragraph <- paste0(
+    bold("Isolates of Interest:"), " ",
+    n, " of ", total_isolates, " isolates",
+    if (!is.na(pct)) paste0(" (", pct, pct_sign, ")") else "", " ",
+    if (n == 1) "carries" else "carry", " both cholera toxin genes (", ital("ctxA"), " and ",
+    ital("ctxB"), ") and ", if (n == 1) "is" else "are", " predicted to be ",
+    .serogroup_phrase(interest$serogroups), ", but ", if (n == 1) "has" else "have",
+    " not been assigned to the 7PET lineage. ",
+    # the 2 lineage situations read very differently so theyre spelled out separately - a known non-VC1 cluster is a settled call, a novel cluster is an unplaced genome.
+    .interest_lineage_sentence(interest),
+    if (n == 1) "It therefore does" else "They therefore do",
+    " not meet the GTFCC definition for cholera, which requires the 7PET pandemic lineage, and ",
+    if (n == 1) "is" else "are", " not included in the count above. These lineages are not ",
+    "associated with epidemic cholera, but toxigenic non-7PET ",
+    .serogroup_phrase(interest$serogroups, with_noun = FALSE),
+    " isolates are capable of causing sporadic cases and localised outbreaks.",
+    if (interest$n_novel > 0) {
+      paste0(" Note that a novel PopPUNK cluster assignment is not in itself evidence of a non-7PET ",
+             "lineage - it means the genome did not match any lineage in the PopPUNK database. ",
+             if (interest$n_novel == 1) "This isolate carries" else "These isolates carry",
+             " no 7PET-associated sequence type (ST69/ST515), but ",
+             if (interest$n_novel == 1) "its" else "their",
+             " placement should be confirmed against the phylogenetic tree.")
+    } else ""
+  )
+  labels <- interest$isolate_labels
+  if (length(labels) > 0) {
+    paragraph <- if (length(labels) > 5) {
+      paste0(paragraph, " Isolates: ", paste(head(labels, 5), collapse = "; "), " and ",
+             length(labels) - 5, " other ",
+             if (length(labels) - 5 == 1) "isolate" else "isolates", ".")
+    } else {
+      paste0(paragraph, " Isolates: ", paste(labels, collapse = "; "), ".")
+    }
+  }
+  paragraph
+}
+
+
+# percentages in the implications paragraphs always go to 1 decimal place, so a whole value reads 3.0% next to 35.8% rather than a bare 3%.
+.format_pct <- function(count, total) {
+  if (is.null(total) || is.na(total) || total <= 0) return(NA_character_)
+  sprintf("%.1f", round(count / total * 100, 1))
+}
+
+
+# the closing Isolates that Do Not Meet the GTFCC Definition paragraph. its job is the arithmetic - every quality-passing isolate outside the GTFCC count has to be accounted for. isolates already described in full above get summarised in one clause & cross-referenced rather than restated category by category, so only the categories that appear nowhere else are spelled out.
+non_qualifying_paragraph <- function(lineage_only, toxigenic_only, unassignable, no_evidence,
+                                     total_isolates, potential_concern = NULL,
+                                     isolates_of_interest = NULL, latex = FALSE,
+                                     heading = "Isolates that Do Not Meet the GTFCC Definition:",
+                                     see_other_reports = FALSE) {
+  total <- lineage_only + toxigenic_only + unassignable + no_evidence
+  if (total < 1) return("")
+  bold <- function(x) if (latex) paste0("\\textbf{", x, "}") else paste0("**", x, "**")
+  ital <- function(x) if (latex) paste0("\\textit{", x, "}") else paste0("*", x, "*")
+  pct_sign <- if (latex) "\\%" else "%"
+  pct_of <- function(n) {
+    p <- .format_pct(n, total_isolates)
+    if (is.na(p)) "" else paste0(" (", p, pct_sign, ")")
+  }
+  isolates_word <- function(n) if (n == 1) "isolate" else "isolates"
+  n_pc  <- if (!is.null(potential_concern)) potential_concern$n else 0
+  n_ioi <- if (!is.null(isolates_of_interest)) isolates_of_interest$n else 0
+  # what is left in each category once the isolates described above are taken out of it.
+  rem_lineage <- max(0, lineage_only -
+                       (if (!is.null(potential_concern)) potential_concern$n_incomplete_toxin else 0))
+  rem_toxigenic <- max(0, toxigenic_only -
+                         (if (!is.null(isolates_of_interest)) isolates_of_interest$n_known else 0))
+  rem_unassignable <- max(0, unassignable -
+                            (if (!is.null(isolates_of_interest)) isolates_of_interest$n_novel else 0) -
+                            (if (!is.null(potential_concern)) potential_concern$n_unresolved_lineage else 0))
+  # toxigenic non-7PET isolates of no epidemic serogroup get folded into the little or no evidence group rather than given their own clause, since they carry no 7PET evidence beyond the toxin genes - but the toxin genes get named in a trailing note, because thats the one fact about them a reader would otherwise never see.
+  residual <- rem_toxigenic + no_evidence
+  parts <- c(
+    if (rem_lineage > 0) paste0(rem_lineage, " ", isolates_word(rem_lineage), pct_of(rem_lineage), " ",
+                                if (rem_lineage == 1) "belongs" else "belong",
+                                " to the 7PET lineage (PopPUNK cluster VC1) but ",
+                                if (rem_lineage == 1) "has" else "have",
+                                " incomplete cholera toxin genes (", ital("ctxAB"), ")"),
+    if (rem_unassignable > 0) paste0(rem_unassignable, " ", isolates_word(rem_unassignable), pct_of(rem_unassignable), " ",
+                                     if (rem_unassignable == 1) "carries" else "carry",
+                                     " complete cholera toxin genes but could not be assigned to a known PopPUNK lineage"),
+    if (residual > 0) paste0(residual, " ", isolates_word(residual), pct_of(residual),
+                             " show little or no evidence which may confirm them as 7PET lineage ",
+                             "cholera as defined under the GTFCC definition for cholera",
+                             if (rem_toxigenic > 0) {
+                               paste0(" - note that ", rem_toxigenic, " of these ",
+                                      if (rem_toxigenic == 1) "carries" else "carry",
+                                      " both cholera toxin genes (", ital("ctxA"), " and ", ital("ctxB"),
+                                      ") but ", if (rem_toxigenic == 1) "shows" else "show",
+                                      " no other evidence of the 7PET pandemic lineage")
+                             } else "")
+  )
+  join <- function(x) {
+    if (length(x) == 0) return("")
+    if (length(x) == 1) return(x)
+    if (length(x) == 2) return(paste(x, collapse = ", and "))
+    paste0(paste(head(x, -1), collapse = ", "), ", and ", tail(x, 1))
+  }
+  above_parts <- c(
+    if (n_pc > 0)  paste0(n_pc, " as potential ", isolates_word(n_pc), " of concern"),
+    if (n_ioi > 0) paste0(n_ioi, " as ", isolates_word(n_ioi), " of interest")
+  )
+  text <- paste0(bold(heading), " ", total, " of ", total_isolates, " ", isolates_word(total_isolates),
+                 " meeting quality thresholds", pct_of(total), " do not meet the criteria outlined in ",
+                 "the GTFCC definition for cholera. ")
+  if (length(above_parts) > 0) {
+    text <- paste0(text, n_pc + n_ioi, " of these ", if (n_pc + n_ioi == 1) "is" else "are",
+                   " detailed above (", paste(above_parts, collapse = "; "), ").",
+                   # w/ one category left, The remaining 25 isolates ... reads better than Of the remainder, 25 isolates ....
+                   if (length(parts) == 1) paste0(" The remaining ", parts, ".")
+                   else if (length(parts) > 1) paste0(" Of the remainder, ", join(parts), ".")
+                   else "")
+  } else {
+    text <- paste0(text, join(parts), ".")
+  }
+  if (see_other_reports) {
+    text <- paste0(text, " (", ital(paste0("See level 1 or level 2 reports for details on individual ",
+                                           isolates_word(total))), ")")
+  }
+  text
+}
+
+
+# the full Potential Isolates of Concern paragraph for an Implications of Findings section, built once here so the Level 2 (markdown) & Level 3 (LaTeX) reports say the same thing in their own markup. returns "" when theres nothing to report. total_isolates is the quality-passing denominator the section works in.
+potential_concern_paragraph <- function(potential_concern, total_isolates, latex = FALSE) {
+  if (is.null(potential_concern) || is.null(potential_concern$n) || potential_concern$n < 1) return("")
+  n <- potential_concern$n
+  bold  <- function(x) if (latex) paste0("\\textbf{", x, "}") else paste0("**", x, "**")
+  ital  <- function(x) if (latex) paste0("\\textit{", x, "}") else paste0("*", x, "*")
+  pct_sign <- if (latex) "\\%" else "%"
+  pct <- .format_pct(n, total_isolates)
+  paragraph <- paste0(
+    bold("Potential Isolates of Concern - Further Investigation Needed:"), " ",
+    n, " of ", total_isolates, " isolates",
+    if (!is.na(pct)) paste0(" (", pct, pct_sign, ")") else "", " ",
+    .potential_concern_criterion_phrase(potential_concern, latex = latex), ". ",
+    ctx_profile_sentence(potential_concern, latex = latex),
+    if (n == 1) {
+      paste0("This isolate therefore does not fully meet the GTFCC definition for cholera and is not ",
+             "included in the count above - but it should not be read as a negative: ",
+             .potential_concern_rationale(potential_concern),
+             " Further investigation of this isolate is recommended before its GTFCC status can be ",
+             "confirmed.")
+    } else {
+      paste0("These isolates therefore do not fully meet the GTFCC definition for cholera and are not ",
+             "included in the count above - but they should not be read as negatives: ",
+             .potential_concern_rationale(potential_concern),
+             " Further investigation of these isolates is recommended before their GTFCC status can ",
+             "be confirmed.")
+    }
+  )
+  # name the isolates so a reader can go find them, truncated on long lists the same way the surrounding implications text does.
+  labels <- potential_concern$isolate_labels
+  if (length(labels) > 0) {
+    paragraph <- if (length(labels) > 5) {
+      paste0(paragraph, " Isolates: ", paste(head(labels, 5), collapse = "; "), " and ",
+             length(labels) - 5, " other ",
+             if (length(labels) - 5 == 1) "isolate" else "isolates", ".")
+    } else {
+      paste0(paragraph, " Isolates: ", paste(labels, collapse = "; "), ".")
+    }
+  }
+  paragraph
+}
+
+
 generate_tabular_summary <- function(values) {
   if (is.null(values$df_metadata)) {
     return(data.frame(Error = "Missing metadata file"))
@@ -1892,6 +3112,7 @@ generate_tabular_summary <- function(values) {
     if (!is.null(typing_id_col)) {
       typing_col_mapping <- list(
         "Lineage" = c("vc", "VC", "lineage", "LINEAGE", "Lineage", "typing/PopPUNK/Lineage"),
+        "Sublineage" = c("GENO7PET SUBLINEAGE", "geno7pet_sublineage", "Geno7PET Sublineage", "typing/Geno7PET/Sublineage", "typing_geno7pet_sublineage", "sublineage", "SUBLINEAGE", "Sublineage"),
         "Serogroup" = c("v_cholerae_serogroup", "V_CHOLERAE_SEROGROUP", "V. CHOLERAE SEROGROUP", "V..CHOLERAE.SEROGROUP", "V CHOLERAE SEROGROUP", "v. cholerae serogroup", "V. Cholerae Serogroup", "v..cholerae.serogroup", "serogroup", "SEROGROUP", "Serogroup", "typing/Vista/Serogroup"),
         "MLST_ST" = c("mlst_st_non_o1_o139_pub_mlst", "MLST_ST", "mlst_st", "ST", "st", "typing/MLST/ST"),
         "Inc_Types" = c("Inc Types", "INC TYPES", "inc_types", "Inc.Types", "typing/PlasmidFinder/Inc Types")
@@ -1907,7 +3128,7 @@ generate_tabular_summary <- function(values) {
       if (length(typing_cols) > 1) {
         typing_df <- values$df_typing[, typing_cols, drop = FALSE]
         colnames(typing_df)[colnames(typing_df) == typing_id_col] <- "Isolate_ID"
-        # re-name columns to standardised names.
+        # rename columns to standardised names.
         for (target_col in names(typing_col_mapping)) {
           source_col <- find_column(typing_df, typing_col_mapping[[target_col]])
           if (!is.null(source_col) && source_col != target_col) {
@@ -1915,6 +3136,12 @@ generate_tabular_summary <- function(values) {
           }
         }
         summary_df <- merge(summary_df, typing_df, by = "Isolate_ID", all.x = TRUE)
+        # Geno7PET only applies within 7PET (PopPUNK cluster 1), so the class gets resolved against the isolates cluster here exactly as it is for the tooltips & popups, rather than left to read as a real sublineage call.
+        if (all(c("Lineage", "Sublineage") %in% names(summary_df))) {
+          sublineage_status <- geno7pet_gate_status(summary_df$Lineage)
+          summary_df$Sublineage[!is.na(sublineage_status) & sublineage_status == "NON_7PET"]  <- GENO7PET_NON_7PET_TEXT
+          summary_df$Sublineage[!is.na(sublineage_status) & sublineage_status == "UNCERTAIN"] <- GENO7PET_UNCERTAIN_TEXT
+        }
       }
     }
   }
@@ -2020,7 +3247,7 @@ generate_tabular_summary <- function(values) {
   }
      # reorder columns into a logical sequence. #
   col_order <- c(
-    "Isolate_ID", "Lineage", "Serogroup", "MLST_ST", "Inc_Types", 
+    "Isolate_ID", "Lineage", "Sublineage", "Serogroup", "MLST_ST", "Inc_Types",
     "Collection_Date", "Country", "Isolation_Source", "Detailed_Source", "Longitude", "Latitude",
     "AMR_Risk_Category", "AMR_Phenotype", "Doxycycline", "Azithromycin", "Ciprofloxacin", "Tetracycline",
     "ctxA", "ctxB", "TCP_cluster", 
@@ -2038,7 +3265,7 @@ generate_tabular_summary <- function(values) {
 }
 
 
-# function to detect what level of precision the users date input has - needed for sample timeline in technical report - this returns: "day" (full date), "month" (month + year), or "year" (year only).
+# function to detect what level of precision the users date input has - needed for sample timeline in level 1 report - this returns: "day" (full date), "month" (month + year), or "year" (year only).
 detect_date_precision <- function(date_value) {
   value <- as.character(date_value)
   if (is.na(value) || trimws(value) == "") {
@@ -2052,7 +3279,7 @@ detect_date_precision <- function(date_value) {
     return("year")
   }
   # MONTH + YEAR patterns (no day component).
-  month_year_patterns <- c( # What each means...
+  month_year_patterns <- c( # what each means...
     "^[A-Za-z]+ \\d{4}$", # "February 2022" or "Feb 2022".
     "^\\d{1,2}/\\d{4}$", # "02/2022".
     "^\\d{1,2}-\\d{4}$", # "02-2022".
@@ -2066,7 +3293,7 @@ detect_date_precision <- function(date_value) {
   }
   # FULL DATE: If we get here & it looks like it has a day component:
   full_date_patterns <- c(
-    "\\d{1,2}[/-]\\d{1,2}[/-]\\d{2,4}", # Various numeric formats...
+    "\\d{1,2}[/-]\\d{1,2}[/-]\\d{2,4}", # various numeric formats...
     "\\d{1,2} [A-Za-z]+ \\d{4}", # "21 February 2022".
     "[A-Za-z]+ \\d{1,2},? \\d{4}", # "February 21, 2022".
     "\\d{4}[/-]\\d{1,2}[/-]\\d{1,2}" # ISO format "2022-02-21".
@@ -2283,6 +3510,413 @@ standardise_date_column <- function(df, date_col_name = NULL) {
 # another function for backwards compatibility but for date range summary.
 create_date_summary <- function(df) {
   return(create_date_range_summary(df))
+}
+
+
+##################################################
+### STATIC MAP LAYOUT (Level 3 scatterpie map) ###
+##################################################
+#
+# Mapping code for level 3 map was optimised in terms of its performance using Claude Opus 5
+#
+# Everything below exists to make the Level 3 geographic distribution map render at a sensible,
+# CONSISTENT physical size no matter what the underlying dataset looks like - a single city block, a
+# whole continent, or a global scatter with one far-flung outlier.
+#
+# The problem this replaces: the old implementation picked each pie's radius *in degrees* from a
+# 28-step ladder of hardcoded `geographic_extent` thresholds. But how big a pie actually looks on the
+# printed page is:
+#
+#     pie_size_mm  =  radius_degrees  x  (panel_width_mm / lon_span_degrees)
+#
+# ...and `panel_width_mm` was nowhere in that calculation. It is not a constant either: coord_sf()
+# enforces panel_h/panel_w = lat_span / (lon_span * cos(latitude)), so the panel letterboxes inside
+# the figure by a data-dependent amount. Measured across realistic datasets the panel width varied
+# from 10% to 87% of the available canvas - a ~10x swing the ladder could not see. The observable
+# result was largest-pie diameter swinging 3.8x between datasets and smallest pies landing at ~1mm,
+# where the slices are physically invisible.
+#
+# The approach here inverts the direction of reasoning: decide the sizes in MILLIMETRES ON THE PAGE
+# first, then convert to data units exactly once, using a scale that is known rather than guessed.
+# Three things make that possible:
+#
+#   1. Work in EPSG:3857 (Web Mercator) metres rather than degrees. The units are then isotropic, so
+#      x and y millimetres are interchangeable and a scatterpie is a TRUE CIRCLE instead of an
+#      ellipse stretched vertically by 1/cos(latitude) (which is +9% at Bangladesh, +41% at 45N).
+#   2. Pad the bounding box outward until its aspect ratio matches the map panel's aspect ratio.
+#      Padding only ever expands, so no isolate is ever cropped out of view. The panel then fills the
+#      canvas completely for every dataset, and the degrees-to-millimetres scale becomes a constant.
+#   3. Size the pies as a fraction of the panel's short side, floored at a readability threshold, and
+#      scaled so that pie AREA is proportional to isolate count (the cartographic standard).
+#
+# All of this is a pure function of (coordinates, counts, panel size), so it can be tested exhaustively
+# without rendering anything - see the scenario harness in tests/.
+
+
+# Web Mercator (EPSG:3857) sphere radius, as used by the standard definition and by OSM tiles.
+MAP_EARTH_RADIUS_M <- 6378137
+
+
+# forward/inverse Web Mercator, in closed form. deliberately not routed through sf::st_transform() - these get called on every point of every map, & the closed form avoids building an sf object just to project a pair of numeric vectors. latitude is clamped to the +/-85.05113 degree limit where Mercators y goes to infinity, same clamp the tile scheme uses.
+lonlat_to_webmercator <- function(lon, lat) {
+  lat <- pmax(pmin(lat, 85.05112878), -85.05112878)
+  list(
+    x = MAP_EARTH_RADIUS_M * lon * pi / 180,
+    y = MAP_EARTH_RADIUS_M * log(tan(pi / 4 + (lat * pi / 180) / 2))
+  )
+}
+
+webmercator_to_lonlat <- function(x, y) {
+  list(
+    lon = (x / MAP_EARTH_RADIUS_M) * 180 / pi,
+    lat = (2 * atan(exp(y / MAP_EARTH_RADIUS_M)) - pi / 2) * 180 / pi
+  )
+}
+
+
+# expand a bounding box (never shrink it) until its height/width ratio equals target_aspect, growing symmetrically about the centre. this is what stops coord_sf() letterboxing the panel - once the data aspect matches the panel aspect, the panel fills its cell exactly & the mm-per-metre scale is the same for every dataset. min_span guards the degenerate all-isolates-at-one-site case.
+pad_bbox_to_aspect <- function(xmin, xmax, ymin, ymax, target_aspect, min_span = 1000) {
+  cx <- (xmin + xmax) / 2
+  cy <- (ymin + ymax) / 2
+  w <- max(xmax - xmin, min_span)
+  h <- max(ymax - ymin, min_span * target_aspect)
+  # grow whichever dimension is deficient relative to the target aspect.
+  if (h / w < target_aspect) {
+    h <- w * target_aspect
+  } else {
+    w <- h / target_aspect
+  }
+  list(xmin = cx - w / 2, xmax = cx + w / 2,
+       ymin = cy - h / 2, ymax = cy + h / 2,
+       width = w, height = h)
+}
+
+
+# nearest-neighbour distance for each point, used by the overlap governor to work out how crowded the map actually is in page space. dist() is O(n^2) in memory, fine for the few hundred distinct sites a real dataset has but not for tens of thousands, so beyond max_n points it estimates the distribution from a random subsample. seeded, so the same dataset always maps the same.
+nearest_neighbour_distances <- function(x, y, max_n = 2000) {
+  n <- length(x)
+  if (n < 2) return(numeric(0))
+  if (n > max_n) {
+    set.seed(42)
+    idx <- sample.int(n, max_n)
+    x <- x[idx]; y <- y[idx]
+  }
+  d <- as.matrix(stats::dist(cbind(x, y)))
+  diag(d) <- Inf
+  apply(d, 1, min)
+}
+
+
+# merge sites that sit so close together their pies would draw basically on top of each other, summing the isolate counts & putting the merged pie at the count-weighted centroid. without this, dense datasets render as unreadable confetti of overlapping minimum-size pies. counts are preserved exactly - it changes the spatial resolution of the display, not the data - & the no. merged gets reported in the map subtitle.
+#
+# complete-linkage clustering rather than single-linkage, because it guarantees every merged cluster is at most min_sep_m across - single-linkage would let a chain of just-close-enough sites collapse into one pie spanning an arbitrarily large area. above max_exact sites the O(n^2) distance matrix gets impractical, so it falls back to snapping to a grid of the same size, which is O(n).
+aggregate_close_locations <- function(df, value_cols, min_sep_m, max_exact = 1200) {
+  n <- nrow(df)
+  if (n < 2 || !is.finite(min_sep_m) || min_sep_m <= 0) {
+    df$n_merged_here <- 1L
+    return(df)
+  }
+  if (n > max_exact) {
+    key <- paste(round(df$X / min_sep_m), round(df$Y / min_sep_m), sep = "_")
+  } else {
+    d <- stats::dist(cbind(df$X, df$Y))
+    key <- as.character(stats::cutree(stats::hclust(d, method = "complete"), h = min_sep_m))
+  }
+  if (length(unique(key)) == n) {
+    df$n_merged_here <- 1L
+    return(df)
+  }
+  split_idx <- split(seq_len(n), key)
+  out <- lapply(split_idx, function(i) {
+    w <- df$total[i]
+    if (sum(w) <= 0) w <- rep(1, length(i))
+    row <- data.frame(
+      X = stats::weighted.mean(df$X[i], w),
+      Y = stats::weighted.mean(df$Y[i], w),
+      total = sum(df$total[i]),
+      n_merged_here = length(i)
+    )
+    for (cl in value_cols) row[[cl]] <- sum(df[[cl]][i])
+    row
+  })
+  out <- do.call(rbind, out)
+  rownames(out) <- NULL
+  out[, c("X", "Y", value_cols, "total", "n_merged_here"), drop = FALSE]
+}
+
+
+# area-proportional symbol sizing: pie AREA scales w/ isolate count, the standard encoding for a quantity shown as a circle, so radius goes as sqrt(count). an older version ramped the RADIUS through 1 of 3 piecewise power curves picked by the max/min count ratio, which meant a pie of a given size meant different things in different reports.
+#
+# r_min_mm is a hard readability floor rather than part of the scale - a pie showing up to 8 slices needs roughly 3.5mm of diameter before the slices are distinguishable in print, & a strictly-proportional scale would put the smallest sites below that on any skewed dataset. Flannery scaling (exponent 0.57 rather than 0.5) is there because readers underestimate the area of larger circles, but its off by default so the encoding stays literally area-proportional.
+compute_pie_radii <- function(counts, r_min_mm, r_max_mm, flannery = FALSE) {
+  exponent <- if (isTRUE(flannery)) 0.57 else 0.5
+  n_max <- suppressWarnings(max(counts, na.rm = TRUE))
+  if (!is.finite(n_max) || n_max <= 0) return(rep(r_min_mm, length(counts)))
+  r <- r_max_mm * (counts / n_max)^exponent
+  pmax(r_min_mm, pmin(r_max_mm, r))
+}
+
+
+# crowding relief factor, applied by pulling the size CEILING down rather than multiplying every radius. multiplying uniformly would keep the relative encoding but drag the smallest pies back below the readability floor, which is the one thing the floor exists to prevent. reducing the ceiling takes the space back from the largest pies, where nearly all the overlapping area is, while the smallest stay pinned at a legible size.
+#
+# the crowding measure is the 10th percentile of nearest-neighbour distance, robust to a handful of coincident sites. mild overlap is deliberately allowed since overlapping symbols are normal on proportional-symbol maps, so tolerance > 1. floored at min_scale so a genuinely dense dataset accepts overlap rather than shrinking into invisibility.
+compute_overlap_scale <- function(x, y, r, tolerance = 1.35, min_scale = 0.55) {
+  if (length(x) < 2) return(1)
+  nn <- nearest_neighbour_distances(x, y)
+  nn <- nn[is.finite(nn) & nn > 0]
+  if (!length(nn)) return(1)
+  d_low <- as.numeric(stats::quantile(nn, 0.10))
+  r_med <- stats::median(r)
+  if (!is.finite(d_low) || !is.finite(r_med) || r_med <= 0) return(1)
+  if (2 * r_med <= tolerance * d_low) return(1)
+  max(min_scale, (tolerance * d_low) / (2 * r_med))
+}
+
+
+# fraction of sites whose pie overlaps at least 1 other pie. purely diagnostic - the scenario test harness asserts on it, & it doesnt change the rendering.
+compute_overlap_fraction <- function(x, y, r) {
+  n <- length(x)
+  if (n < 2) return(0)
+  if (n > 1500) {
+    set.seed(42)
+    idx <- sample.int(n, 1500); x <- x[idx]; y <- y[idx]; r <- r[idx]; n <- 1500
+  }
+  d <- as.matrix(stats::dist(cbind(x, y)))
+  diag(d) <- Inf
+  rsum <- outer(r, r, "+")
+  mean(apply(d < rsum, 1, any))
+}
+
+
+# THE ENTRY POINT. takes the per-site summary table the Level 3 map builds (1 row per distinct coordinate, 1 column per Frontline AMR Score level, plus a total) & the physical size of the map panel in mm, & returns everything needed to draw the map: projected coordinates, per-pie radii in metres, & the axis limits for coord_sf().
+#
+# the calculation is a small fixed-point iteration rather than a single pass, because the steps are mutually dependent - the metres-per-mm scale depends on the bounding box, the pie radii depend on that scale, & the bounding box has to be padded by the largest pie radius so edge pies dont get sliced in half by the panel border. 3 passes is enough to settle.
+compute_map_layout <- function(location_summary, value_cols,
+                               panel_w_mm, panel_h_mm,
+                               r_max_frac = 0.057, r_min_frac = 0.014,
+                               r_max_bounds = c(2.6, 7.5),
+                               r_min_bounds = c(1.75, 3.2),
+                               merge_close_sites = TRUE, max_coverage = 0.42,
+                               flannery = FALSE) {
+  stopifnot(panel_w_mm > 0, panel_h_mm > 0)
+  target_aspect <- panel_h_mm / panel_w_mm
+  short_side_mm <- min(panel_w_mm, panel_h_mm)
+
+  # target pie sizes in mm on the page, as a fraction of the panels short side, then clamped into absolute bounds so they stay both legible & non-overwhelming at any panel size. r_max_frac is the ceiling only, the readability floor is untouched.
+  r_max_mm <- min(max(r_max_frac * short_side_mm, r_max_bounds[1]), r_max_bounds[2])
+  r_min_mm <- min(max(r_min_frac * short_side_mm, r_min_bounds[1]), r_min_bounds[2])
+  r_min_mm <- min(r_min_mm, r_max_mm)
+
+  # project once, up front - everything from here on is in isotropic metres.
+  xy <- lonlat_to_webmercator(location_summary$LONGITUDE, location_summary$LATITUDE)
+  df <- data.frame(X = xy$x, Y = xy$y, total = location_summary$total)
+  for (cl in value_cols) df[[cl]] <- location_summary[[cl]]
+  n_input_sites <- nrow(df)
+
+  m_per_mm <- NA_real_
+  scale_factor <- 1
+  merged <- FALSE
+
+  # how far to zoom out when the isolates dont span a meaningful area on their own. 2 genuinely different situations wanting different answers - a handful of sites a few hundred metres apart is a real spatial pattern that should fill the panel, so it just needs a small floor to stop the pies being clipped, whereas every isolate sharing 1 coordinate has no spatial pattern at all & gets a ~20km frame instead, enough to place the site in its town.
+  raw_span <- max(diff(range(df$X)), diff(range(df$Y)))
+  span_floor <- if (raw_span < 1) 20000 else 1000
+
+  for (pass in 1:3) {
+    # bbox of the (possibly already merged) sites, padded to the panel aspect so the panel fills.
+    bb <- pad_bbox_to_aspect(min(df$X), max(df$X), min(df$Y), max(df$Y), target_aspect,
+                             min_span = span_floor)
+    m_per_mm <- bb$width / panel_w_mm
+
+    # on the first pass only, merge sites that would draw on top of each other. done once rather than every pass, so the merge threshold isnt chased by the scale changes it causes.
+    if (pass == 1 && isTRUE(merge_close_sites)) {
+      before <- nrow(df)
+      # baseline rule: merge anything closer than 1 floor-pie DIAMETER apart, since at that separation 2 floor-sized pies overlap by more than half their area & read as one blob.
+      #
+      # then a saturation check on top. past a certain no. of sites theres simply not enough panel to draw them all at a legible size, because the constraint is area rather than scale. so when total pie area would cover more than max_coverage of the panel, the merge distance gets widened & the sites re-merged until it fits - trading spatial resolution, which the subtitle reports, for legibility. re-merging always starts from the ORIGINAL sites rather than merging cumulatively, so complete-linkage keeps its guarantee.
+      df_raw <- df
+      sep <- 2 * r_min_mm * m_per_mm
+      for (attempt in 1:6) {
+        cand <- aggregate_close_locations(df_raw, value_cols, min_sep_m = sep)
+        r_try <- compute_pie_radii(cand$total, r_min_mm, r_max_mm, flannery = flannery)
+        coverage <- sum(pi * r_try^2) / (panel_w_mm * panel_h_mm)
+        if (coverage <= max_coverage || nrow(cand) <= 3) break
+        sep <- sep * sqrt(coverage / max_coverage)
+      }
+      df <- cand
+      merged <- nrow(df) < before
+      bb <- pad_bbox_to_aspect(min(df$X), max(df$X), min(df$Y), max(df$Y), target_aspect,
+                               min_span = span_floor)
+      m_per_mm <- bb$width / panel_w_mm
+    } else if (pass == 1) {
+      df$n_merged_here <- 1L
+    }
+
+    # size once at the full ceiling to measure crowding, then re-size against a reduced ceiling if the map is too dense. re-deriving the radii rather than scaling them is what keeps the readability floor intact & radius proportional to sqrt(count) at the same time.
+    df$r_mm <- compute_pie_radii(df$total, r_min_mm, r_max_mm, flannery = flannery)
+    scale_factor <- compute_overlap_scale(df$X, df$Y, df$r_mm * m_per_mm)
+    r_max_eff <- max(r_min_mm, r_max_mm * scale_factor)
+    df$r_mm <- compute_pie_radii(df$total, r_min_mm, r_max_eff, flannery = flannery)
+    df$r_m <- df$r_mm * m_per_mm
+
+    # widen the box so the biggest pie cannot be clipped by the panel edge, then re-pad to aspect.
+    clear <- max(df$r_m) * 1.15
+    bb <- pad_bbox_to_aspect(min(df$X) - clear, max(df$X) + clear,
+                             min(df$Y) - clear, max(df$Y) + clear, target_aspect,
+                             min_span = span_floor)
+    m_per_mm <- bb$width / panel_w_mm
+  }
+
+  # final radii against the settled scale.
+  df$r_m <- df$r_mm * m_per_mm
+
+  list(
+    data = df,
+    xlim = c(bb$xmin, bb$xmax),
+    ylim = c(bb$ymin, bb$ymax),
+    m_per_mm = m_per_mm,
+    target_aspect = target_aspect,
+    panel_w_mm = panel_w_mm,
+    panel_h_mm = panel_h_mm,
+    r_min_mm = min(df$r_mm),
+    r_max_mm = max(df$r_mm),
+    r_floor_mm = r_min_mm,
+    r_ceiling_mm = r_max_eff,
+    overlap_scale = scale_factor,
+    overlap_fraction = compute_overlap_fraction(df$X, df$Y, df$r_m),
+    n_input_sites = n_input_sites,
+    n_display_sites = nrow(df),
+    n_sites_merged = n_input_sites - nrow(df),
+    merged = merged
+  )
+}
+
+
+# measure the true drawn size of the largest panel in a (possibly patchwork-composed) plot, in mm, by rendering it to a throwaway device & reading the panel viewport back out of the grid display list. this lets the map size itself against the panel it will ACTUALLY get, instead of a constant that goes stale the moment anything in the layout changes.
+#
+# picking the right viewport matters more than it looks. a patchwork composition holds several viewports whose names begin panel - 1 per sub-plot, 1 per surrounding cell, & outer containers spanning the whole grid. just taking the largest is WRONG, since the outer container is always biggest & using it hands back the dimensions of the entire figure instead of the maps cell. that failure is quiet: the panel letterboxes inside its own column & every pie renders at a fraction of its intended size, while every internal check still agrees w/ itself.
+#
+# so the caller passes the bounds the maps panel provably cant exceed, & the largest panel WITHIN those bounds is the one we want. returns NULL on any failure so callers can fall back to their analytic estimate rather than failing the whole report.
+# NB: this documents measure_largest_panel_mm(), which is defined further down - compute_size_legend_breaks() follows immediately below.
+
+
+# breaks for the Level 3 maps pie-size legend, given the isolate count at each displayed site. pure function of (counts, radius floor, radius ceiling), so it lives w/ the rest of the map layout engine & is testable without rendering.
+#
+# returns the break values (largest first) & their radii in mm. the middle break is picked so its CIRCLE sits halfway in size between the largest & smallest rather than at the median count - w/ radius as sqrt(count) the median lands a long way up the size range & the 3 circles come out visually bunched. the label is back-calculated from that radius, so it stays the isolate count that genuinely produces the circle drawn.
+compute_size_legend_breaks <- function(totals, r_floor_mm, r_ceiling_mm) {
+  totals <- totals[!is.na(totals) & totals > 0]
+  if (length(totals) == 0) return(list(breaks = integer(0), radii = numeric(0)))
+  n_max <- max(totals)
+  n_min <- min(totals)
+  r_of   <- function(n) pmax(r_floor_mm, r_ceiling_mm * sqrt(n / n_max))
+  n_of_r <- function(r) round(n_max * (r / r_ceiling_mm)^2)
+  # a single site, or a dataset where every site holds the same count, has 1 size in it - drawing a largest & a smallest circle would repeat the same circle & the same label.
+  breaks <- if (n_max > n_min) {
+    n_mid <- n_of_r((r_of(n_max) + r_of(n_min)) / 2)
+    if (n_mid > n_min && n_mid < n_max) c(n_max, n_mid, n_min) else c(n_max, n_min)
+  } else {
+    n_max
+  }
+  # unique() also covers the middle break rounding onto one of the ends.
+  breaks <- unique(breaks[breaks > 0])
+  if (!length(breaks)) breaks <- n_max
+  list(breaks = breaks, radii = r_of(breaks))
+}
+
+
+measure_largest_panel_mm <- function(plot, width_in, height_in,
+                                     max_w_mm = Inf, max_h_mm = Inf) {
+  tryCatch({
+    grDevices::pdf(NULL, width = width_in, height = height_in)
+    on.exit(grDevices::dev.off(), add = TRUE)
+    print(plot)
+    grid::grid.force()
+    vps <- grid::grid.ls(viewports = TRUE, grobs = FALSE, print = FALSE)
+    nms <- unique(vps$name[grepl("^panel", vps$name)])
+    if (!length(nms)) return(NULL)
+    dims <- lapply(nms, function(nm) {
+      ok <- tryCatch({ grid::seekViewport(nm); TRUE }, error = function(e) FALSE)
+      if (!ok) return(NULL)
+      d <- c(grid::convertWidth(grid::unit(1, "npc"), "mm", valueOnly = TRUE),
+             grid::convertHeight(grid::unit(1, "npc"), "mm", valueOnly = TRUE))
+      grid::upViewport(0)
+      if (any(!is.finite(d)) || any(d <= 0)) return(NULL)
+      if (d[1] > max_w_mm || d[2] > max_h_mm) return(NULL)
+      d
+    })
+    dims <- Filter(Negate(is.null), dims)
+    if (!length(dims)) return(NULL)
+    dims[[which.max(vapply(dims, function(d) d[1] * d[2], numeric(1)))]]
+  }, error = function(e) NULL)
+}
+
+
+###############################################
+### SELF-CONTAINED HTML REPORT SIZE CONTROL ###
+###############################################
+#
+# the Level 1 & 2 reports render w/ self_contained: true, so every byte of JS/CSS/font a widget asks for gets base64-embedded into the single .html the user downloads. 2 library defaults dominated that, & being fixed costs they inflated every report equally - measured on a real 15.0 MB Level 1 report, ggiraph embedded 8.4 MB of fonts & plotly shipped its full 3.6 MB bundle, against under 0.5 MB of actual report data.
+#
+# the functions below remove both without changing what any plot looks like. call sites are the girafe() calls in each template, & enable_compact_plotly_bundle() in each templates setup chunk.
+
+# zero-byte font set for girafe(). ggiraphs default base64-embeds 3 font families in 4 faces each (8.4 MB) so SVG text renders identically on a machine lacking them, but the reports only ever use regular-weight Liberation Sans, so the other 11 faces are dead weight.
+#
+# an empty font set embeds nothing. the SVG still names Liberation Sans exactly as before & text positions, sizes & metrics are unchanged, because those get computed at render time from the font on the rendering machine rather than the embedded copy. girafe_font_face_css() then maps that name onto a font the viewer already has.
+#
+# returns a font_set carrying no HTML dependencies, or NULL if gdtools is missing - girafe(font_set = NULL) is girafes own default, so the report still renders, just at the old larger size.
+girafe_font_set <- function() {
+  if (!requireNamespace("gdtools", quietly = TRUE)) {
+    warning("gdtools not available - interactive figures will embed their full font set, ",
+            "adding several MB to this report.")
+    return(NULL)
+  }
+  gdtools::font_set()
+}
+
+
+# CSS aliasing the Liberation font names onto locally-installed equivalents. companion to girafe_font_set(): since the Liberation fonts arent embedded any more, a viewer on Windows/macOS would otherwise get the browsers default font for the SVG text. these @font-face rules resolve the names through local() sources only, so they cost zero bytes & make no network requests.
+girafe_font_face_css <- function() {
+  families <- list(
+    c("Liberation Sans",  "Arial", "Helvetica Neue", "Helvetica", "Nimbus Sans", "DejaVu Sans"),
+    c("Liberation Serif", "Times New Roman", "Times", "Nimbus Roman", "DejaVu Serif"),
+    c("Liberation Mono",  "Courier New", "Courier", "Nimbus Mono PS", "DejaVu Sans Mono")
+  )
+  rules <- unlist(lapply(families, function(f) {
+    src <- paste0(sprintf("local('%s')", f), collapse = ", ")
+    vapply(c("normal", "italic"), function(style) {
+      sprintf("@font-face{font-family:'%s';font-style:%s;font-weight:100 900;src:%s;}",
+              f[1], style, src)
+    }, character(1))
+  }))
+  paste0("<style type=\"text/css\">\n", paste(rules, collapse = "\n"), "\n</style>")
+}
+
+
+# make plotly widgets embed only the plotly.js bundle they actually use. plotly ships its full 3.6 MB bundle by default - every trace type it supports, including 3D/WebGL, mapbox & finance - but these reports only draw scatter, bar & heatmap traces (the last via heatmaply, which returns plotly objects too), all of which live in plotly.js 1.1 MB cartesian partial bundle.
+#
+# registers a knit_print method for plotly objects rather than wrapping each chart, so all plotly output in the document gets shrunk, including charts heatmaply produces indirectly & any added later. the bundle is pinned to cartesian rather than left at plotlys auto on purpose - auto picks per widget, so a document mixing a scatter (-> basic) & a heatmap (-> cartesian) would embed 2 different plotly.js builds & finish larger. if a report ever gains a trace type outside cartesian, widen this or that chart renders blank.
+#
+# call once from a report templates setup chunk. no-op if plotly/htmlwidgets are missing, & any failure degrades to plotlys normal full-bundle behaviour.
+enable_compact_plotly_bundle <- function(type = "cartesian") {
+  ok <- tryCatch({
+    # plotly has no knit_print method of its own - its widgets print through htmlwidgets' method - so grab that and delegate to it. Calling the knit_print
+    # *generic* here instead would dispatch straight back into this method and recurse until the C stack blows up.....
+    htmlwidget_knit_print <- utils::getFromNamespace("knit_print.htmlwidget", "htmlwidgets")
+    knit_print_plotly <- function(x, ...) {
+      x <- tryCatch(
+        plotly::partial_bundle(x, type = type, local = TRUE, minified = TRUE),
+        error = function(e) x  
+      )
+      htmlwidget_knit_print(x, ...)
+    }
+    registerS3method("knit_print", "plotly", knit_print_plotly,
+                     envir = asNamespace("knitr"))
+    TRUE
+  }, error = function(e) {
+    warning("Could not enable the compact plotly.js bundle (", conditionMessage(e),
+            ") - reports will render correctly but will be several MB larger.")
+    FALSE
+  })
+  invisible(ok)
 }
 
 

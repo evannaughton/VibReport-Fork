@@ -1,6 +1,6 @@
-################################################
-#
-# style.css file 
+######################
+### STYLE.CSS FILE ###
+######################
 css_content <- "
 h1 {
   color: #71319D;  
@@ -19,7 +19,10 @@ h3 {
   margin-left: auto;
   margin-right: auto;
 }
+.header-section-number::after {
+  content: ')';
+}
 "
 writeLines(css_content, "style.css")
 #
-################################################
+#######################
