@@ -58,9 +58,7 @@ if (nchar(Sys.which("lualatex")) == 0) {
 source("utils.R")
 
 
-# the LaTeX preamble for the PDF reports. there used to be a second copy of this at the app root &
-# the two had drifted apart; this is the one pandoc actually uses, because rmarkdown renders w/ the
-# templates own directory as the working directory, so in_header: "header.tex" resolves there.
+# the LaTeX preamble for the PDF reports. 
 HEADER_TEX <- file.path("report_templates", "header.tex")
 
 
