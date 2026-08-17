@@ -1,6 +1,14 @@
 ---
 title: "`r params$report_title`"
 date: "`r format(as.Date(params$report_date), '%B %d, %Y')`"
+papersize: a4
+geometry:
+  - left=1.5cm
+  - right=1.5cm
+  - top=1.5cm
+  - bottom=1.5cm
+  - includehead
+  - includefoot
 output: 
   pdf_document:
     includes:
@@ -65,12 +73,17 @@ suppressPackageStartupMessages({
 })
 
 
-# source our utility functions in utils.R.
-tryCatch({
-  source("utils.R")
-}, error = function(e) {
-  message("utils.R not found, using fallback functions")
-})
+# source utils.R: knitr sets the working directory to this templates own directory, but utils.R lives one level up at the app root,
+# so resolve the path properly & warn loudly if it genuinely cant be found.
+utils_path <- Find(file.exists, c("utils.R",
+                                  file.path("..", "utils.R"),
+                                  file.path(dirname(getwd()), "utils.R")))
+if (!is.null(utils_path)) {
+  source(utils_path)
+} else {
+  warning("utils.R could not be located from ", getwd(),
+          " - falling back to whatever definitions are already loaded in this R session.")
+}
 
 
 # need to globally suppress sf messages.    
@@ -335,6 +348,11 @@ if (!is.null(params$sample_data$value$df_stats) && length(samples_passing_qualit
 }
 
 
+# whether a quality assessment was possible at all is a separate question from whether it passed - assembly stats are techniacally an optional
+# upload, and without them the score is 0 because nothing was measured. The banner reports the two states differently, as Level 3 does.
+quality_data_available <- total_samples_assessed > 0
+
+
 # FILTER DATA TO SAMPLES MEETING QUALITY THRESHOLDS.
 df_typing_filtered <- df_typing
 if (!is.null(df_typing) && length(samples_passing_quality) > 0 && n_failing_samples > 0) {
@@ -379,23 +397,9 @@ if (exists("enhanced_gtfcc_lineage_assessment") && !is.null(df_typing_filtered))
           gtfcc_meeting_samples <- c(gtfcc_meeting_samples, isolate_name)
         # POSSIBLE: borderline evidence - only include if high confidence.
         } else if (isolate_data$category == "possible") {
-          # check if this is a high-confidence novel cluster case.
-          if (isolate_name %in% names(enhanced_results$quality_concerns)) {
-            concern <- enhanced_results$quality_concerns[[isolate_name]]
-            # only include novel clusters with Very High or High confidence -
-            # this excludes borderline cases that lack strong supporting evidence.
-            if (!is.null(concern$concern_type) && concern$concern_type == "novel" &&
-                !is.null(concern$confidence) && !is.null(concern$confidence$category) &&
-                concern$confidence$category %in% c("Very High", "High")) {
-              gtfcc_meeting_samples <- c(gtfcc_meeting_samples, isolate_name)
-            } else {
-              # low confidence possible case - exclude from GTFCC count.
-              non_gtfcc_samples <- c(non_gtfcc_samples, isolate_name)
-            }
-          } else {
-            # possible case without quality concerns info - exclude from GTFCC count.
-            non_gtfcc_samples <- c(non_gtfcc_samples, isolate_name)
-          }
+          # a "possible" isolate never meets the definition - three supporting markers promote a novel cluster to probable, and two
+          # top out at a confidence score of 55 against the 60 needed for "High".
+          non_gtfcc_samples <- c(non_gtfcc_samples, isolate_name)
         } else {
           # not definitive, probable, or possible - exclude from GTFCC count.
           non_gtfcc_samples <- c(non_gtfcc_samples, isolate_name)
@@ -559,14 +563,15 @@ if (!is.null(vir_filtered)) {
 }
 
 
-# AMR ANALYSIS - WITH INTERMEDIATE/PARTIAL RESISTANCE SUPPORT (if no GTFCC samples, basically analyse all samples meeting quality thresholds instead):
+# AMR ANALYSIS - genotype (Vibriowatch-predicted) resistance to the 3 GTFCC frontline antibiotics only (doxycycline, azithromycin, ciprofloxacin), including partial/intermediate calls. Falls back to all samples meeting quality thresholds if there are no GTFCC samples. resolve_amr_resistance function is the shared function the other three reports use also, so the figures here stay consistent with them.
+df_metadata <- resolve_amr_resistance(df_metadata)
+
 doxy_resistant <- 0
 doxy_intermediate <- 0
 azithro_resistant <- 0
 azithro_intermediate <- 0
 cipro_resistant <- 0
 cipro_intermediate <- 0
-amr_data_source <- "genotypic"
 
 
 # determine which samples to analyse for AMR - if we have GTFCC samples, use those; otherwise use all samples that meet quality thresholds.
@@ -580,39 +585,7 @@ amr_sample_set <- if (length(gtfcc_meeting_samples) > 0) {
 amr_analysis_count <- length(amr_sample_set)
 
 
-possible_phenotype_names <- c(
-  "amr_phenotype", "AMR_PHENOTYPE", "AMR.PHENOTYPE", "amr.phenotype", "AMR.Phenotype", "AMR PHENOTYPE", "AMR Phenotype", "amr phenotype", "Amr Phenotype",
-  "AMR_STATUS_PHENOTYPE", "amr_status_phenotype", "AMR.STATUS.PHENOTYPE", "PHENOTYPE", "phenotype", "Phenotype", "AMR_PROFILE", "amr_profile",
-  "resistance_profile", "RESISTANCE_PROFILE", "resistance.profile", "antimicrobial_phenotype", "ANTIMICROBIAL_PHENOTYPE"
-)
-
-
-phenotype_col <- NULL
-for (col_name in possible_phenotype_names) {
-  if (col_name %in% names(df_metadata)) {
-    if (!all(is.na(df_metadata[[col_name]]))) {
-      phenotype_col <- col_name
-      message("Found AMR phenotype column in metadata: ", col_name)
-      break
-    }
-  }
-}
-
-
-if (!is.null(phenotype_col) && length(amr_sample_set) > 0) {
-  amr_data_source <- "phenotypic"
-  meta_name_col <- find_name_column(df_metadata)
-  if (!is.null(meta_name_col)) {
-    df_metadata_amr <- df_metadata %>% 
-      filter(.data[[meta_name_col]] %in% amr_sample_set)
-    amr_analysis_count <- nrow(df_metadata_amr)
-    phenotype_data <- df_metadata_amr[[phenotype_col]]
-    doxy_resistant <- sum(grepl("DOX", phenotype_data, ignore.case = TRUE), na.rm = TRUE)
-    azithro_resistant <- sum(grepl("AZM", phenotype_data, ignore.case = TRUE), na.rm = TRUE)
-    cipro_resistant <- sum(grepl("CIP", phenotype_data, ignore.case = TRUE), na.rm = TRUE)
-  }
-} else if (!is.null(amr) && length(amr_sample_set) > 0) {
-  amr_data_source <- "genotypic"
+if (!is.null(amr) && length(amr_sample_set) > 0) {
   amr_clean <- amr %>% janitor::clean_names()
   amr_name_col <- find_name_column(amr_clean)
   if (!is.null(amr_name_col)) {
@@ -657,6 +630,16 @@ cipro_resistant_pct <- if(amr_analysis_count > 0) round((cipro_resistant/amr_ana
 cipro_intermediate_pct <- if(amr_analysis_count > 0) round((cipro_intermediate/amr_analysis_count)*100, 1) else 0
 
 
+# Frontline AMR Score values for the same sample set, so this reports headline AMR figures match the per-isolate scores in the Levels 1/2/3 reports.
+meta_name_col_for_amr <- find_name_column(df_metadata)
+frontline_score_subset <- if (!is.null(meta_name_col_for_amr) && length(amr_sample_set) > 0) {
+  df_metadata %>% filter(.data[[meta_name_col_for_amr]] %in% amr_sample_set)
+} else {
+  df_metadata
+}
+frontline_scores <- frontline_score_subset$AMR_RESISTANCE_SCORE
+
+
 # PLASMID ANALYSIS (if no GTFCC samples, analyse all samples meeting quality thresholds instead):
 plasmids_detected <- FALSE
 isolates_with_plasmids <- 0
@@ -693,6 +676,22 @@ if (!is.null(df_inctyper) && length(plasmid_sample_set) > 0) {
   })
 }
 
+
+# ISOLATE CATEGORIES 
+potential_concern <- summarise_potential_isolates_of_concern(
+  if (exists("enhanced_results")) enhanced_results else NULL,
+  if (exists("vir_filtered")) vir_filtered else NULL
+)
+# the other two categories that the Level 2/3 reports flag.
+isolates_of_interest <- summarise_isolates_of_interest(
+  if (exists("enhanced_results")) enhanced_results else NULL,
+  if (exists("df_typing_filtered")) df_typing_filtered else NULL
+)
+gtfcc_flagged_names <- if (exists("gtfcc_meeting_samples")) gtfcc_meeting_samples else character(0)
+residual_isolates <- summarise_residual_isolates(
+  if (exists("enhanced_results")) enhanced_results else NULL,
+  c(gtfcc_flagged_names, potential_concern$isolates, isolates_of_interest$isolates)
+)
 
 # GENETIC DIVERSITY ANALYSIS (calculate for ALL samples meeting quality thresholds (not just GTFCC) - THEN calculate identical/closely-related counts for GTFCC samples separately):
 genetic_diversity_level <- "unknown"
@@ -749,9 +748,22 @@ if (!is.null(snp_matrix) && length(samples_passing_quality) > 1) {
         }
       }
     }
-    # part 2: calculate identical / closely-related counts for GTFCC samples ONLY.
-    if (length(gtfcc_meeting_samples) > 1) {
-      gtfcc_in_matrix <- intersect(gtfcc_meeting_samples, snp_row_names)
+    # Part 2: relatedness within the highest-priority group the dataset actually contains - GTFCC isolates where there are at least two,
+    # otherwise the isolates of interest, so a dataset with no GTFCC isolates still gets a clonality answer.
+    focus_samples <- if (length(gtfcc_meeting_samples) > 1) {
+      gtfcc_meeting_samples
+    } else if (!is.null(isolates_of_interest) && length(isolates_of_interest$isolates) > 1) {
+      isolates_of_interest$isolates
+    } else {
+      character(0)
+    }
+    focus_label <- if (length(gtfcc_meeting_samples) > 1) {
+      "meeting the GTFCC definition for cholera"
+    } else {
+      "of interest (toxigenic, not 7PET)"
+    }
+    if (length(focus_samples) > 1) {
+      gtfcc_in_matrix <- intersect(focus_samples, snp_row_names)
       if (length(gtfcc_in_matrix) > 1) {
         snp_matrix_gtfcc <- snp_values_matrix[gtfcc_in_matrix, gtfcc_in_matrix]
         snp_matrix_gtfcc <- apply(snp_matrix_gtfcc, 2, as.numeric)
@@ -803,14 +815,14 @@ if (total_snp_samples == 0) total_snp_samples <- isolate_count
 if (gtfcc_snp_count == 0) gtfcc_snp_count <- total_gtfcc_cases
 
 
-# DETECT IF WE NEED COMPACT MODE (lots of content that might overflow and we'd prefer to keep all info on one page report (as much as possible anyways)):
+# DETECT IF WE NEED COMPACT MODE (lots of content that might overflow and wed prefer to keep all info on one page report (as much as possible anyways)):
 # get length of additional observations text.
 additional_obs_length <- nchar(trimws(params$additional_observations))
-# counting how many optional / conditional elements will be shown.
 content_elements <- sum(c(
-  !is.null(params$include_genomic_epi_background) && params$include_genomic_epi_background,  
+  !is.null(params$include_genomic_epi_background) && params$include_genomic_epi_background,
   snp_quality_warning,  # sequencing quality concern bullet.
   n_failing_samples > 0,  # longer data quality text when samples excluded.
+  plasmids_detected && isolates_with_plasmids > 0,  # extra sentence on the end of the AMR bullet.
   additional_obs_length > 100  # moderately long additional observations - set to 100 but can be changed if needed.
 ))
 
@@ -822,18 +834,25 @@ use_compact_mode <- (content_elements >= 3) || (additional_obs_length > 100)
 
 ```{r title-page-layout, echo=FALSE, results='asis'}
 # TITLE PAGE FORMATTING:
+# is a header image being shown? Needed twice - once to place it, and once to stop the title block running underneath it.
+has_header_image <- (!is.null(params$custom_header_image) &&
+                     params$custom_header_image != "" &&
+                     nchar(trimws(params$custom_header_image)) > 0 &&
+                     file.exists(params$custom_header_image)) ||
+                    (!is.null(params$custom_header_image_name) &&
+                     nchar(trimws(params$custom_header_image_name)) > 0)
 if (!is.null(params$custom_header_image) && 
     params$custom_header_image != "" && 
     nchar(trimws(params$custom_header_image)) > 0 &&
     file.exists(params$custom_header_image)) {
   image_path <- gsub("\\\\", "/", params$custom_header_image)
-  cat("\\begin{textblock*}{6cm}(10.5cm,-0.6cm)\n") 
+  cat("\\begin{textblock*}{6cm}(12cm,-0.6cm)\n")  # unchanged by the margin widening - textpos measures from the page edge, so this keeps the logo where it has always sat 
   cat("\\raggedleft\n")
   cat("\\includegraphics[width=5.5cm,height=4cm,keepaspectratio]{", image_path, "}\n")
   cat("\\end{textblock*}\n\n")
 } else if (!is.null(params$custom_header_image_name) && 
            nchar(trimws(params$custom_header_image_name)) > 0) {
-  cat("\\begin{textblock*}{6cm}(10.5cm,-0.6cm)\n")
+  cat("\\begin{textblock*}{6cm}(10.5cm,-0.6cm)\n")  # unchanged by the margin widening - textpos measures from the page edge, so this keeps the logo where it has always sat
   cat("\\raggedleft\n")
   cat("\\includegraphics[width=5.5cm,height=4cm,keepaspectratio]{", params$custom_header_image_name, "}\n")
   cat("\\end{textblock*}\n\n")
@@ -842,7 +861,9 @@ if (!is.null(params$custom_header_image) &&
 
 cat("\\vspace{-0.6cm}\n") 
 cat("\\noindent\n")
-cat("\\begin{minipage}[t]{0.65\\textwidth}\n")
+cat("\\begin{minipage}[t]{",
+    if (has_header_image) "\\dimexpr 11cm-1.5cm-0.4cm\\relax" else "0.65\\textwidth",
+    "}\n", sep = "")
 cat("\\raggedright\n")
 cat("{\\LARGE\\bfseries ", params$report_title, "}\\par\n")
 cat("\\vspace{0.3cm}\n")
@@ -852,7 +873,7 @@ cat("{\\large\\textbf{", params$country_name, "}}\\par\n")
 cat("\\vspace{0.3cm}\n")
 cat("{\\normalsize ", format(as.Date(params$report_date), '%B %d, %Y'), "}\\par\n")
 cat("\\vspace{0.2cm}\n")
-cat("\\textit{\\small Sample Isolation Period: ", date_range, "}\\par\n")
+cat("\\textit{\\small Isolate Collection Period: ", date_range, "}\\par\n")
 cat("\\textit{\\small Analysis carried out by: ", params$advisor_name, "}\\par\n")
 cat("\\end{minipage}\n\n")
 cat("\\vspace{0.5cm}\n\n")
@@ -866,43 +887,25 @@ if (use_compact_mode) {
 \section{EXECUTIVE SUMMARY}
 
 ```{r alert-banner, results='asis'}
-# GTFCC ALERT BANNER:
-if (data_quality_acceptable) {  
-  if (public_health_concern) {
-    header_title <- paste0(toupper(pluralise(total_gtfcc_cases, "ISOLATE")), " OF PUBLIC HEALTH CONCERN")
-    box_color <- "red!10"
-    frame_color <- "red!50!black"
-    concern_word <- pluralise(total_gtfcc_cases, "Isolate")
-    meets_word <- if(total_gtfcc_cases == 1) "meets" else "meet"
-    cat("\\begin{tcolorbox}[colback=", box_color, ",colframe=", frame_color, ",title=", header_title, "]\n", sep="")
-    cat("\\textbf{", concern_word, " of concern detected - ", total_gtfcc_cases, " of ", isolate_count,
-        " ", pluralise(isolate_count, "isolate"), " meeting quality thresholds (", gtfcc_pct, 
-        "\\%) ", meets_word, " the GTFCC definition for cholera}\n", sep="")
-    cat("\\end{tcolorbox}\n\n")
-  } else {
-    header_title <- "\\textit{IN SILICO} PUBLIC HEALTH ASSESSMENT RESULTS"
-    box_color <- "green!10"
-    frame_color <- "green!50!black"
-    cat("\\begin{tcolorbox}[colback=", box_color, ",colframe=", frame_color, ",title=", header_title, "]\n", sep="")
-    cat("\\textbf{No isolates of epidemic/pandemic potential detected - ", 
-        pluralise(isolate_count, "isolate"), " meeting quality thresholds do not meet GTFCC definition for cholera}\n", sep="")
-    cat("\\end{tcolorbox}\n\n")
-  }
-} else {
-  header_title <- "\\textit{IN SILICO} PUBLIC HEALTH ASSESSMENT STATUS"
-  box_color <- "orange!10"
-  frame_color <- "orange!50!black"
-  cat("\\begin{tcolorbox}[colback=", box_color, ",colframe=", frame_color, ",title=", header_title, "]\n", sep="")
-  cat("\\textbf{Results inconclusive due to data quality concerns (score: ", assembly_quality_score, "/3.0, threshold $\\geq$ 1.5)}\n", sep="")
-  cat("\\end{tcolorbox}\n\n")
-}
+# GTFCC ALERT BANNER. One box, coloured and headed by the highest priority category present, with every other category on a single "Also detected" line inside it - see executive_assessment_banner_latex function in utils.R.
+cat(executive_assessment_banner_latex(
+  n_gtfcc                 = total_gtfcc_cases,
+  potential_concern       = potential_concern,
+  isolates_of_interest    = isolates_of_interest,
+  n_residual              = residual_isolates$n,
+  isolate_count           = isolate_count,
+  data_quality_acceptable = data_quality_acceptable,
+  quality_data_available  = quality_data_available,
+  assembly_quality_score  = assembly_quality_score
+))
 ```
 
 \vspace{0.3cm}
 
 ```{r executive-bullets, results='asis'}
 # EXECUTIVE REPOT BULLETPOINTS FORMATTING:
-cat("\\begin{itemize}\n")
+# list spacing is already minimal - header.tex applies \setlist{nosep} globally.
+cat("\\begin{itemize}[itemsep=2pt,parsep=0pt,topsep=3pt,partopsep=0pt]\n")
 
 
 # BULLET 1: genomic epidemiology context (optional checkbox in-app).
@@ -912,8 +915,8 @@ if (!is.null(params$include_genomic_epi_background) && params$include_genomic_ep
 
 
 # BULLET 2: what/who/where/when?
-cat("\\item A total of \\textbf{", total_samples_submitted, " \\textit{Vibrio cholerae} ", 
-    pluralise(total_samples_submitted, "sample"), "}, the bacterium responsible for cholera disease, ", 
+cat("\\item A total of \\textbf{", total_samples_submitted, " \\textit{Vibrio cholerae} ",
+    pluralise(total_samples_submitted, "isolate"), "}, the bacterium responsible for cholera disease, ",
     if(total_samples_submitted == 1) "was" else "were", " isolated and sequenced from ", sep="")
 if (!is.na(unique_locations)) {
   cat("\\textbf{", unique_locations, " unique ", pluralise(unique_locations, "location"), "}", sep="")
@@ -930,20 +933,20 @@ cat(" from \\textbf{", date_range, "}.\n\n", sep="")
 # BULLET 3: data quality assessment.
 cat("\\item \\textbf{Data Quality Assessment:} ")
 if (n_failing_samples == 0) {
-  cat("All ", total_samples_submitted, " ", pluralise(total_samples_submitted, "sample"), 
+  cat("All ", total_samples_submitted, " ", pluralise(total_samples_submitted, "isolate"), 
       " met established genomic data quality thresholds (overall quality score: ", 
       round(assembly_quality_score, 2), "/3.0). ", 
       "The genomic findings presented below are based on analysis of all ", 
-      pluralise(total_samples_submitted, "sample"), ".\n\n", sep="")
+      pluralise(total_samples_submitted, "isolate"), ".\n\n", sep="")
 } else {
   cat(n_failing_samples, " of ", total_samples_submitted, " ", 
-      pluralise(total_samples_submitted, "sample"), 
+      pluralise(total_samples_submitted, "isolate"), 
       " did not meet established genomic data quality thresholds and ", 
       if(n_failing_samples == 1) "has" else "have", 
       " been excluded from subsequent genomic analysis. ", sep="")
   
   cat("The genomic findings presented below are based on analysis of the remaining \\textbf{", 
-      isolate_count, " ", pluralise(isolate_count, "sample"), " meeting quality thresholds",
+      isolate_count, " ", pluralise(isolate_count, "isolate"), " meeting quality thresholds",
       "} (overall quality score: ", round(assembly_quality_score, 2), "/3.0).\n\n", sep="")
 }
 
@@ -961,70 +964,87 @@ if (snp_quality_warning && total_7pet_for_snp > 1) {
 
 # BULLET 4: GTFCC definition.
 cat("\\item \\textbf{GTFCC Definition:} According to the Global Task Force for Cholera Control (GTFCC), cholera is defined as `a disease caused by toxigenic \\textit{Vibrio cholerae} O1 or O139, carrying the \\textit{ctxAB} genes encoding the cholera toxin, linked to the seventh pandemic lineage [7PET]' (GTFCC (2024), Guidance Document: Public Health Surveillance for Cholera \\& GTFCC (2022), Cholera-Free Status Documentation, Recognition, Maintenance By The GTFCC). ")
-cat("Of the ", isolate_count, " ", pluralise(isolate_count, "sample"), " meeting quality thresholds, ", sep="")
+cat("Of the ", isolate_count, " ", pluralise(isolate_count, "isolate"), " meeting quality thresholds, ", sep="")
 if (total_gtfcc_cases > 0) {
-  cat("\\textbf{", total_gtfcc_cases, " (", gtfcc_pct, "\\%) ", 
-      if(total_gtfcc_cases == 1) "meets" else "meet", 
-      " this definition} \\textit{(See high- and mid-level reports for GTFCC inclusion/exclusion criteria).}\n\n", sep="")
+  cat("\\textbf{", total_gtfcc_cases, " (", gtfcc_pct, "\\%) ",
+      if(total_gtfcc_cases == 1) "meets" else "meet",
+      " this definition}", sep="")
+  n_outside <- potential_concern$n + isolates_of_interest$n + residual_isolates$n
+  if (isTRUE(quality_data_available) && isTRUE(data_quality_acceptable) &&
+      n_outside > 0 && n_outside == isolate_count - total_gtfcc_cases) {
+    cat(if (n_outside == 1) ". The remaining isolate falls"
+        else paste0(". The remaining ", n_outside, " isolates fall"),
+        " outside it for the reasons summarised above", sep="")
+  }
+  cat(" \\textit{(See level 3 and level 2 reports for GTFCC inclusion/exclusion criteria).}\n\n", sep="")
 } else {
-  cat("\\textbf{none ", if(isolate_count == 1) "meets" else "meet", " this definition} \\textit{(See high- and mid-level reports for GTFCC inclusion/exclusion criteria).}\n\n", sep="")
+  cat("\\textbf{none ", if(isolate_count == 1) "meets" else "meet", " this definition} \\textit{(See level 3 and level 2 reports for GTFCC inclusion/exclusion criteria).}\n\n", sep="")
 }
 
 
-# BULLET 5: AMR.
-cat("\\item \\textbf{Antimicrobial Resistance (", amr_data_source, " data):} ", sep="")
-cat("Samples were assessed for resistance to WHO and GTFCC recommended frontline antibiotics for cholera treatment. ")
+# BULLET 5: AMR / Frontline AMR Score. States the genotype-only framing once in the header, then the results - the scoring rule itself is already covered in full in the Level 1/2/3 reports.
+cat("\\item \\textbf{Antimicrobial Resistance (Frontline AMR Score, predicted/genotypic only):} ", sep="")
 # adjust intro text based on whether were reporting GTFCC samples or ALL samples.
 if (total_gtfcc_cases == 0) {
-  cat("As no samples met the GTFCC definition for cholera, resistance profiles are reported for all ", 
-      amr_analysis_count, " ", pluralise(amr_analysis_count, "sample"), " meeting quality thresholds: ", sep="")
+  cat("As no isolates met the GTFCC definition for cholera, predicted resistance to the 3 GTFCC frontline antibiotics is reported for all ",
+      amr_analysis_count, " ", pluralise(amr_analysis_count, "isolate"), " meeting quality thresholds: ", sep="")
 } else {
-  cat("Of the ", total_gtfcc_cases, " ", pluralise(total_gtfcc_cases, "sample"), 
-      " meeting the GTFCC definition for cholera: ", sep="")
+  cat("Of the ", total_gtfcc_cases, " ", pluralise(total_gtfcc_cases, "isolate"),
+      " meeting the GTFCC definition for cholera, predicted resistance to the 3 GTFCC frontline antibiotics was as follows: ", sep="")
 }
-build_amr_text <- function(resistant_count, resistant_pct, intermediate_count, intermediate_pct, 
-                           antibiotic, is_genotypic, total) {
+build_amr_text <- function(resistant_count, resistant_pct, intermediate_count, intermediate_pct,
+                           antibiotic, total) {
   parts <- c()
   if (resistant_count > 0) {
-    if (is_genotypic) {
-      parts <- c(parts, paste0(resistant_count, " (", resistant_pct, "\\%) ",
-                               if(resistant_count == 1) "has" else "have", 
-                               " predicted resistance to ", antibiotic))
-    } else {
-      parts <- c(parts, paste0(resistant_count, " (", resistant_pct, "\\%) showed resistance to ", antibiotic))
-    }
+    parts <- c(parts, paste0(resistant_count, " (", resistant_pct, "\\%) ",
+                             if(resistant_count == 1) "has" else "have",
+                             " predicted resistance to ", antibiotic))
   }
   if (intermediate_count > 0) {
-    if (is_genotypic) {
-      parts <- c(parts, paste0(intermediate_count, " (", intermediate_pct, "\\%) ",
-                               if(intermediate_count == 1) "has" else "have", 
-                               " predicted partial resistance to ", antibiotic))
-    } else {
-      parts <- c(parts, paste0(intermediate_count, " (", intermediate_pct, "\\%) showed intermediate resistance to ", antibiotic))
-    }
+    parts <- c(parts, paste0(intermediate_count, " (", intermediate_pct, "\\%) ",
+                             if(intermediate_count == 1) "has" else "have",
+                             " predicted partial resistance to ", antibiotic))
   }
   if (resistant_count == 0 && intermediate_count == 0) {
-    if (is_genotypic) {
-      return(paste0("none ", if(total == 1) "has" else "have", " predicted resistance to ", antibiotic))
-    } else {
-      return(paste0("none showed resistance to ", antibiotic))
-    }
+    return(paste0("none ", if(total == 1) "has" else "have", " predicted resistance to ", antibiotic))
   }
   return(paste(parts, collapse = " and "))
 }
 
 
-is_genotypic <- (amr_data_source == "genotypic")
-doxy_text <- build_amr_text(doxy_resistant, doxy_resistant_pct, doxy_intermediate, doxy_intermediate_pct, 
-                            "doxycycline", is_genotypic, amr_analysis_count)
-azithro_text <- build_amr_text(azithro_resistant, azithro_resistant_pct, azithro_intermediate, azithro_intermediate_pct, 
-                               "azithromycin", is_genotypic, amr_analysis_count)
-cipro_text <- build_amr_text(cipro_resistant, cipro_resistant_pct, cipro_intermediate, cipro_intermediate_pct, 
-                             "ciprofloxacin", is_genotypic, amr_analysis_count)
+doxy_text <- build_amr_text(doxy_resistant, doxy_resistant_pct, doxy_intermediate, doxy_intermediate_pct,
+                            "doxycycline", amr_analysis_count)
+azithro_text <- build_amr_text(azithro_resistant, azithro_resistant_pct, azithro_intermediate, azithro_intermediate_pct,
+                               "azithromycin", amr_analysis_count)
+cipro_text <- build_amr_text(cipro_resistant, cipro_resistant_pct, cipro_intermediate, cipro_intermediate_pct,
+                             "ciprofloxacin", amr_analysis_count)
 cat(paste(c(doxy_text, azithro_text, cipro_text), collapse = "; "), ".", sep="")
+# FRONTLINE AMR SCORE - headline only. The full per-score distribution is Level 1/2 detail; a decision maker may need how many isolates
+# resist how many of the frontline drugs.
+if (length(frontline_scores) > 0) {
+  scored <- frontline_scores[!is.na(frontline_scores)]
+  no_data_count <- sum(is.na(frontline_scores))
+  if (length(scored) > 0) {
+    any_resistance <- sum(scored > 0)
+    all_three      <- sum(scored == 3)
+    cat(" Overall, ", any_resistance, " of ", length(scored), " ",
+        pluralise(length(scored), "isolate"), " (",
+        .format_pct(any_resistance, length(scored)), "\\%) ",
+        if (any_resistance == 1) "carries" else "carry",
+        " predicted resistance to at least one frontline antibiotic", sep = "")
+    if (all_three > 0) {
+      cat(", including ", all_three, " with predicted resistance to all three", sep = "")
+    }
+    cat(" \\textit{(Frontline AMR Score 0-3; full breakdown in the Level 1-3 reports)}.", sep = "")
+  }
+  if (no_data_count > 0) {
+    cat(" ", no_data_count, " ", pluralise(no_data_count, "isolate"),
+        " had no AMR data available.", sep = "")
+  }
+}
 # plasmid info - also adjusted for the sample set being used:
 if (plasmids_detected && isolates_with_plasmids > 0) {
-  cat(" Additionally, mobile genetic elements (plasmids) capable of transmitting drug resistance genes were detected genotypically in ", 
+  cat(" In addition, potential resistance-transmitting plasmids were detected in ",
       isolates_with_plasmids, " ", pluralise(isolates_with_plasmids, "isolate"), ".", sep="")
 }
 cat("\n\n")
@@ -1035,17 +1055,17 @@ cat("\\item \\textbf{Genetic Relationships:} ")
 if (!is.na(median_snps) && total_snp_samples > 1) {
   # firstly - report overall diversity for ALL samples meeting quality thresholds.
   cat("Overall genetic diversity between all ", total_snp_samples, " ", 
-      pluralise(total_snp_samples, "isolate"), " meeting quality thresholds is \\textbf{", 
-      genetic_diversity_level, "} (median ", round(median_snps), " ", 
-      pluralise(round(median_snps), "SNP"), " between isolate pairs (SNPs = Single nucleotide polymorphisms: single-letter changes in the DNA sequence)", sep="")
+      pluralise(total_snp_samples, "isolate"), " meeting quality thresholds is ", 
+      genetic_diversity_level, " (median ", round(median_snps), " ", 
+      pluralise(round(median_snps), "SNP"), " between isolate pairs (SNPs = single-letter DNA changes)", sep="")
   if (!is.na(q25_snps) && !is.na(q75_snps)) {
     cat("; ", round(q25_snps), "-", round(q75_snps), " SNPs (IQR)", sep="")
   }
   cat("). ")
   # secondly - report GTFCC-specific relationships w/ detail.
-  if (total_gtfcc_cases > 1 && (identical_count > 0 || closely_related_count > 0)) {
-    cat("Of the ", total_gtfcc_cases, " ", pluralise(total_gtfcc_cases, "sample"), 
-        " meeting the GTFCC definition for cholera, ", sep="")
+  if (length(focus_samples) > 1 && (identical_count > 0 || closely_related_count > 0)) {
+    cat("Of the ", gtfcc_snp_count, " ", pluralise(gtfcc_snp_count, "isolate"),
+        " ", focus_label, ", ", sep="")
     relationship_parts <- c()
     if (identical_count > 0) {
       relationship_parts <- c(relationship_parts, 
@@ -1062,30 +1082,23 @@ if (!is.na(median_snps) && total_snp_samples > 1) {
                " not genetically identical to any isolate)"))
     }
     cat(paste(relationship_parts, collapse = "; "), ". ", sep="")
-    # adding GTFCC-specific diversity stats - but only if GTFCC sample count differs from total quality-passing samples.
-    if (!is.na(median_snp_gtfcc) && gtfcc_snp_count != total_snp_samples) {
-      cat("Overall genetic diversity between these isolates is \\textbf{", gtfcc_diversity_level, "}, with typical SNP differences of ", 
-          round(q25_gtfcc), "-", round(q75_gtfcc), " SNPs (IQR; median: ", round(median_snp_gtfcc), " SNPs). ", sep="")
-    }
   } else if (total_gtfcc_cases == 1) {
-    cat("Only one sample meets the GTFCC definition for cholera, so pairwise comparisons between GTFCC isolates are not possible. ")
+    cat("Only one isolate meets the GTFCC definition for cholera, so pairwise comparisons between GTFCC isolates are not possible. ")
   }
-  # thirdly - interpretations at the END (covering both overall diversity AND the  close relationships).
+  # thirdly - interpretations at the END (covering both overall diversity AND the close relationships).
   if (genetic_diversity_level %in% c("very low", "low")) {
-    cat("Low genetic diversity between isolates might be suggestive of recent transmission and/or a common source outbreak. ")
+    cat("Low genetic diversity may reflect recent transmission and/or a common-source outbreak. ")
   } else if (genetic_diversity_level == "moderate") {
-    cat("Moderate genetic diversity between isolates might be suggestive of multiple introduction eventss and/or ongoing local evolution. ")
+    cat("Moderate genetic diversity may reflect multiple introductions and/or local evolution over time. ")
   } else {
-    cat("High genetic diversity between isolates might be suggestive of multiple introduction events and/or ongoing local evolution and/or presence of non-7PET isolates and/or potential sequencing artefacts. ")
+    cat("High genetic diversity may reflect multiple introductions, local evolution over time, non-7PET isolates in the set, or sequencing artefacts. ")
   }
-  # adding close relationship interpretation (if applicable).
-  if (total_gtfcc_cases > 1 && (identical_count > 0 || closely_related_count > 0)) {
-    cat("Identical isolates and/or isolates differing by few SNPs can indicate recent transmission and/or potential common sources.")
-  } else if (total_gtfcc_cases == 0) {
-    cat(" ")
+  # close-relationship interpretation is folded into the diversity interpretation above rather than given its own sentence.
+  if (length(focus_samples) > 1 && (identical_count > 0 || closely_related_count > 0)) {
+    cat("Identical or near-identical isolates can indicate recent transmission and/or a common source.")
   }
 } else if (total_snp_samples == 1) {
-  cat("Only one sample meets quality thresholds; genetic diversity assessment requires multiple samples.")
+  cat("Only one isolate meets quality thresholds; genetic diversity assessment requires multiple isolates.")
 } else {
   cat("Genetic diversity analysis was not available for this dataset.")
 }
@@ -1117,11 +1130,7 @@ if (use_compact_mode) {
 \vfill
 
 \begin{center}
-\rule{0.8\textwidth}{0.5pt}
-
-\vspace{0.2cm}
-
-\small
-\textit{This report was generated using VibReport, a custom R Shiny application developed for automated cholera genomic surveillance reporting based on analyses carried out using Vibriowatch (part of Pathogenwatch-v82).}
+\scriptsize
+\textit{Generated using VibReport from analyses carried out using Vibriowatch (part of Pathogenwatch, last tested on v89). VibReport is a research and surveillance tool only - not a diagnostic tool - and its findings must not be used to diagnose patients or guide treatment without confirmation from qualified healthcare professionals and validated laboratory testing.}
 
 \end{center}
