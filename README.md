@@ -152,9 +152,7 @@ the containers writable layer (including all uploaded files and temporary artefa
 
 ## User Manual
 
-A step-by-step walkthrough of how to generate the required input files from your Vibriowatch analysis, upload them to VibReport, and produce each of the four report formats is available in the project wiki:
-
-> *LINK TO BE ADDED (GitHub Wiki/PDF)*
+An up-to-date step-by-step walkthrough of how to generate the required input files from your Vibriowatch analysis, upload them to VibReport, and produce each of the four report formats is available in `docs/Text_S2_VibReport-v1.0.0_User_Handbook.pdf` and `docs/Text_S2_VibReport-v1.0.0_User_Handbook.docx`.
 
 ## Vibriowatch Output & VibReport Input Files
 
@@ -178,9 +176,9 @@ In some Vibriowatch collections, it may not be possible to download the AMR gene
 | 12 | Phylogenetic Tree                | `Tree.nwk`                                   | Pathogenwatch                     |
 | 13 | Contextual Collection Metadata   | `Metadata.csv`                               | Pathogenwatch                     |
 
-> **A note on metadata files.** Pathogenwatch exports its own collection metadata as `Metadata.csv` (item 13). Your *private* isolate metadata (item 1) must be a separate CSV with any other filename ('private_metadata.csv' is RECOMMENDED), and must contain `latitude` and `longitude` columns to enable geographic mapping. The Smart File Upload routine in the app uses filename pattern matching to assign files automatically, so the naming convention matters.
+> **A note on metadata files.** Pathogenwatch exports its own collection metadata as `Metadata.csv` (item 13). Your *private* isolate metadata (item 1) must be a separate CSV with any other filename ('private_metadata.csv' is RECOMMENDED), and must contain `latitude` and `longitude` columns to enable geographic mapping. The File Upload routine in the app uses filename pattern matching to assign files automatically, so the naming convention matters.
 
-All files can be dropped into the app's Smart File Upload zone in a single batch, or one at a time in any order - VibReport will sort them into the correct slots automatically either way.
+All files can be dropped into the app's File Upload dropzone in a single batch, or one at a time in any order - VibReport will sort them into the correct slots automatically either way.
 
 ## Local Installation
 
@@ -223,19 +221,7 @@ For users who wish to modify the application or customise the report templates, 
 
 ### Required Dependencies
 
-The R package stack is grouped by purpose below. A fully pinned dependency manifest is available in `renv.lock`.
-
-| Category              | Packages                                                                                              |
-| --------------------- | ----------------------------------------------------------------------------------------------------- |
-| Shiny framework       | `shiny`, `shinydashboard`, `shinyjs`, `shinyWidgets`, `shinycssloaders`, `fresh`, `DT`                |
-| Data manipulation     | `dplyr`, `tidyr`, `purrr`, `tibble`, `stringr`, `lubridate`, `readr`, `glue`, `janitor`               |
-| Phylogenetics         | `ape`, `ggtree`, `ggtreeExtra`, `treeio`, `phytools`, `phangorn`, `phylotools`                        |
-| Visualisation         | `ggplot2`, `ggforce`, `ggiraph`, `ggnewscale`, `ggrepel`, `plotly`, `heatmaply`, `pheatmap`, `scatterpie`, `cowplot`, `RColorBrewer`, `viridisLite`, `scales` |
-| Geospatial / mapping  | `leaflet`, `sf`, `geosphere`, `maps`, `rnaturalearth`, `rnaturalearthdata`, `rnaturalearthhires`, `ggspatial`, `prettymapr`, `rjson` |
-| Reporting             | `rmarkdown`, `knitr`, `tinytex`, `htmltools`, `htmlwidgets`                                           |
-| Utilities             | `here`, `jsonlite`, `gridExtra`, `igraph`, `tinsel`                                                   |
-
-System-level dependencies (Ubuntu/Debian package names) include `libgdal-dev`, `libgeos-dev`, `libproj-dev`, `libudunits2-dev`, `libcurl4-openssl-dev`, `libssl-dev`, `libxml2-dev`, `libcairo2-dev`, `libfontconfig1-dev`, `libfreetype6-dev`, and a TeX Live installation (`texlive-latex-base`, `texlive-luatex`, `texlive-fonts-recommended`, `texlive-fonts-extra`) for PDF report generation. The `tools/install_system_dependencies.sh` script should handles all of these.
+A fully pinned dependency manifest is available in `renv.lock`.
 
 ## Citation
 
@@ -249,9 +235,9 @@ A manuscript describing VibReport is in preparation; this entry will be updated 
 
 VibReport is released under the [MIT License](LICENSE). 
 
-**A note for redistributors.** The MIT licence covers VibReport's own source code. VibReport runs on R and depends on a number of third-party R packages, some of which are licensed under the GNU General Public Licence (including `rmarkdown`, `knitr`, `ggiraph`, `ggspatial`, `shinyWidgets`, `sf` and `ape`), as is R itself. Those packages keep their own licences. If you redistribute VibReport as a combined work that bundles them — most obviously the Docker image, which packages the full dependency set — the GPL terms apply to those components, and you should treat the combined distribution accordingly. Every dependency is open source and available from CRAN or Bioconductor; `renv.lock` records the exact versions.
+**A note for redistributors.** The MIT licence covers VibReport's own source code. VibReport runs on R and depends on a number of third-party R packages, some of which are licensed under the GNU General Public Licence, as is R itself. Those packages keep their own licenses. If you redistribute VibReport as a combined work that bundles them — most obviously the Docker image, which packages the full dependency set — the GPL terms apply to those components, and you should treat the combined distribution accordingly. Every dependency is open source and available from CRAN or Bioconductor; `renv.lock` records the exact versions.
 
-If you use VibReport in published work, please also see [Citation](#citation) above — the licence does not require citation, but we would appreciate it.
+If you use VibReport in published work, please also see [Citation](#citation) above — the license does not require citation, but we would appreciate it.
 
 ## Contact
 
