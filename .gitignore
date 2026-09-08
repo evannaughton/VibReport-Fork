@@ -34,3 +34,6 @@ report_templates/*.log
 # any OS-generated files. #
 .DS_Store
 Thumbs.db
+
+# Other IDE files. #
+.idea

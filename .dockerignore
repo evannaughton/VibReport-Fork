@@ -1,7 +1,13 @@
+Dockerfile
+docker-compose.yml
+docs/
 .Rhistory
 .git
 .gitignore
 manifest.json
 rsconnect/
 .Rproj.user
-docs/
+.pre-commit-config.yaml
+.gitlab-ci.yml
+.idea
+.env
