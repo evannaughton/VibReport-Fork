@@ -220,6 +220,7 @@ samples_passing_quality <- character(0)
 
 if (!is.null(params$sample_data$value$df_stats)) {
   df_stats <- params$sample_data$value$df_stats
+  total_samples_submitted <- nrow(df_stats)
   sample_name_col <- NULL
   possible_name_cols <- c("NAME", "name", "Name", "Sample", "sample", "ID", "id", "Genome.Name", "genome_name")
   for (col in possible_name_cols) {
@@ -454,7 +455,7 @@ if (exists("enhanced_gtfcc_lineage_assessment") && !is.null(df_typing_filtered))
 
 total_gtfcc_cases <- length(gtfcc_meeting_samples)
 total_non_gtfcc_cases <- length(non_gtfcc_samples)
-gtfcc_pct <- if(isolate_count > 0) round((total_gtfcc_cases/isolate_count)*100, 1) else 0
+gtfcc_pct <- if(isolate_count > 0) format_pct_value((total_gtfcc_cases/isolate_count)*100) else 0
 public_health_concern <- data_quality_acceptable && total_gtfcc_cases > 0
 
 
@@ -506,7 +507,7 @@ if (!is.null(snp_matrix) && !is.null(df_typing_filtered)) {
             total_7pet_pairs <- (n_isolates * (n_isolates - 1)) / 2
             if (total_7pet_pairs > 0 && high_snp_pairs > 0) {
               snp_quality_warning <- TRUE
-              pct_high_snp <- round((high_snp_pairs / total_7pet_pairs) * 100, 1)
+              pct_high_snp <- format_pct_value((high_snp_pairs / total_7pet_pairs) * 100)
             }
           }
         }
@@ -622,22 +623,23 @@ if (!is.null(amr) && length(amr_sample_set) > 0) {
 }
 
 
-doxy_resistant_pct <- if(amr_analysis_count > 0) round((doxy_resistant/amr_analysis_count)*100, 1) else 0
-doxy_intermediate_pct <- if(amr_analysis_count > 0) round((doxy_intermediate/amr_analysis_count)*100, 1) else 0
-azithro_resistant_pct <- if(amr_analysis_count > 0) round((azithro_resistant/amr_analysis_count)*100, 1) else 0
-azithro_intermediate_pct <- if(amr_analysis_count > 0) round((azithro_intermediate/amr_analysis_count)*100, 1) else 0
-cipro_resistant_pct <- if(amr_analysis_count > 0) round((cipro_resistant/amr_analysis_count)*100, 1) else 0
-cipro_intermediate_pct <- if(amr_analysis_count > 0) round((cipro_intermediate/amr_analysis_count)*100, 1) else 0
+doxy_resistant_pct <- if(amr_analysis_count > 0) format_pct_value((doxy_resistant/amr_analysis_count)*100) else 0
+doxy_intermediate_pct <- if(amr_analysis_count > 0) format_pct_value((doxy_intermediate/amr_analysis_count)*100) else 0
+azithro_resistant_pct <- if(amr_analysis_count > 0) format_pct_value((azithro_resistant/amr_analysis_count)*100) else 0
+azithro_intermediate_pct <- if(amr_analysis_count > 0) format_pct_value((azithro_intermediate/amr_analysis_count)*100) else 0
+cipro_resistant_pct <- if(amr_analysis_count > 0) format_pct_value((cipro_resistant/amr_analysis_count)*100) else 0
+cipro_intermediate_pct <- if(amr_analysis_count > 0) format_pct_value((cipro_intermediate/amr_analysis_count)*100) else 0
 
 
 # Frontline AMR Score values for the same sample set, so this reports headline AMR figures match the per-isolate scores in the Levels 1/2/3 reports.
-meta_name_col_for_amr <- find_name_column(df_metadata)
-frontline_score_subset <- if (!is.null(meta_name_col_for_amr) && length(amr_sample_set) > 0) {
-  df_metadata %>% filter(.data[[meta_name_col_for_amr]] %in% amr_sample_set)
+frontline_resolved <- if (length(amr_sample_set) > 0) {
+  resolve_frontline_scores(amr_sample_set, amr_data = amr, metadata = df_metadata)
 } else {
-  df_metadata
+  meta_scores <- df_metadata$AMR_RESISTANCE_SCORE
+  list(scores = meta_scores, n_requested = length(meta_scores), n_scored = sum(!is.na(meta_scores)),
+       n_unscored = sum(is.na(meta_scores)), unscored = character(0))
 }
-frontline_scores <- frontline_score_subset$AMR_RESISTANCE_SCORE
+frontline_scores <- frontline_resolved$scores
 
 
 # PLASMID ANALYSIS (if no GTFCC samples, analyse all samples meeting quality thresholds instead):
@@ -1131,6 +1133,6 @@ if (use_compact_mode) {
 
 \begin{center}
 \scriptsize
-\textit{Generated using VibReport from analyses carried out using Vibriowatch (part of Pathogenwatch, last tested on v89). VibReport is a research and surveillance tool only - not a diagnostic tool - and its findings must not be used to diagnose patients or guide treatment without confirmation from qualified healthcare professionals and validated laboratory testing.}
+\textit{Generated using VibReport from analyses carried out using Vibriowatch (part of Pathogenwatch, last tested on v89). VibReport is a research tool only - not a diagnostic tool.}
 
 \end{center}

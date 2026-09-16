@@ -146,6 +146,7 @@ library(purrr)
 library(htmltools)
 library(htmlwidgets)
 library(RColorBrewer)
+library(gridExtra)
 
 
 # source utils.R: knitr sets the working directory to this templates own directory, but utils.R lives one level up at the app root,
@@ -910,7 +911,7 @@ tryCatch({
                 remaining_count <- nrow(all_plasmid_types) - 5
                 plasmid_details <- paste0(plasmid_details, ", and ", remaining_count, " other plasmid types")
               }
-              plasmid_sentence <- glue("Plasmid sequences detected in {isolates_with_plasmids} of {total_isolates} isolates ({round(isolates_with_plasmids/total_isolates*100, 1)}%). Plasmid types identified: {plasmid_details}.")
+              plasmid_sentence <- glue("Plasmid sequences detected in {isolates_with_plasmids} of {total_isolates} isolates ({format_pct_value(isolates_with_plasmids/total_isolates*100)}%). Plasmid types identified: {plasmid_details}.")
             } else {
               plasmid_sentence <- glue("Plasmid sequences detected in {isolates_with_plasmids} of {total_isolates} isolates, but plasmid types could not be determined.")
             }
@@ -1006,22 +1007,22 @@ tryCatch({
           # describe overall pattern with appropriate language based on %.
           if (close_percentage >= 80) {
             relationship_context <- paste0("and most ", pluralise_isolate(total_isolates), 
-                  " being very closely genetically related (", close_percentage, 
+                  " being very closely genetically related (", format_pct_value(close_percentage), 
                   "% of isolate pairs are ≤ 5 SNPs apart)")
           } else if (close_percentage >= 50) {
             relationship_context <- paste0("and many ", pluralise_isolate(total_isolates), 
-                  " showing close genetic relationships (", close_percentage, 
+                  " showing close genetic relationships (", format_pct_value(close_percentage), 
                   "% of isolate pairs are ≤ 5 SNPs apart)")
           } else if (close_percentage >= 25) {
             relationship_context <- paste0("and some ", pluralise_isolate(total_isolates), 
-                  " showing close genetic relationships (", close_percentage, 
+                  " showing close genetic relationships (", format_pct_value(close_percentage), 
                   "% of isolate pairs are ≤ 5 SNPs apart)")
           } else if (close_percentage >= 10) {
             relationship_context <- paste0("and a few ", pluralise_isolate(total_isolates), 
-                  " showing close genetic relationships (", close_percentage, 
+                  " showing close genetic relationships (", format_pct_value(close_percentage), 
                   "% of isolate pairs are ≤ 5 SNPs apart)")
           } else {
-            relationship_context <- paste0("and minimal close genetic relationships detected (", close_percentage, 
+            relationship_context <- paste0("and minimal close genetic relationships detected (", format_pct_value(close_percentage), 
                   "% of isolate pairs are ≤ 5 SNPs apart)")
           }
           # combine main sentence w/ the relationship context.
@@ -1383,13 +1384,13 @@ tryCatch({
     cat('<h4>Number of Contigs:</h4>')
     cat('<ul>')
     if (contigs_optimal > 0) {
-      cat('<li>Optimal: ', contigs_optimal, ' (', round(contigs_optimal/total_samples * 100, 1), '%)</li>', sep='')
+      cat('<li>Optimal: ', contigs_optimal, ' (', format_pct_value(contigs_optimal/total_samples * 100), '%)</li>', sep='')
     }
     if (contigs_acceptable > 0) {
-      cat('<li>Acceptable: ', contigs_acceptable, ' (', round(contigs_acceptable/total_samples * 100, 1), '%)</li>', sep='')
+      cat('<li>Acceptable: ', contigs_acceptable, ' (', format_pct_value(contigs_acceptable/total_samples * 100), '%)</li>', sep='')
     }
     if (contigs_suboptimal > 0) {
-      cat('<li>Suboptimal: ', contigs_suboptimal, ' (', round(contigs_suboptimal/total_samples * 100, 1), '%)</li>', sep='')
+      cat('<li>Suboptimal: ', contigs_suboptimal, ' (', format_pct_value(contigs_suboptimal/total_samples * 100), '%)</li>', sep='')
     }
     cat('</ul>')
     cat('</div>')
@@ -1398,13 +1399,13 @@ tryCatch({
     cat('<h4>N50:</h4>')
     cat('<ul>')
     if (n50_optimal > 0) {
-      cat('<li>Optimal: ', n50_optimal, ' (', round(n50_optimal/total_samples * 100, 1), '%)</li>', sep='')
+      cat('<li>Optimal: ', n50_optimal, ' (', format_pct_value(n50_optimal/total_samples * 100), '%)</li>', sep='')
     }
     if (n50_acceptable > 0) {
-      cat('<li>Acceptable: ', n50_acceptable, ' (', round(n50_acceptable/total_samples * 100, 1), '%)</li>', sep='')
+      cat('<li>Acceptable: ', n50_acceptable, ' (', format_pct_value(n50_acceptable/total_samples * 100), '%)</li>', sep='')
     }
     if (n50_suboptimal > 0) {
-      cat('<li>Suboptimal: ', n50_suboptimal, ' (', round(n50_suboptimal/total_samples * 100, 1), '%)</li>', sep='')
+      cat('<li>Suboptimal: ', n50_suboptimal, ' (', format_pct_value(n50_suboptimal/total_samples * 100), '%)</li>', sep='')
     }
     cat('</ul>')
     cat('</div>')
@@ -1416,13 +1417,13 @@ tryCatch({
     cat('<h4>Genome Length:</h4>')
     cat('<ul>')
     if (length_optimal > 0) {
-      cat('<li>Optimal: ', length_optimal, ' (', round(length_optimal/total_samples * 100, 1), '%)</li>', sep='')
+      cat('<li>Optimal: ', length_optimal, ' (', format_pct_value(length_optimal/total_samples * 100), '%)</li>', sep='')
     }
     if (length_acceptable > 0) {
-      cat('<li>Acceptable: ', length_acceptable, ' (', round(length_acceptable/total_samples * 100, 1), '%)</li>', sep='')
+      cat('<li>Acceptable: ', length_acceptable, ' (', format_pct_value(length_acceptable/total_samples * 100), '%)</li>', sep='')
     }
     if (length_suboptimal > 0) {
-      cat('<li>Suboptimal: ', length_suboptimal, ' (', round(length_suboptimal/total_samples * 100, 1), '%)</li>', sep='')
+      cat('<li>Suboptimal: ', length_suboptimal, ' (', format_pct_value(length_suboptimal/total_samples * 100), '%)</li>', sep='')
     }
     cat('</ul>')
     cat('</div>')
@@ -1431,13 +1432,13 @@ tryCatch({
     cat('<h4>GC Content:</h4>')
     cat('<ul>')
     if (gc_optimal > 0) {
-      cat('<li>Optimal: ', gc_optimal, ' (', round(gc_optimal/total_samples * 100, 1), '%)</li>', sep='')
+      cat('<li>Optimal: ', gc_optimal, ' (', format_pct_value(gc_optimal/total_samples * 100), '%)</li>', sep='')
     }
     if (gc_acceptable > 0) {
-      cat('<li>Acceptable: ', gc_acceptable, ' (', round(gc_acceptable/total_samples * 100, 1), '%)</li>', sep='')
+      cat('<li>Acceptable: ', gc_acceptable, ' (', format_pct_value(gc_acceptable/total_samples * 100), '%)</li>', sep='')
     }
     if (gc_suboptimal > 0) {
-      cat('<li>Suboptimal: ', gc_suboptimal, ' (', round(gc_suboptimal/total_samples * 100, 1), '%)</li>', sep='')
+      cat('<li>Suboptimal: ', gc_suboptimal, ' (', format_pct_value(gc_suboptimal/total_samples * 100), '%)</li>', sep='')
     }
     cat('</ul>')
     cat('</div>')
@@ -1499,7 +1500,7 @@ tryCatch({
     samples_not_meeting_standards <- failing_samples[failing_samples$suboptimal_count >= 3, ]
     cat("> **Quality Standards Threshold:** Isolates are considered as not meeting quality standards if they have suboptimal values for **3 or more** of the 4 key assembly quality metrics (N50, Number of Contigs, Genome Length, GC Content).\n\n")
     if (nrow(samples_not_meeting_standards) > 0) {
-      cat(paste0("> **Isolates Not Meeting Quality Standards:** ", nrow(samples_not_meeting_standards), " of ", total_samples, " isolates (", round(nrow(samples_not_meeting_standards)/total_samples * 100, 1), "%) do not meet quality standards.\n\n"))
+      cat(paste0("> **Isolates Not Meeting Quality Standards:** ", nrow(samples_not_meeting_standards), " of ", total_samples, " isolates (", format_pct_value(nrow(samples_not_meeting_standards)/total_samples * 100), "%) do not meet quality standards.\n\n"))
       # create a detailed list of failing samples.
       cat('<div style="background-color: #fff3cd; border: 1px solid #ffeaa7; border-radius: 5px; padding: 15px; margin: 15px 0;">')
       cat('<h4 style="color: #856404; margin-top: 0;">⚠️ Isolates Requiring Quality Review:</h4>')
@@ -2393,7 +2394,7 @@ if (!is.null(.amr_data) && !is.null(.metadata_df) && !is.null(.found_pheno_col))
       total_discordant <- smry$pheno_only + smry$geno_only + smry$partial
       cat(glue::glue(
         "\n> **AMR Concordance:** Phenotype and genotype calls agreed on ",
-        "{smry$pct}% of antibiotic-isolate pairs ({smry$concordant}/{smry$total}). ",
+        "{format_pct_value(smry$pct)}% of antibiotic-isolate pairs ({smry$concordant}/{smry$total}). ",
         if (total_discordant > 0)
           glue::glue("{total_discordant} pair(s) showed full or partial discordance ",
                      "({smry$pheno_only + smry$geno_only} full, {smry$partial} partial/intermediate) ",
@@ -3905,9 +3906,9 @@ tryCatch({
   # STEP 2: quality filtering (if any samples failed).
   if (n_failing_samples > 0) {
     cat('> **Step 2 - Quality Filtering:** Of the ', total_samples_submitted, ' submitted isolates, ', n_failing_samples,
-        ' ', if(n_failing_samples == 1) "isolate" else "isolates", ' (', round((n_failing_samples/total_samples_submitted)*100, 1),
+        ' ', if(n_failing_samples == 1) "isolate" else "isolates", ' (', format_pct_value((n_failing_samples/total_samples_submitted)*100),
         '%) ', if(n_failing_samples == 1) "was" else "were", ' excluded from GTFCC assessment due to having ≥ 3 suboptimal quality metrics across N50 contiguity, assembly fragmentation, genome length, and GC content. These isolates may require validation using external methods/workfows before their GTFCC status can be determined. The remaining ',
-        isolate_count, ' ', if(isolate_count == 1) "isolate" else "isolates", ' (', round((isolate_count/total_samples_submitted)*100, 1),
+        isolate_count, ' ', if(isolate_count == 1) "isolate" else "isolates", ' (', format_pct_value((isolate_count/total_samples_submitted)*100),
         '%) met quality thresholds and proceeded to GTFCC lineage assessment (Phase 2).\n', sep='')
   } else {
     cat('> **Step 2 - Quality Filtering:** All ', total_samples_submitted, 
@@ -3986,9 +3987,9 @@ tryCatch({
     # generate streamlined assessment:
     total_confident_gtfcc <- definitive_gtfcc_cases + quality_impacted_gtfcc
     if (quality_impacted_gtfcc > 0) {
-      total_confident_pct <- round(total_confident_gtfcc/total_isolates_summary * 100, 1)
-      definitive_pct <- round(definitive_gtfcc_cases/total_isolates_summary * 100, 1)
-      quality_impacted_pct <- round(quality_impacted_gtfcc/total_isolates_summary * 100, 1)
+      total_confident_pct <- format_pct_value(total_confident_gtfcc/total_isolates_summary * 100)
+      definitive_pct <- format_pct_value(definitive_gtfcc_cases/total_isolates_summary * 100)
+      quality_impacted_pct <- format_pct_value(quality_impacted_gtfcc/total_isolates_summary * 100)
       streamlined_text <- paste0("\n> \n> **Isolates that Meet the GTFCC Definition for Cholera - Isolates of Concern:** ", total_confident_gtfcc, " of ", total_isolates_summary, 
                                 " isolates (", total_confident_pct, "%) meet the GTFCC definition for cholera (7PET lineage + complete *ctxA* and *ctxB* toxigenic profile). ",
                                 "This includes ", definitive_gtfcc_cases, " ", if(definitive_gtfcc_cases == 1) "isolate" else "isolates", " (", definitive_pct, "%) with  VC1 PopPUNK cluster assignment (7PET lineage) and the presence of both cholera toxin genes, ",
@@ -4010,7 +4011,7 @@ tryCatch({
       implications$gtfcc_streamlined <- streamlined_text
     } else if (definitive_gtfcc_cases > 0) {
       # all cases are definitive (clean VC1 + toxigenic) - no quality concerns.
-      definitive_pct <- round(definitive_gtfcc_cases/total_isolates_summary * 100, 1)
+      definitive_pct <- format_pct_value(definitive_gtfcc_cases/total_isolates_summary * 100)
       streamlined_text <- paste0("\n> \n> **Isolates that Meet the GTFCC Definition for Cholera - Isolates of Concern:** ", definitive_gtfcc_cases, " of ", total_isolates_summary,
                                 " isolates (", definitive_pct, "%) meet the GTFCC definition for cholera (7PET lineage + complete *ctxA* and *ctxB* toxigenic profile). ",
                                 "All ", definitive_gtfcc_cases, " isolates are determined to be PopPUNK cluster VC1 (7PET lineage) with both cholera toxin genes present.")
@@ -4136,7 +4137,7 @@ tryCatch({
           }
         }
         if (ctx_complete_isolates > 0) {
-          ctx_percentage <- round((ctx_complete_isolates / total_isolates_summary) * 100, 1)
+          ctx_percentage <- format_pct_value((ctx_complete_isolates / total_isolates_summary) * 100)
           fallback_text <- paste0("**Isolates that Meet the GTFCC Definition for Cholera - Isolates of Concern:** Enhanced analysis not available. Basic assessment shows ", ctx_complete_isolates, 
                                  " of ", total_isolates_summary, " isolates (", ctx_percentage, 
                                  "%) carry complete cholera toxin genes (*ctxA* + *ctxB*). Lineage analysis required for full GTFCC assessment.")
@@ -4246,15 +4247,17 @@ tryCatch({
     score_breakdown <- NULL
     no_data_count <- 0
     gtfcc_metadata <- NULL
-    if ("AMR_RESISTANCE_SCORE" %in% names(df_metadata)) {
-      meta_name_col <- find_name_column(df_metadata)
-      if (!is.null(meta_name_col)) {
-        gtfcc_metadata <- df_metadata %>%
-          filter(.data[[meta_name_col]] %in% gtfcc_meeting_samples)
-        score_breakdown <- describe_amr_score_breakdown(gtfcc_metadata$AMR_RESISTANCE_SCORE)
-        no_data_count <- sum(is.na(gtfcc_metadata$AMR_RESISTANCE_SCORE))
-      }
-    }
+    # resolved from the antibiotics export rather than by filtering df_metadata to the GTFCC set: gtfcc_meeting_samples is
+    # derived from the typing/virulence exports, which cover every analysed isolate, while the private metadata can cover
+    # fewer - so the old filter dropped any GTFCC isolate with no metadata row and reported the score distribution over a
+    # smaller set than gtfcc_count, the denominator used for the percentages just below. no_data_count now counts isolates
+    # that genuinely cannot be scored, so the clause it drives states a real gap. Same resolver as Level 3 and the
+    # Executive Summary, so the three reports cannot disagree about the same isolates.
+    frontline_gtfcc <- resolve_frontline_scores(gtfcc_meeting_samples,
+                                                amr_data = params$sample_data$value$amr,
+                                                metadata = df_metadata)
+    score_breakdown <- describe_amr_score_breakdown(frontline_gtfcc$scores)
+    no_data_count <- frontline_gtfcc$n_unscored
     # build AMR text, leading with the per-antibiotic breakdown rather than the score distribution...
     amr_text <- paste0("**Predicted Frontline AMR within Isolates of Concern (genotypic):** ",
                       "Of the ", gtfcc_count, " isolates meeting the GTFCC definition for cholera, predicted (genotypic) resistance to the 3 GTFCC-recommended frontline antibiotics for cholera treatment (doxycycline, azithromycin, and ciprofloxacin [4][8]) - using Vibriowatch's genomic predictions - was as follows: ")
@@ -4264,10 +4267,10 @@ tryCatch({
     if (doxy_resistant > 0 || doxy_intermediate > 0) {
       resist_parts <- c()
       if (doxy_resistant > 0) {
-        resist_parts <- c(resist_parts, paste0(doxy_resistant, " (", round(doxy_resistant/gtfcc_count*100, 1), "%) ", resistance_verb, " resistance"))
+        resist_parts <- c(resist_parts, paste0(doxy_resistant, " (", format_pct_value(doxy_resistant/gtfcc_count*100), "%) ", resistance_verb, " resistance"))
       }
       if (doxy_intermediate > 0) {
-        resist_parts <- c(resist_parts, paste0(doxy_intermediate, " (", round(doxy_intermediate/gtfcc_count*100, 1), "%) ", resistance_verb, " partial resistance"))
+        resist_parts <- c(resist_parts, paste0(doxy_intermediate, " (", format_pct_value(doxy_intermediate/gtfcc_count*100), "%) ", resistance_verb, " partial resistance"))
       }
       amr_text <- paste0(amr_text, paste(resist_parts, collapse = " and "), " to doxycycline")
     } else {
@@ -4277,10 +4280,10 @@ tryCatch({
     if (azithro_resistant > 0 || azithro_intermediate > 0) {
       resist_parts <- c()
       if (azithro_resistant > 0) {
-        resist_parts <- c(resist_parts, paste0(azithro_resistant, " (", round(azithro_resistant/gtfcc_count*100, 1), "%) ", resistance_verb, " resistance"))
+        resist_parts <- c(resist_parts, paste0(azithro_resistant, " (", format_pct_value(azithro_resistant/gtfcc_count*100), "%) ", resistance_verb, " resistance"))
       }
       if (azithro_intermediate > 0) {
-        resist_parts <- c(resist_parts, paste0(azithro_intermediate, " (", round(azithro_intermediate/gtfcc_count*100, 1), "%) ", resistance_verb, " partial resistance"))
+        resist_parts <- c(resist_parts, paste0(azithro_intermediate, " (", format_pct_value(azithro_intermediate/gtfcc_count*100), "%) ", resistance_verb, " partial resistance"))
       }
       amr_text <- paste0(amr_text, "; ", paste(resist_parts, collapse = " and "), " to azithromycin")
     } else {
@@ -4290,10 +4293,10 @@ tryCatch({
     if (cipro_resistant > 0 || cipro_intermediate > 0) {
       resist_parts <- c()
       if (cipro_resistant > 0) {
-        resist_parts <- c(resist_parts, paste0(cipro_resistant, " (", round(cipro_resistant/gtfcc_count*100, 1), "%) ", resistance_verb, " resistance"))
+        resist_parts <- c(resist_parts, paste0(cipro_resistant, " (", format_pct_value(cipro_resistant/gtfcc_count*100), "%) ", resistance_verb, " resistance"))
       }
       if (cipro_intermediate > 0) {
-        resist_parts <- c(resist_parts, paste0(cipro_intermediate, " (", round(cipro_intermediate/gtfcc_count*100, 1), "%) ", resistance_verb, " partial resistance"))
+        resist_parts <- c(resist_parts, paste0(cipro_intermediate, " (", format_pct_value(cipro_intermediate/gtfcc_count*100), "%) ", resistance_verb, " partial resistance"))
       }
       amr_text <- paste0(amr_text, "; ", paste(resist_parts, collapse = " and "), " to ciprofloxacin")
     } else {
@@ -4307,14 +4310,14 @@ tryCatch({
         sb_count <- score_breakdown$count[i]
         score_parts <- c(score_parts,
                         paste0(sb_score, "/3 for ", sb_count, " ", if(sb_count == 1) "isolate" else "isolates",
-                              " (", round(sb_count/gtfcc_count*100, 1), "%)"))
+                              " (", format_pct_value(sb_count/gtfcc_count*100), "%)"))
       }
     }
     if (no_data_count > 0) {
       score_parts <- c(score_parts,
                       paste0(no_data_count, " ", if(no_data_count == 1) "isolate has" else "isolates have",
                             " no AMR resistance data available (",
-                            round(no_data_count/gtfcc_count*100, 1), "%)"))
+                            format_pct_value(no_data_count/gtfcc_count*100), "%)"))
     }
     if (length(score_parts) > 0) {
       amr_text <- paste0(amr_text, ". This gives a Frontline AMR Score of ", paste(score_parts, collapse = ", "), ".")
@@ -4646,7 +4649,7 @@ cat('> **For Technical Details:** Complete methodological information, quality c
 cat('</div>')
 cat('<div style="background-color: #fff3cd; border: 2px solid #ffc107; border-radius: 5px; padding: 15px; margin: 20px 0;">')
 cat('<h4 style="color: #856404; margin-top: 0;">⚠️ Note</h4>')
-cat('<p style="margin-bottom: 0;">VibReport is a research and surveillance tool only - it is not a diagnostic tool, and its findings must not be used to diagnose patients or guide treatment decisions without confirmation from qualified healthcare professionals and validated laboratory testing.</p>')
+cat('<p style="margin-bottom: 0;">VibReport is a research tool only - it is not a diagnostic tool.</p>')
 cat('</div>')
 ```
 
