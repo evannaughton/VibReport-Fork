@@ -588,6 +588,84 @@ resolve_amr_resistance <- function(df) {
 }
 
 
+# build the per-isolate Frontline AMR Score table straight from the antibiotics export.
+#
+# server.R computes these exact numbers in calculate_amr_risk_from_profile() (which now calls this
+# function, so there is only one implementation), but it then left_joins them onto the private
+# metadata - so a score only survives for isolates the metadata happens to cover. The private
+# metadata is the users own file rather than a Pathogenwatch export, and can legitimately describe
+# fewer isolates than were actually sequenced; Antibiotics.csv covers every analysed isolate. Any
+# report sentence counting isolates by score should therefore resolve against this table, not
+# against whatever the metadata join left behind. Uses the shared primitives
+# (classify_amr_resistance_genotype / amr_resistance_score / describe_amr_resistance) rather than
+# re-deriving anything, so a score built here is identical to the metadata-attached one.
+build_frontline_score_table <- function(amr_data, name_col = NULL) {
+  if (is.null(amr_data) || nrow(amr_data) == 0) return(NULL)
+  pick <- function(aliases) {
+    hit <- which(tolower(names(amr_data)) %in% aliases)
+    if (length(hit) == 0) NULL else names(amr_data)[hit[1]]
+  }
+  # callers that have already resolved the isolate-name column pass it in, so this cannot pick a
+  # different column from the one they are about to join on.
+  if (is.null(name_col) || !name_col %in% names(amr_data)) name_col <- find_name_column(amr_data)
+  if (is.null(name_col)) name_col <- pick(c("genome name", "genome.name", "genome_name", "name", "isolate", "id"))
+  doxy_col  <- pick(c("doxycycline", "dox", "doxy"))
+  azi_col   <- pick(c("azithromycin", "azm", "azi"))
+  cipro_col <- pick(c("ciprofloxacin", "cip", "cipro"))
+  if (is.null(name_col) || is.null(doxy_col) || is.null(azi_col) || is.null(cipro_col)) return(NULL)
+  counts <- classify_amr_resistance_genotype(amr_data[[doxy_col]], amr_data[[azi_col]], amr_data[[cipro_col]])
+  data.frame(
+    NAME = as.character(amr_data[[name_col]]),
+    AMR_RESISTANCE_SCORE = amr_resistance_score(counts$full_resistant_count, counts$partial_resistant_count),
+    AMR_RESISTANCE_LABEL = describe_amr_resistance(amr_data[[doxy_col]], amr_data[[azi_col]], amr_data[[cipro_col]], "PREDICTED"),
+    stringsAsFactors = FALSE
+  )
+}
+
+
+# resolve Frontline AMR Scores for a named set of isolates, and report plainly how many of them
+# could not be scored at all.
+#
+# The reports narrate these scores over a set chosen elsewhere - usually the isolates meeting the
+# GTFCC definition, which is derived from the 32-row typing/virulence exports. Filtering the
+# metadata to that set silently drops any isolate the metadata does not cover, so the sentence ends
+# up reporting on a smaller set than its own lead-in claims ("Of the 23 isolates meeting the GTFCC
+# definition ... a Frontline AMR Score of 1.5/3 for 20 isolates"). Resolving against the antibiotics
+# export instead scores every analysed isolate, and n_unscored is returned so a caller can state a
+# genuine gap rather than quietly shrinking its own denominator.
+resolve_frontline_scores <- function(isolate_names, amr_data = NULL, metadata = NULL) {
+  isolate_names <- unique(as.character(isolate_names[!is.na(isolate_names)]))
+  if (length(isolate_names) == 0) {
+    return(list(scores = numeric(0), n_requested = 0L, n_scored = 0L,
+                n_unscored = 0L, unscored = character(0)))
+  }
+  scores <- stats::setNames(rep(NA_real_, length(isolate_names)), isolate_names)
+  # preferred source: the antibiotics export, which covers every analysed isolate.
+  tbl <- build_frontline_score_table(amr_data)
+  if (!is.null(tbl)) {
+    idx <- match(isolate_names, tbl$NAME)
+    scores[!is.na(idx)] <- tbl$AMR_RESISTANCE_SCORE[idx[!is.na(idx)]]
+  }
+  # fallback for anything still unresolved: the score server.R attached to the metadata.
+  if (anyNA(scores) && !is.null(metadata)) {
+    meta_name_col <- find_name_column(metadata)
+    score_col <- names(metadata)[toupper(names(metadata)) == "AMR_RESISTANCE_SCORE"]
+    if (!is.null(meta_name_col) && length(score_col) > 0) {
+      missing_mask <- is.na(scores)
+      idx <- match(names(scores)[missing_mask], as.character(metadata[[meta_name_col]]))
+      scores[missing_mask] <- suppressWarnings(as.numeric(metadata[[score_col[1]]][idx]))
+    }
+  }
+  list(
+    scores      = scores,
+    n_requested = length(isolate_names),
+    n_scored    = sum(!is.na(scores)),
+    n_unscored  = sum(is.na(scores)),
+    unscored    = names(scores)[is.na(scores)]
+  )
+}
+
+
 # get template path.
 get_template_path <- function(template_name) {
   # try these locations in order:
@@ -2080,7 +2158,7 @@ enhanced_gtfcc_lineage_assessment <- function(df_typing, vir_data = NULL) {
   summary_parts <- c()
   if (definitive_7pet > 0) {
     summary_parts <- c(summary_parts, paste0(definitive_7pet, " isolates (", 
-                                             round(definitive_7pet/total_isolates * 100, 1), 
+                                             format_pct_value(definitive_7pet/total_isolates * 100), 
                                              "%) are definitively 7PET (clean PopPUNK cluster VC1)"))
   }
   if (probable_7pet > 0) {
@@ -2104,25 +2182,25 @@ enhanced_gtfcc_lineage_assessment <- function(df_typing, vir_data = NULL) {
     if (novel_probable > 0 && concat_probable > 0) {
       summary_parts <- c(summary_parts, 
                          paste0(probable_7pet, " isolates (", 
-                                round(probable_7pet/total_isolates * 100, 1), 
+                                format_pct_value(probable_7pet/total_isolates * 100), 
                                 "%) have an unresolved lineage assignment with supporting 7PET evidence (", novel_probable, " novel clusters, ",
                                 concat_probable, " merged PopPUNK clusters)"))
     } else if (novel_probable > 0) {
       summary_parts <- c(summary_parts, 
                          paste0(probable_7pet, " isolates (", 
-                                round(probable_7pet/total_isolates * 100, 1), 
+                                format_pct_value(probable_7pet/total_isolates * 100), 
                                 "%) have an unresolved lineage assignment with strong supporting 7PET evidence (novel PopPUNK clusters)"))
     } else {
       summary_parts <- c(summary_parts, 
                          paste0(probable_7pet, " isolates (", 
-                                round(probable_7pet/total_isolates * 100, 1), 
+                                format_pct_value(probable_7pet/total_isolates * 100), 
                                 "%) have an unresolved lineage assignment with supporting 7PET evidence (merged PopPUNK clusters)"))
     }
   }
   if (possible_7pet > 0) {
     summary_parts <- c(summary_parts, 
                        paste0(possible_7pet, " isolates (", 
-                              round(possible_7pet/total_isolates * 100, 1), 
+                              format_pct_value(possible_7pet/total_isolates * 100), 
                               "%) have an unresolved lineage assignment requiring quality review"))
   }
   # summary statement:
@@ -2132,11 +2210,11 @@ enhanced_gtfcc_lineage_assessment <- function(df_typing, vir_data = NULL) {
     main_summary <- paste0("> **Lineage Analysis:** A method for figuring out whether an isolate belongs to the pandemic lineage (7PET) or not, is to look at the PopPUNK cluster of the isolate. PopPUNK is a tool for classifying bacterial isolates into lineages. If the PopPUNK cluster of the isolate is VC1, then the isolate belongs to the current pandemic lineage (7PET) and is the only known epidemic-causing lineage. If the PopPUNK cluster of an isolate is not VC1 (but instead another VC number), there is still a small possibility that the isolate belongs to the pandemic lineage. If an isolate is classified by PopPUNK as belonging to PopPUNK cluster VC1870, then this means that PopPUNK has assigned your isolate to a novel lineage that is not currently in the PopPUNK database. If the isolate has a merged PopPUNK cluster assignment (e.g. 1_923 or 1_823_923_1496_1499), it may be assigning multiple PopPUNK clusters to the one isolate. In the first example, we can see that the isolate has been assigned clusters 1 and 923. This indicates that the isolate may well be 7PET, however the clustering algorithm has detected additional genomic DNA and assigned it to cluster 923 resulting in the merged PopPUNK cluster assignment. In cases like this, it is important to check the QC metrics for any isolate with a merged PopPUNK cluster, as isolate contamination may be interfering with lineage assignment.")
     # generate summary statement: 
     if (definitive_7pet > 0) {
-      definitive_pct <- round(definitive_7pet / total_isolates * 100, 1)
+      definitive_pct <- format_pct_value(definitive_7pet / total_isolates * 100)
       if ((probable_7pet > 0) || (possible_7pet > 0)) {
         # has both definitive & quality-impacted cases.
         may_be_7pet <- probable_7pet + possible_7pet
-        may_be_pct <- round(may_be_7pet / total_isolates * 100, 1)
+        may_be_pct <- format_pct_value(may_be_7pet / total_isolates * 100)
         # create detailed breakdown of the "MAY be 7PET" cases.
         may_be_details <- c()
         # add concatenated/merged cluster details (probable cases).
@@ -2170,7 +2248,7 @@ enhanced_gtfcc_lineage_assessment <- function(df_typing, vir_data = NULL) {
     } else if ((probable_7pet > 0) || (possible_7pet > 0)) {
       # NO definitive, but some quality-impacted potential cases.
       may_be_7pet <- probable_7pet + possible_7pet
-      may_be_pct <- round(may_be_7pet / total_isolates * 100, 1)
+      may_be_pct <- format_pct_value(may_be_7pet / total_isolates * 100)
       may_be_details <- c()
       if (probable_7pet > 0) {
         may_be_details <- c(may_be_details, 
@@ -2194,7 +2272,7 @@ enhanced_gtfcc_lineage_assessment <- function(df_typing, vir_data = NULL) {
     # still report possible cases if they exist.
     if (possible_7pet > 0) {
       main_summary <- paste0(main_summary, " However, ", possible_7pet, " isolates (", 
-                             round(possible_7pet/total_isolates * 100, 1), 
+                             format_pct_value(possible_7pet/total_isolates * 100), 
                              "%) have an unresolved lineage assignment requiring quality review.")
     }
   }
@@ -2923,9 +3001,34 @@ isolates_of_interest_paragraph <- function(interest, total_isolates, latex = FAL
 
 
 # percentages in the implications paragraphs always go to 1 decimal place, so a whole value reads 3.0% next to 35.8% rather than a bare 3%.
+# single formatter for every percentage shown to a reader, so the reports cannot disagree about how
+# one is written. Keeps a decimal place only where there is genuinely a fractional part: 85.2% keeps
+# it, 100% and 0% and 3% do not.
+#
+# The reasoning is about what the number is, not about tidiness. These percentages are proportions of
+# whole isolates, so an exact 100% is a counting statement - every isolate in the set - not a
+# measurement resolved to a tenth. Writing "100.0%" asserts a precision the value does not have and
+# invites the reader to think it might really have been 99.95%. The same goes for 0%. (Note the
+# denominators here are small enough that even one decimal place flatters the data - at 27 isolates a
+# single isolate is 3.7 percentage points - which is the reason not to fix the old inconsistency the
+# other way by forcing decimals on everywhere.)
+#
+# Vectorised, and NA/non-finite in gives NA_character_ out rather than the string "NA".
+format_pct_value <- function(x, digits = 1) {
+  out <- rep(NA_character_, length(x))
+  ok <- !is.na(x) & is.finite(x)
+  if (any(ok)) {
+    formatted <- sprintf(paste0("%.", digits, "f"), round(x[ok], digits))
+    # drop a trailing .0 (or .00 for digits > 1); "100.0" becomes "100", "85.2" is left alone.
+    out[ok] <- sub("\\.0+$", "", formatted)
+  }
+  out
+}
+
+
 .format_pct <- function(count, total) {
   if (is.null(total) || is.na(total) || total <= 0) return(NA_character_)
-  sprintf("%.1f", round(count / total * 100, 1))
+  format_pct_value(count / total * 100)
 }
 
 

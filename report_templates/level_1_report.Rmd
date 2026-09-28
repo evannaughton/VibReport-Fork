@@ -1139,7 +1139,7 @@ if (exists(".show_concordance") && isTRUE(.show_concordance)) {
           "<strong>Concordance summary:</strong> ",
           "{smry$total} phenotype-genotype antibiotic pairs evaluated across ",
           "{smry$n_isolates} isolate(s). ",
-          "{smry$concordant} pairs ({smry$pct}%) were concordant. ",
+          "{smry$concordant} pairs ({format_pct_value(smry$pct)}%) were concordant. ",
           "<strong>{smry$pheno_only}</strong> showed phenotype-only resistance. ",
           "<strong>{smry$geno_only}</strong> showed genotype-only resistance. ",
           if (smry$partial > 0) glue::glue(" {smry$partial} showed partial discordance with intermediate genotype calls.") else "",
@@ -3367,7 +3367,7 @@ cat('> **Application Features:** VibReport integrates multiple genomic analysis 
 cat('</div>')
 cat('<div style="background-color: #fff3cd; border: 2px solid #ffc107; border-radius: 5px; padding: 15px; margin: 20px 0;">')
 cat('<h4 style="color: #856404; margin-top: 0;">⚠️ Note</h4>')
-cat('<p style="margin-bottom: 0;">VibReport is a research and surveillance tool only - it is not a diagnostic tool, and its findings must not be used to diagnose patients or guide treatment decisions without confirmation from qualified healthcare professionals and validated laboratory testing.</p>')
+cat('<p style="margin-bottom: 0;">VibReport is a research tool only - it is not a diagnostic tool.</p>')
 cat('</div>')
 ```
 
