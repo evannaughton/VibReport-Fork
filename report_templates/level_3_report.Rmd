@@ -297,14 +297,14 @@ if (!is.null(typing_data)) {
   total_isolates <- enhanced_lineage_results$counts$total
   # generate lineage_info.
   if (definitive_7pet > 0) {
-    definitive_pct <- round(definitive_7pet / total_isolates * 100, 1)
+    definitive_pct <- format_pct_value(definitive_7pet / total_isolates * 100)
     if (probable_7pet > 0 || possible_7pet > 0) {
       # has both definitive & quality-impacted cases.
       total_potential_7pet <- definitive_7pet + probable_7pet + possible_7pet
-      total_potential_pct <- round(total_potential_7pet / total_isolates * 100, 1)
+      total_potential_pct <- format_pct_value(total_potential_7pet / total_isolates * 100)
       lineage_info <- paste0(definitive_7pet, " of all ", total_isolates, " isolates (", definitive_pct, "%) are 7PET pandemic lineage based on PopPUNK clustering. Additionally, ", 
                              (probable_7pet + possible_7pet), " isolates (", 
-                             round((probable_7pet + possible_7pet) / total_isolates * 100, 1), 
+                             format_pct_value((probable_7pet + possible_7pet) / total_isolates * 100), 
                              "%) MAY be 7PET (*See supplementary information for more details*). 7PET refers to the specific phylogenetic lineage of \\textit{V. cholerae} O1 El Tor that is responsible for the seventh and ongoing cholera pandemic.")
     } else {
       # only definitive 7PET cases.
@@ -313,7 +313,7 @@ if (!is.null(typing_data)) {
   } else if (probable_7pet > 0 || possible_7pet > 0) {
     # no definitive, but some quality-impacted potential cases.
     potential_7pet <- probable_7pet + possible_7pet
-    potential_pct <- round(potential_7pet / total_isolates * 100, 1)
+    potential_pct <- format_pct_value(potential_7pet / total_isolates * 100)
     lineage_info <- paste0("No definitive 7PET lineage detected. However, ", potential_7pet, " isolates (", potential_pct, "%) MAY be 7PET (*See supplementary information for more details*). 7PET refers to the specific phylogenetic lineage of \\textit{V. cholerae} O1 El Tor that is responsible for the seventh and ongoing cholera pandemic.")
   } else {
     # no 7PET evidence - show dominant non-7PET lineage.
@@ -328,7 +328,7 @@ if (!is.null(typing_data)) {
         top_2 <- head(vc_counts_sorted, 2)
         lineage_parts <- sapply(names(top_2), function(vc) {
           count <- top_2[vc]
-          pct <- round(count / total_isolates * 100, 1)
+          pct <- format_pct_value(count / total_isolates * 100)
           paste0("VC", vc, " (", count, " isolates, ", pct, "%)")
         })
         lineage_info <- paste0("No evidence of 7PET pandemic lineage. 7PET refers to the specific phylogenetic lineage of \\textit{V. cholerae} O1 El Tor that is responsible for the seventh and ongoing cholera pandemic. Dominant lineages: ", paste(lineage_parts, collapse = ", "))
@@ -430,7 +430,7 @@ if (!is.null(inctyper_data) && nrow(inctyper_data) > 0) {
         if (nrow(plasmid_types) == 1) {
           plasmid_summary <- paste0(plasmid_types$inc_match[1], " detected in ", 
                                    isolates_with_plasmids, " isolates (", 
-                                   round(plasmid_prevalence * 100, 1), "%).")
+                                   format_pct_value(plasmid_prevalence * 100), "%).")
         } else {
           top_plasmids <- head(plasmid_types, 3)
           plasmid_list <- paste(top_plasmids$inc_match, collapse = ", ")
@@ -438,11 +438,11 @@ if (!is.null(inctyper_data) && nrow(inctyper_data) > 0) {
           if (remaining > 0) {
             plasmid_summary <- paste0(plasmid_list, " and ", remaining, " other types in ", 
                                      isolates_with_plasmids, " isolates (", 
-                                     round(plasmid_prevalence * 100, 1), "%).")
+                                     format_pct_value(plasmid_prevalence * 100), "%).")
           } else {
             plasmid_summary <- paste0(plasmid_list, " detected in ", 
                                      isolates_with_plasmids, " isolates (", 
-                                     round(plasmid_prevalence * 100, 1), "%).")
+                                     format_pct_value(plasmid_prevalence * 100), "%).")
           }
         }
       } else {
@@ -460,7 +460,7 @@ if (!is.null(inctyper_data) && nrow(inctyper_data) > 0) {
           unique_isolates <- length(unique(inctyper_clean[[if("genome_name" %in% names(inctyper_clean)) "genome_name" else names(inctyper_clean)[1]]]))
           plasmid_prevalence <- unique_isolates / isolate_count
           plasmid_summary <- paste0("Plasmids detected in ", unique_isolates, " isolates (", 
-                                   round(plasmid_prevalence * 100, 1), "%) - manual review required")
+                                   format_pct_value(plasmid_prevalence * 100), "%) - manual review required")
           plasmid_risk_level <- "UNKNOWN"
         } else {
           plasmid_summary <- "No plasmids detected"
@@ -738,7 +738,7 @@ if (!is.null(params$sample_data$value$snp_matrix) && !is.null(params$sample_data
             total_7pet_pairs_high_level <- (n_isolates_check * (n_isolates_check - 1)) / 2
             if (total_7pet_pairs_high_level > 0 && high_snp_pairs_high_level > 0) {
               snp_quality_warning_high_level <- TRUE
-              pct_high_snp_high_level <- round((high_snp_pairs_high_level / total_7pet_pairs_high_level) * 100, 1)
+              pct_high_snp_high_level <- format_pct_value((high_snp_pairs_high_level / total_7pet_pairs_high_level) * 100)
             }
           }
         }
@@ -965,7 +965,7 @@ if (data_quality_acceptable) {
 # GENERATE FINAL OUTPUT BOX - updated to match executive report approach w/ combined messaging:
 confidence_assessment_output <- function() {
   # calculate GTFCC percentage (based on quality-passing samples only).
-  gtfcc_pct <- if(isolate_count > 0) round((total_confident_gtfcc / isolate_count) * 100, 1) else 0
+  gtfcc_pct <- if(isolate_count > 0) format_pct_value((total_confident_gtfcc / isolate_count) * 100) else 0
   # whether any of the other three banners will appear below this one - needed by both the title and the body, so resolved once here.
   other_flags_present <- (exists("potential_concern") && potential_concern$n > 0) ||
     (exists("isolates_of_interest") && isolates_of_interest$n > 0)
@@ -1340,9 +1340,9 @@ if (!is.null(vir_data)) {
       }
     }
     # calculate percentages.
-    ctx_complete_pct <- round(ctx_complete_isolates/total_isolates*100, 1)
-    ctx_partial_pct <- round(ctx_partial_isolates/total_isolates*100, 1)
-    ctx_absent_pct <- round(ctx_absent_isolates/total_isolates*100, 1)
+    ctx_complete_pct <- format_pct_value(ctx_complete_isolates/total_isolates*100)
+    ctx_partial_pct <- format_pct_value(ctx_partial_isolates/total_isolates*100)
+    ctx_absent_pct <- format_pct_value(ctx_absent_isolates/total_isolates*100)
     # generate summary based on findings with descriptions.
     ctx_summary <- c()
     if (ctx_complete_isolates > 0) {
@@ -1405,30 +1405,30 @@ if (!is.null(typing_clean)) {
     unassigned_st_count <- st_total - valid_st_total
     # print 7PET ST information.
     if (pandemic_st_count > 0) {
-      pandemic_pct <- round(pandemic_st_count/st_total*100, 1)
+      pandemic_pct <- format_pct_value(pandemic_st_count/st_total*100)
       cat(paste0(pandemic_st_count, " of all ", st_total, " isolate", ifelse(st_total > 1, "s", ""), 
                 " (", pandemic_pct, "%) assigned to 7PET-associated STs (ST69/ST515)"))
       # add non-7PET ST information.
       if (non_pandemic_st_count > 0) {
-        non_pandemic_pct <- round(non_pandemic_st_count/st_total*100, 1)
+        non_pandemic_pct <- format_pct_value(non_pandemic_st_count/st_total*100)
         cat(paste0(". ", non_pandemic_st_count, " of all ", st_total, " isolate", ifelse(st_total > 1, "s", ""), 
                   " (", non_pandemic_pct, "%) assigned to non-7PET STs"))
       }
       # add unassigned ST information.
       if (unassigned_st_count > 0) {
-        unassigned_pct <- round(unassigned_st_count/st_total*100, 1)
+        unassigned_pct <- format_pct_value(unassigned_st_count/st_total*100)
         cat(paste0(" | ", unassigned_st_count, " of all ", st_total, " isolate", ifelse(st_total > 1, "s", ""), 
                   " (", unassigned_pct, "%) unassigned to any ST"))
       }
     } else {
       # no 7PET STs found.
       if (valid_st_total > 0) {
-        valid_pct <- round(valid_st_total/st_total*100, 1)
+        valid_pct <- format_pct_value(valid_st_total/st_total*100)
         cat(paste0(valid_st_total, " of all ", st_total, " isolate", ifelse(st_total > 1, "s", ""), 
                   " (", valid_pct, "%) assigned to non-7PET STs"))
       }
       if (unassigned_st_count > 0) {
-        unassigned_pct <- round(unassigned_st_count/st_total*100, 1)
+        unassigned_pct <- format_pct_value(unassigned_st_count/st_total*100)
         cat(paste0(" | ", unassigned_st_count, " of all ", st_total, " isolate", ifelse(st_total > 1, "s", ""), 
                   " (", unassigned_pct, "%) unassigned to any ST"))
       }
@@ -1456,26 +1456,26 @@ if (!is.null(typing_clean)) {
     cat(" | ")
     # print 7PET serogroup information.
     if (epidemic_serogroup_count > 0) {
-      epidemic_pct <- round(epidemic_serogroup_count/total_isolates_serogroup*100, 1)
+      epidemic_pct <- format_pct_value(epidemic_serogroup_count/total_isolates_serogroup*100)
       cat(paste0(epidemic_serogroup_count, " of all ", total_isolates_serogroup, " isolate", ifelse(total_isolates_serogroup > 1, "s", ""), 
                 " (", epidemic_pct, "%) assigned to 7PET-associated serogroups (O1/O139)"))
       # add non-7PET serogroup information.
       if (non_epidemic_serogroup_count > 0) {
-        non_epidemic_pct <- round(non_epidemic_serogroup_count/total_isolates_serogroup*100, 1)
+        non_epidemic_pct <- format_pct_value(non_epidemic_serogroup_count/total_isolates_serogroup*100)
         cat(paste0("; ", non_epidemic_serogroup_count, " of all ", total_isolates_serogroup, " isolate", ifelse(total_isolates_serogroup > 1, "s", ""), 
                   " (", non_epidemic_pct, "%) assigned to non-7PET serogroups"))
       }
     } else {
       # no 7PET serogroups found.
       if (valid_serogroup_total > 0) {
-        valid_pct <- round(valid_serogroup_total/total_isolates_serogroup*100, 1)
+        valid_pct <- format_pct_value(valid_serogroup_total/total_isolates_serogroup*100)
         cat(paste0(valid_serogroup_total, " of all ", total_isolates_serogroup, " isolate", ifelse(total_isolates_serogroup > 1, "s", ""), 
                   " (", valid_pct, "%) assigned to non-7PET serogroups"))
       }
     }
     # add unassigned serogroup information.
     if (unassigned_serogroup_count > 0) {
-      unassigned_pct <- round(unassigned_serogroup_count/total_isolates_serogroup*100, 1)
+      unassigned_pct <- format_pct_value(unassigned_serogroup_count/total_isolates_serogroup*100)
       cat(paste0(" | ", unassigned_serogroup_count, " of all ", total_isolates_serogroup, " isolate", ifelse(unassigned_serogroup_count > 1, "s", ""), 
                 " (", unassigned_pct, "%) unassigned to any serogroup."))
     }
@@ -1498,8 +1498,25 @@ if (is_observed) {
 }
 
 if ("AMR_RESISTANCE_SCORE" %in% names(df_metadata)) {
-  # get the total count from df_metadata (which includes ALL isolates).
-  total_amr_assessed <- nrow(df_metadata)
+  # the isolate set for this section is every analysed isolate, resolved from the antibiotics export rather than
+  # from df_metadata. The per-antibiotic counts below already come from amr_data (all analysed isolates), so taking
+  # the denominator from the private metadata - which can describe fewer isolates than were sequenced - produced
+  # impossible statements like "Across all 24 isolates ... azithromycin (32 isolates resistant)". Both halves of the
+  # sentence now count over the same set.
+  frontline_all <- resolve_frontline_scores(
+    if (!is.null(amr_data)) {
+      amr_all_name_col <- find_name_column(amr_data)
+      if (is.null(amr_all_name_col)) character(0) else as.character(amr_data[[amr_all_name_col]])
+    } else character(0),
+    amr_data = amr_data, metadata = df_metadata)
+  # fall back to the metadata-attached scores if the antibiotics export yielded no usable isolate names at all.
+  if (frontline_all$n_requested == 0) {
+    meta_scores_all <- df_metadata$AMR_RESISTANCE_SCORE
+    frontline_all <- list(scores = meta_scores_all, n_requested = length(meta_scores_all),
+                          n_scored = sum(!is.na(meta_scores_all)), n_unscored = sum(is.na(meta_scores_all)),
+                          unscored = character(0))
+  }
+  total_amr_assessed <- frontline_all$n_requested
   source_word <- if (is_observed) "observed (phenotypic)" else "predicted (genotypic)"
 
   # PER-ANTIBIOTIC BREAKDOWN - genotype (Vibriowatch-predicted) only, from amr_data. built self-contained here and styled to match the Level 2 reports Key AMR Summary.
@@ -1541,8 +1558,8 @@ if ("AMR_RESISTANCE_SCORE" %in% names(df_metadata)) {
             "(doxycycline, azithromycin, and ciprofloxacin) was as follows: ", antibiotic_clause, ". "))
 
   # FRONTLINE AMR SCORE DISTRIBUTION - plain score/3 numbers rather than a prose description of what each score is equivalent to, since a score like 1.5 doesnt map onto one unique antibiotic combination. 
-  score_breakdown <- describe_amr_score_breakdown(df_metadata$AMR_RESISTANCE_SCORE)
-  no_data_count <- sum(is.na(df_metadata$AMR_RESISTANCE_SCORE))
+  score_breakdown <- describe_amr_score_breakdown(frontline_all$scores)
+  no_data_count <- frontline_all$n_unscored
   score_parts <- c()
   if (nrow(score_breakdown) > 0) {
     for (i in seq_len(nrow(score_breakdown))) {
@@ -1550,14 +1567,14 @@ if ("AMR_RESISTANCE_SCORE" %in% names(df_metadata)) {
       sb_count <- score_breakdown$count[i]
       score_parts <- c(score_parts,
                       paste0(sb_score, "/3 for ", sb_count, " ", if(sb_count == 1) "isolate" else "isolates",
-                            " (", round(sb_count/total_amr_assessed*100, 1), "%)"))
+                            " (", format_pct_value(sb_count/total_amr_assessed*100), "%)"))
     }
   }
   if (no_data_count > 0) {
     no_data_verb <- if (no_data_count == 1) "has" else "have"
     score_parts <- c(score_parts, paste0(no_data_count, " ", if(no_data_count == 1) "isolate" else "isolates",
                                         " ", no_data_verb, " no AMR resistance data available (",
-                                        round(no_data_count/total_amr_assessed*100, 1), "%)"))
+                                        format_pct_value(no_data_count/total_amr_assessed*100), "%)"))
   }
   if (length(score_parts) > 0) {
     cat(paste0("This gives a Frontline AMR Score of ", paste(score_parts, collapse = ", "), ". "))
@@ -1580,14 +1597,14 @@ if (plasmid_detected && plasmid_risk_level != "NONE") {
       if (grepl("^Inc", inc_name, ignore.case = TRUE)) {
         inc_group <- gsub("^Inc([A-Z]+).*", "\\1", inc_name, ignore.case = TRUE)
         safe_name <- gsub("_", "-", inc_name, fixed = TRUE)
-        percentage <- round(count/total_isolates * 100, 1)
+        percentage <- format_pct_value(count/total_isolates * 100)
         return(paste0(count, " of all ", total_isolates, " isolate", ifelse(total_isolates > 1, "s", ""), 
                      " ha", ifelse(count == 1, "s", "ve"), 
                      " Incompatibility type ", inc_group, " (", safe_name, ") plasmid", ifelse(count > 1, "s", ""), " (", percentage, "%)"))
       } else {
         # handle non-Inc plasmids.
         safe_name <- gsub("_", "-", inc_name, fixed = TRUE)
-        percentage <- round(count/total_isolates * 100, 1)
+        percentage <- format_pct_value(count/total_isolates * 100)
         return(paste0(count, " of all ", total_isolates, " isolate", ifelse(total_isolates > 1, "s", ""), 
                      " ha", ifelse(count == 1, "s", "ve"), " ", safe_name, " plasmid", ifelse(count > 1, "s", ""), " (", percentage, "%)"))
       }
@@ -1712,15 +1729,15 @@ if (!is.null(snp_matrix)) {
         close_percentage <- round((total_close_pairs / total_possible_pairs) * 100, 1)
         # describe overall pattern with appropriate language based on %.
         relationship_context <- if (close_percentage >= 80) {
-          glue("and most isolates being very closely genetically related ({close_percentage}% of isolate pairs are $\\leq$ 5 SNPs apart)")
+          glue("and most isolates being very closely genetically related ({format_pct_value(close_percentage)}% of isolate pairs are $\\leq$ 5 SNPs apart)")
         } else if (close_percentage >= 50) {
-          glue("and many isolates showing close genetic relationships ({close_percentage}% of isolate pairs are $\\leq$ 5 SNPs apart)")
+          glue("and many isolates showing close genetic relationships ({format_pct_value(close_percentage)}% of isolate pairs are $\\leq$ 5 SNPs apart)")
         } else if (close_percentage >= 25) {
-          glue("and some isolates showing close genetic relationships ({close_percentage}% of isolate pairs are $\\leq$ 5 SNPs apart)")  
+          glue("and some isolates showing close genetic relationships ({format_pct_value(close_percentage)}% of isolate pairs are $\\leq$ 5 SNPs apart)")  
         } else if (close_percentage >= 10) {
-          glue("and a few isolates showing close genetic relationships ({close_percentage}% of isolate pairs are $\\leq$ 5 SNPs apart)")
+          glue("and a few isolates showing close genetic relationships ({format_pct_value(close_percentage)}% of isolate pairs are $\\leq$ 5 SNPs apart)")
         } else {
-          glue("and minimal close genetic relationships detected ({close_percentage}% of isolate pairs are $\\leq$ 5 SNPs apart)")
+          glue("and minimal close genetic relationships detected ({format_pct_value(close_percentage)}% of isolate pairs are $\\leq$ 5 SNPs apart)")
         }
         # combine main sentence with the relationship context.
         snp_sentence <- paste0(snp_sentence, ", ", relationship_context)
@@ -2263,7 +2280,7 @@ tryCatch({
       }
     }
     # calculate percentages.
-    both_criteria_pct <- round(both_criteria_isolates/total_isolates_summary * 100, 1)
+    both_criteria_pct <- format_pct_value(both_criteria_isolates/total_isolates_summary * 100)
   } else {
     # set defaults for potential missing data.
     both_criteria_isolates <- 0
@@ -2355,9 +2372,9 @@ tryCatch({
     total_for_percentage_calc <- isolate_count  # quality-passing samples ONLY.
     if (quality_impacted_gtfcc > 0) {
       # found additional cases beyond the standard analysis.
-      total_confident_pct <- round(total_confident_gtfcc/isolate_count * 100, 1)
-      definitive_pct <- round(definitive_gtfcc_cases/isolate_count * 100, 1)
-      quality_impacted_pct <- round(quality_impacted_gtfcc/isolate_count * 100, 1)
+      total_confident_pct <- format_pct_value(total_confident_gtfcc/isolate_count * 100)
+      definitive_pct <- format_pct_value(definitive_gtfcc_cases/isolate_count * 100)
+      quality_impacted_pct <- format_pct_value(quality_impacted_gtfcc/isolate_count * 100)
       streamlined_text <- paste0(
         "\\textbf{Isolates that Meet the GTFCC Definition - Isolates of Concern:} ", 
         total_confident_gtfcc, " of ", isolate_count, " ", 
@@ -2407,7 +2424,7 @@ tryCatch({
       }
     } else if (definitive_gtfcc_cases > 0) {
       # all cases are definitive (clean VC1 + toxigenic) - no quality concerns - use isolate_count for percentage as this represents samples meeting quality thresholds.
-      definitive_pct <- round(definitive_gtfcc_cases/isolate_count * 100, 1)
+      definitive_pct <- format_pct_value(definitive_gtfcc_cases/isolate_count * 100)
       streamlined_text <- paste0(
         "\\textbf{Isolates that Meet the GTFCC Definition - Isolates of Concern:} ", 
         definitive_gtfcc_cases, " of ", isolate_count, " ", 
@@ -2438,7 +2455,7 @@ tryCatch({
     # FALLBACK when enhanced_results doesnt exist - generate a BASIC GTFCC statement.
     if (exists("both_criteria_isolates") && both_criteria_isolates > 0) {
       # use isolate_count for % as this represents samples meeting quality thresholds.
-      both_criteria_pct <- round(both_criteria_isolates/isolate_count * 100, 1)
+      both_criteria_pct <- format_pct_value(both_criteria_isolates/isolate_count * 100)
       fallback_text <- paste0(
         "\\textbf{Isolates that Meet the GTFCC Definition - Isolates of Concern:} ", 
         both_criteria_isolates, " of ", isolate_count, " ", 
@@ -2697,13 +2714,13 @@ tryCatch({
       build_amr_text <- function(resistant_count, intermediate_count, antibiotic, total) {
         parts <- c()
         if (resistant_count > 0) {
-          pct <- round(resistant_count/total*100, 1)
+          pct <- format_pct_value(resistant_count/total*100)
           parts <- c(parts, paste0(resistant_count, " (", pct, "\\%) ",
                                   if(resistant_count == 1) "has" else "have",
                                   " predicted resistance to ", antibiotic))
         }
         if (intermediate_count > 0) {
-          pct <- round(intermediate_count/total*100, 1)
+          pct <- format_pct_value(intermediate_count/total*100)
           parts <- c(parts, paste0(intermediate_count, " (", pct, "\\%) ",
                                   if(intermediate_count == 1) "has" else "have",
                                   " predicted partial resistance to ", antibiotic))
@@ -2718,12 +2735,17 @@ tryCatch({
       cipro_text <- build_amr_text(cipro_resistant, cipro_intermediate, "ciprofloxacin", total_gtfcc)
       amr_text <- paste0(amr_text, paste(c(doxy_text, azithro_text, cipro_text), collapse = "; "), ". ")
       # FRONTLINE AMR SCORE DISTRIBUTION for the GTFCC-meeting subset:
-      gtfcc_name_col <- find_name_col(df_metadata)
-      if (!is.null(gtfcc_name_col)) {
-        gtfcc_metadata_amr <- df_metadata %>%
-          filter(.data[[gtfcc_name_col]] %in% gtfcc_meeting_samples)
-        score_breakdown_gtfcc <- describe_amr_score_breakdown(gtfcc_metadata_amr$AMR_RESISTANCE_SCORE)
-        no_data_count_gtfcc <- sum(is.na(gtfcc_metadata_amr$AMR_RESISTANCE_SCORE))
+      # scores are resolved from the antibiotics export rather than by filtering df_metadata to the GTFCC set.
+      # gtfcc_meeting_samples is derived from the 32-row typing/virulence exports while the private metadata can
+      # cover fewer isolates, so the old filter dropped any GTFCC isolate with no metadata row - which is how this
+      # sentence came to read "a Frontline AMR Score of 1.5/3 for 20 isolates (87%)" under a lead-in naming 23.
+      # no_data_count_gtfcc now counts isolates that genuinely cannot be scored, so the clause below reports a real gap.
+      {
+        frontline_gtfcc <- resolve_frontline_scores(gtfcc_meeting_samples,
+                                                    amr_data = params$sample_data$value$amr,
+                                                    metadata = df_metadata)
+        score_breakdown_gtfcc <- describe_amr_score_breakdown(frontline_gtfcc$scores)
+        no_data_count_gtfcc <- frontline_gtfcc$n_unscored
         score_parts_gtfcc <- c()
         if (nrow(score_breakdown_gtfcc) > 0) {
           for (i in seq_len(nrow(score_breakdown_gtfcc))) {
@@ -2731,14 +2753,14 @@ tryCatch({
             sb_count <- score_breakdown_gtfcc$count[i]
             score_parts_gtfcc <- c(score_parts_gtfcc,
                                   paste0(sb_score, "/3 for ", sb_count, " ", if(sb_count == 1) "isolate" else "isolates",
-                                        " (", round(sb_count/total_gtfcc*100, 1), "\\%)"))
+                                        " (", format_pct_value(sb_count/total_gtfcc*100), "\\%)"))
           }
         }
         if (no_data_count_gtfcc > 0) {
           score_parts_gtfcc <- c(score_parts_gtfcc,
                                 paste0(no_data_count_gtfcc, " ", if(no_data_count_gtfcc == 1) "isolate has" else "isolates have",
                                       " no AMR resistance data available (",
-                                      round(no_data_count_gtfcc/total_gtfcc*100, 1), "\\%)"))
+                                      format_pct_value(no_data_count_gtfcc/total_gtfcc*100), "\\%)"))
         }
         if (length(score_parts_gtfcc) > 0) {
           amr_text <- paste0(amr_text, "This gives a Frontline AMR Score of ", paste(score_parts_gtfcc, collapse = ", "), ". ")
@@ -3140,7 +3162,7 @@ if ("AMR_RESISTANCE_SCORE" %in% names(df_metadata)) {
 cat_score_header <- function(score_key, label) {
   count <- score_counts[[score_key]]
   if (count > 0) {
-    pct <- round(count/total_count * 100, 1)
+    pct <- format_pct_value(count/total_count * 100)
     cat('**', label, ':** ', count, " ", isolate_word(count), " (", pct, "\\%) in this dataset.\n", sep = "")
   } else {
     cat('**', label, ':** No isolates in this dataset.\n', sep = "")
@@ -3258,9 +3280,9 @@ if (!is.null(vir_impl)) {
     tcp_complete <- sum(vir_impl[[tcp_col]] == "Present", na.rm = TRUE)
     tcp_incomplete <- sum(vir_impl[[tcp_col]] == "Incomplete", na.rm = TRUE)
     tcp_absent <- total_isolates_tcp - tcp_complete - tcp_incomplete
-    tcp_complete_pct <- round(tcp_complete/total_isolates*100, 1)
-    tcp_incomplete_pct <- round(tcp_incomplete/total_isolates*100, 1)
-    tcp_absent_pct <- round(tcp_absent/total_isolates*100, 1)
+    tcp_complete_pct <- format_pct_value(tcp_complete/total_isolates*100)
+    tcp_incomplete_pct <- format_pct_value(tcp_incomplete/total_isolates*100)
+    tcp_absent_pct <- format_pct_value(tcp_absent/total_isolates*100)
     # helper function for singular / plural.
     isolate_word <- function(count) {
       if (count == 1) "isolate" else "isolates"
@@ -3399,5 +3421,5 @@ for (i in 1:length(references)) {
 
 \textit{This report was generated using VibReport, a custom R Shiny application specifically developed for automated cholera genomic surveillance reporting, integrating multiple genomic analysis outputs to provide presentation-ready reports for public health decision-making.}
 
-\textit{VibReport is a research and surveillance tool only - it is not a diagnostic tool, and its findings must not be used to diagnose patients or guide treatment decisions without confirmation from qualified healthcare professionals and validated laboratory testing.}
+\textit{VibReport is a research tool only - it is not a diagnostic tool.}
 \end{center}

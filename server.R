@@ -44,17 +44,15 @@ server <- function(input, output, session) {
     message("Doxycycline values: ", paste(unique(amr_data[[doxy_colname]]), collapse=", "))
     message("Azithromycin values: ", paste(unique(amr_data[[azi_colname]]), collapse=", "))
     message("Ciprofloxacin values: ", paste(unique(amr_data[[cipro_colname]]), collapse=", "))
-    # DF for storing AMR resistance calls.
-    resistance_counts <- classify_amr_resistance_genotype(
-      amr_data[[doxy_colname]], amr_data[[azi_colname]], amr_data[[cipro_colname]]
-    )
-    amr_risk_df <- amr_data %>%
-      select(all_of(c(amr_name_colname, doxy_colname, azi_colname, cipro_colname))) %>%
-      mutate(
-        AMR_RESISTANCE_SCORE = amr_resistance_score(resistance_counts$full_resistant_count, resistance_counts$partial_resistant_count),
-        AMR_RESISTANCE_LABEL = describe_amr_resistance(.data[[doxy_colname]], .data[[azi_colname]], .data[[cipro_colname]], "PREDICTED")
-      ) %>%
-      select(all_of(c(amr_name_colname, "AMR_RESISTANCE_SCORE", "AMR_RESISTANCE_LABEL")))
+    # DF for storing AMR resistance calls. Built by the shared build_frontline_score_table() in
+    # utils.R rather than inline, so the scores the reports resolve straight from the antibiotics
+    # export are the same numbers as the ones joined onto the metadata here - see the note there.
+    amr_risk_df <- build_frontline_score_table(amr_data, name_col = amr_name_colname)
+    if (is.null(amr_risk_df)) {
+      warning("Could not build frontline AMR score table from AMR data")
+      return(metadata)
+    }
+    names(amr_risk_df)[names(amr_risk_df) == "NAME"] <- amr_name_colname
     message("AMR_RESISTANCE_SCORE values calculated: ", paste(unique(amr_risk_df$AMR_RESISTANCE_SCORE), collapse=", "))
     message("First few AMR_RESISTANCE_LABEL values: ", paste(head(amr_risk_df$AMR_RESISTANCE_LABEL), collapse=", "))
     message("Joining by setting '", amr_name_colname, "' = '", meta_name_colname, "'")
