@@ -25,8 +25,7 @@ authors:
     given-names: "Matthew J."
     affiliation: "Trinity College Dublin, Ireland; University of Galway, Ireland"
     email: dormanmj@tcd.ie
-
-# TODO: a manuscript describing VibReport is in preparation. On publication, I need to uncomment & complete the block below 
+# TODO: a manuscript describing VibReport is in preparation. On publication, I need to uncomment & complete the block below
 #
 # preferred-citation:
 #   type: article
