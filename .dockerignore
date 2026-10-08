@@ -11,3 +11,6 @@ rsconnect/
 .gitlab-ci.yml
 .idea
 .env
+.prettierignore
+.talismanrc
+README.gitlab.md
