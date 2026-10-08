@@ -3,6 +3,10 @@
 ##############################
 server <- function(input, output, session) {
   updateTabItems(session, "tabs", "upload")
+  # every file this session writes (rendered reports, their copied resources, CSV repair copies) goes in its own folder, and is not loose in tempdir().
+  session_dir <- file.path(tempdir(), paste0("vibreport_session_", session$token))
+  dir.create(session_dir, showWarnings = FALSE, recursive = TRUE)
+  session$onSessionEnded(function() unlink(session_dir, recursive = TRUE))
   # function to calculate predicted AMR resistance from AMR profile data.
   calculate_amr_risk_from_profile <- function(amr_data, metadata) {
     if (is.null(amr_data) || nrow(amr_data) == 0) {
@@ -127,6 +131,7 @@ server <- function(input, output, session) {
     vir = NULL,
     # state management:
     qc_excluded_isolates = NULL,
+    metadata_missing_isolates = NULL,
     files_validated = FALSE,
     processed_data = NULL,
     metadata = NULL,
@@ -200,8 +205,8 @@ server <- function(input, output, session) {
         message("File appears empty after BOM/whitespace removal: ", file$name, " - treating as no data")
         return(NULL)
       }
-      writeLines(c(raw_text, ""), file.path(tempdir(), "fixed.csv"))
-      fixed_file_path <- file.path(tempdir(), "fixed.csv")
+      fixed_file_path <- tempfile("fixed_", tmpdir = session_dir, fileext = ".csv")
+      writeLines(c(raw_text, ""), fixed_file_path)
       # read the CSV file.
       data <- read.csv(fixed_file_path, 
                        stringsAsFactors = FALSE, 
@@ -209,6 +214,7 @@ server <- function(input, output, session) {
                        na.strings = c("", "NA", "<NA>"),
                        blank.lines.skip = TRUE,
                        fill = TRUE)  
+      unlink(fixed_file_path)
       # check if DF is empty.
       if (nrow(data) == 0) {
         showNotification("File is empty", type = "warning")
@@ -257,13 +263,15 @@ server <- function(input, output, session) {
           lines <- readLines(con, warn = FALSE)
           close(con)
           if (length(lines) > 0) {
-            writeLines(c(lines, ""), file.path(tempdir(), "fixed_final.csv"))
-            data <- utils::read.csv(file.path(tempdir(), "fixed_final.csv"), 
+            fixed_final_path <- tempfile("fixed_final_", tmpdir = session_dir, fileext = ".csv")
+            writeLines(c(lines, ""), fixed_final_path)
+            data <- utils::read.csv(fixed_final_path, 
                                     stringsAsFactors = FALSE,
                                     check.names = FALSE,
                                     na.strings = c("", "NA", "<NA>"),
                                     blank.lines.skip = TRUE,
                                     fill = TRUE)
+            unlink(fixed_final_path)
             data[] <- lapply(data, function(x) {
               if (is.character(x)) {
                 x[trimws(x) == ""] <- NA
@@ -408,6 +416,38 @@ server <- function(input, output, session) {
             type = "message",
             duration = 10
           )
+        }
+        # the reverse of the QC filter below: add a row for any analysed isolate the metadata file has no row for, so every part of a report counts the same
+        # isolates. Done before the AMR calculation so those isolates get a resistance score like any other.
+        added_result <- add_missing_analysed_isolates(
+          df_meta,
+          analysis_files = list(
+            values$df_typing,
+            values$df_stats,
+            values$amr,
+            values$vir,
+            values$amr_genes,
+            values$snp_data
+          )
+        )
+        df_meta <- added_result$metadata
+        # only notify when the added set actually changes (same reasoning as the QC filter notification).
+        previously_added <- values$metadata_missing_isolates
+        if (is.null(previously_added)) previously_added <- character(0)
+        if (!setequal(added_result$added, previously_added)) {
+          if (added_result$n_added > 0) {
+            showNotification(
+              paste0(
+                added_result$n_added,
+                " isolate(s) in your Pathogenwatch analysis files have no row in your metadata file. ",
+                "They are still included in the report, but with no collection date or location. ",
+                "Missing: ", paste(added_result$added, collapse = ", ")
+              ),
+              type  = "warning",
+              duration = 15
+            )
+          }
+          values$metadata_missing_isolates <- added_result$added
         }
         # calculate AMR resistance from genotype data only. Any phenotype column stays untouched in df_meta for the concordance check in the reports.
         if (!is.null(values$amr)) {
@@ -786,9 +826,7 @@ server <- function(input, output, session) {
         file.copy(img, file.path(www_dir, basename(img)), overwrite = TRUE)
       }
     }
-    # copy header.tex (NB for LaTeX/PDF reports!). the master copy lives in report_templates/ - that
-    # is the one pandoc actually resolves, since rmarkdown renders w/ the templates own directory as
-    # the working directory. verified by marking both copies & checking which reached the PDF.
+    # copy header.tex (NB for LaTeX/PDF reports!). 
     if (file.exists(HEADER_TEX)) {
       file.copy(HEADER_TEX, file.path(output_dir, "header.tex"), overwrite = TRUE)
     } else {
@@ -843,7 +881,9 @@ server <- function(input, output, session) {
         "html" 
       }
     }
-    output_file <- tempfile(fileext = paste0(".", output_format))
+    # clear out this session's previous report (and its copied resources) before rendering the next one.
+    unlink(list.files(session_dir, full.names = TRUE, all.files = TRUE, no.. = TRUE), recursive = TRUE)
+    output_file <- tempfile("report_", tmpdir = session_dir, fileext = paste0(".", output_format))
     # define report params:
     params <- list(
       report_title = input$report_title,
@@ -939,6 +979,8 @@ server <- function(input, output, session) {
       showNotification("Rendering report...", duration = NULL, type = "message", id = "rendering")
       # create a new env for rendering.
       render_env <- new.env(parent = globalenv())
+      # lets a template put its own scratch files (e.g. Level 3 map tiles) in this session's folder rather than the shared tempdir().
+      render_env$vibreport_scratch_dir <- session_dir
       # determine output format based on report type only.
       if(input$report_type == "level3") {
         # level 3 report ALWAYS uses PDF with lualatex.
@@ -991,7 +1033,13 @@ server <- function(input, output, session) {
         message("Copied images to template directory for HTML rendering: ", template_www_dir)
       }
       showNotification("Resources copied successfully", type = "message")
+      loose_before <- list.files(tempdir(), pattern = "^file[0-9a-f]+$")
+      remove_loose_render_files <- function() {
+        loose_new <- file.path(tempdir(), setdiff(list.files(tempdir(), pattern = "^file[0-9a-f]+$"), loose_before))
+        unlink(loose_new[!dir.exists(loose_new)])
+      }
       # render call based on the report type.
+      tryCatch({
       if(input$report_type == "level3" || input$report_type == "executive") {
         # for level 3 and executive reports with LuaLaTeX:
         rmarkdown::render(
@@ -1000,6 +1048,7 @@ server <- function(input, output, session) {
           output_format = "pdf_document",
           params = params,
           envir = render_env,
+          intermediates_dir = session_dir,
           quiet = FALSE
         )
       } else {
@@ -1010,46 +1059,16 @@ server <- function(input, output, session) {
           output_format = "html_document", 
           params = params,
           envir = render_env,
+          intermediates_dir = session_dir,
           quiet = FALSE
         )
       }
+      }, finally = remove_loose_render_files())
       removeNotification("rendering")
       values$report_file <- output_file
-      # for level 3 and executive reports, we gotta capture the actual PDF output path.
+      # for level 3 and executive reports, confirm the PDF is where render() was told to put it. (This used to fall back to the newest PDF anywhere in
+      # tempdir(), which is shared by every session in this R process - i.e. potentially another user's report.)
       if(input$report_type == "level3" || input$report_type == "executive") {
-        # check console output for the actual file path / search for recently created PDFs & try to find the actual PDF in case the reported path is incorrect.
-        actual_pdf_path <- values$report_file
-        if(!file.exists(actual_pdf_path) || tools::file_ext(actual_pdf_path) != "pdf") {
-          message("Searching for actual PDF output file...")
-          if(exists("find_latest_pdf")) {
-            actual_pdf_path <- find_latest_pdf(tempdir())
-            message("Found PDF at: ", actual_pdf_path)
-          } else {
-            # fallback: try to find PDFs in the temp directory.
-            pdf_files <- list.files(path = tempdir(), 
-                                    pattern = "\\.pdf$", 
-                                    full.names = TRUE,
-                                    recursive = FALSE)
-            if(length(pdf_files) > 0) {
-              # get most recently modified PDF.
-              file_info <- file.info(pdf_files)
-              most_recent <- rownames(file_info)[which.max(file_info$mtime)]
-              actual_pdf_path <- most_recent
-              message("Found most recent PDF: ", actual_pdf_path)
-            }
-          }
-        }
-        # make sure its accessible.
-        if(exists("ensure_accessible_file")) {
-          accessible_path <- ensure_accessible_file(actual_pdf_path)
-          if(!is.null(accessible_path)) {
-            values$report_file <- accessible_path
-            message("Using accessible PDF path: ", accessible_path)
-          }
-        } else {
-          values$report_file <- actual_pdf_path
-        }
-        # verify valid PDF path.
         if(file.exists(values$report_file) && tools::file_ext(values$report_file) == "pdf") {
           message("PDF report file confirmed at: ", values$report_file)
         } else {
@@ -1161,18 +1180,12 @@ server <- function(input, output, session) {
     content = function(file) {
       id <- showNotification("Preparing PDF report...", duration = NULL, type = "message")
       on.exit(removeNotification(id), add = TRUE)
-      pdf_files <- list.files(path = tempdir(), 
-                              pattern = "\\.pdf$", 
-                              full.names = TRUE,
-                              recursive = FALSE)
-      if(length(pdf_files) > 0) {
-        file_info <- file.info(pdf_files)
-        most_recent <- pdf_files[which.max(file_info$mtime)]
-        message("Using most recent PDF file: ", most_recent)
-        file.copy(most_recent, file)
+      # serve this session's own report only - never search tempdir(), which every session in this R process shares.
+      if (!is.null(values$report_file) && file.exists(values$report_file) && tools::file_ext(values$report_file) == "pdf") {
+        file.copy(values$report_file, file, overwrite = TRUE)
         showNotification("PDF report ready!", type = "message", duration = 3)
       } else {
-        tempReport <- file.path(tempdir(), "pdf_not_found.Rmd")
+        tempReport <- file.path(session_dir, "pdf_not_found.Rmd")
         writeLines(
           c("---",
             "title: \"PDF Report Not Found\"",

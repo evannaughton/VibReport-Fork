@@ -275,18 +275,7 @@ filter_metadata_to_analysed_isolates <- function(df_metadata, analysis_files) {
     message("filter_metadata_to_analysed_isolates: could not find name column, skipping filter")
     return(list(metadata = df_metadata, n_removed = 0, removed = character(0)))
   }
-  # collect isolate names from every analysis file that was actually uploaded. (accept either 'name' or 'NAME' to be safe...)
-  analysed_names <- character(0)
-  for (df in analysis_files) {
-    if (is.null(df) || nrow(df) == 0) next
-    col <- NULL
-    for (candidate in c("NAME", "name")) {
-      if (candidate %in% names(df)) { col <- candidate; break }
-    }
-    if (!is.null(col)) {
-      analysed_names <- union(analysed_names, as.character(df[[col]]))
-    }
-  }
+  analysed_names <- collect_analysed_isolate_names(analysis_files)
   if (length(analysed_names) == 0) {
     # no analysis files uploaded yet - cant filter, so leave metadata as-is.
     message("filter_metadata_to_analysed_isolates: no analysis files available yet, skipping filter")
@@ -312,6 +301,63 @@ filter_metadata_to_analysed_isolates <- function(df_metadata, analysis_files) {
     n_removed = n_removed,
     removed   = removed
   )
+}
+
+
+# collect isolate names from every analysis file that was actually uploaded. (accept either 'name' or 'NAME' to be safe...)
+collect_analysed_isolate_names <- function(analysis_files) {
+  analysed_names <- character(0)
+  for (df in analysis_files) {
+    if (is.null(df) || nrow(df) == 0) next
+    col <- NULL
+    for (candidate in c("NAME", "name")) {
+      if (candidate %in% names(df)) { col <- candidate; break }
+    }
+    if (!is.null(col)) {
+      analysed_names <- union(analysed_names, as.character(df[[col]]))
+    }
+  }
+  analysed_names[!is.na(analysed_names) & nzchar(trimws(analysed_names))]
+}
+
+
+# Add a metadata row for every analysed isolate that is missing from the private metadata file.
+#
+# The reverse of filter_metadata_to_analysed_isolates(). Pathogenwatch analysed the isolate (it is in Typing, Antibiotics etc.) but the user's private
+# metadata file has no row for it - e.g. the Ethiopia example dataset, where 8 of the 32 analysed isolates have no metadata at all. Left alone, every part
+# of a report built from df_metadata (isolate count, timeline, Genomic Summary Table, metadata table) silently reports fewer isolates than every part built
+# from the analysis files. Instead the isolate gets a row with its name and NA everywhere else, so it is counted and listed, and simply reads as
+# missing a date/location wherever those are needed.
+#
+# returns a list with:
+# $metadata - the dataframe with the missing isolates appended
+# $n_added - how many rows were added
+# $added - character vector of the added isolate names
+add_missing_analysed_isolates <- function(df_metadata, analysis_files) {
+  no_change <- list(metadata = df_metadata, n_added = 0, added = character(0))
+  if (is.null(df_metadata)) return(no_change)
+  name_col <- NULL
+  for (candidate in c("NAME", "name", "Genome.Name", "Genome Name")) {
+    if (candidate %in% names(df_metadata)) { name_col <- candidate; break }
+  }
+  if (is.null(name_col)) {
+    message("add_missing_analysed_isolates: could not find name column, skipping")
+    return(no_change)
+  }
+  analysed_names <- collect_analysed_isolate_names(analysis_files)
+  added <- setdiff(analysed_names, as.character(df_metadata[[name_col]]))
+  if (length(added) == 0) return(no_change)
+  message(
+    "add_missing_analysed_isolates: added ", length(added),
+    " isolate(s) present in the Pathogenwatch analysis files but absent from the metadata: ",
+    paste(added, collapse = ", ")
+  )
+  df_metadata[[name_col]] <- as.character(df_metadata[[name_col]])
+  stubs <- setNames(data.frame(added, stringsAsFactors = FALSE), name_col)
+  df_out <- dplyr::bind_rows(df_metadata, stubs)
+  # fill date_precision etc. for the new rows the same way as every other row.
+  df_out <- standardise_date_column(df_out)
+  list(metadata = df_out, n_added = length(added), added = added)
 }
 
 
@@ -3000,26 +3046,12 @@ isolates_of_interest_paragraph <- function(interest, total_isolates, latex = FAL
 }
 
 
-# percentages in the implications paragraphs always go to 1 decimal place, so a whole value reads 3.0% next to 35.8% rather than a bare 3%.
-# single formatter for every percentage shown to a reader, so the reports cannot disagree about how
-# one is written. Keeps a decimal place only where there is genuinely a fractional part: 85.2% keeps
-# it, 100% and 0% and 3% do not.
-#
-# The reasoning is about what the number is, not about tidiness. These percentages are proportions of
-# whole isolates, so an exact 100% is a counting statement - every isolate in the set - not a
-# measurement resolved to a tenth. Writing "100.0%" asserts a precision the value does not have and
-# invites the reader to think it might really have been 99.95%. The same goes for 0%. (Note the
-# denominators here are small enough that even one decimal place flatters the data - at 27 isolates a
-# single isolate is 3.7 percentage points - which is the reason not to fix the old inconsistency the
-# other way by forcing decimals on everywhere.)
-#
-# Vectorised, and NA/non-finite in gives NA_character_ out rather than the string "NA".
+# formattign percentages in the implications paragraphs 
 format_pct_value <- function(x, digits = 1) {
   out <- rep(NA_character_, length(x))
   ok <- !is.na(x) & is.finite(x)
   if (any(ok)) {
     formatted <- sprintf(paste0("%.", digits, "f"), round(x[ok], digits))
-    # drop a trailing .0 (or .00 for digits > 1); "100.0" becomes "100", "85.2" is left alone.
     out[ok] <- sub("\\.0+$", "", formatted)
   }
   out
@@ -3607,6 +3639,32 @@ create_date_range_summary <- function(df) {
 # function for backwards compatibility.
 standardise_date_column <- function(df, date_col_name = NULL) {
   return(add_parsed_dates(df, date_col_name))
+}
+
+
+# one sentence for the report intros saying how many isolates have no collection date and/or location, or "" if there are none.
+# these are usually isolates that add_missing_analysed_isolates() gave an empty row because the metadata file had none - they are counted in the
+# report's isolate total, so the intro has to say why they are absent from the map/timeline rather than leave the numbers looking inconsistent.
+missing_metadata_sentence <- function(df, has_timeline = TRUE) {
+  if (is.null(df) || nrow(df) == 0) return("")
+  no_date <- if ("parsed_date" %in% names(df)) is.na(df$parsed_date) else rep(FALSE, nrow(df))
+  no_loc  <- if (all(c("latitude", "longitude") %in% names(df))) is.na(df$latitude) | is.na(df$longitude) else rep(FALSE, nrow(df))
+  n_both <- sum(no_date & no_loc)
+  n_date <- sum(no_date & !no_loc)
+  n_loc  <- sum(no_loc & !no_date)
+  isolates <- function(n) paste0(n, " isolate", if (n == 1) "" else "s")
+  has <- function(n) if (n == 1) "has" else "have"
+  parts <- c(
+    if (n_both > 0) paste(isolates(n_both), has(n_both), "no collection date or location"),
+    if (n_date > 0) paste(isolates(n_date), has(n_date), "no collection date"),
+    if (n_loc  > 0) paste(isolates(n_loc),  has(n_loc),  "no location")
+  )
+  if (length(parts) == 0) return("")
+  placed_on <- if (has_timeline) "the map or timeline" else "the map"
+  parts_text <- if (length(parts) == 1) parts else paste(paste(head(parts, -1), collapse = ", "), "and", tail(parts, 1))
+  paste0(" Of the ", nrow(df), " isolates, ", parts_text,
+         " recorded in the metadata file, so ", if (sum(no_date | no_loc) == 1) "it cannot" else "they cannot",
+         " be placed on ", placed_on, ".")
 }
 
 

@@ -32,6 +32,9 @@ ui <- dashboardPage(
     useShinyjs(),
     use_theme(my_theme),
     tags$head(
+      tags$meta(name = "simplecookie_policy", content = "https://www.sanger.ac.uk/policies/cookies/"),
+      tags$link(rel = "stylesheet", href = "zxtm/cookies-min.css", type = "text/css"),
+      tags$script(async = NA, src = "/zxtm/piwik2.js"),
       tags$style(HTML("
         .welcome-banner {
           background: linear-gradient(135deg, #036A99 0%, #71319D 100%);
@@ -221,6 +224,76 @@ ui <- dashboardPage(
           margin-top: 15px;
           padding: 15px;
           border-radius: 5px;
+        }
+        /* site footer */
+        .vib-footer {
+          display: flex;
+          flex-wrap: wrap;
+          justify-content: space-between;
+          align-items: center;
+          gap: 15px;
+          margin: 30px -15px -15px -15px;
+          padding: 15px 25px 45px 25px;
+          background-color: #ffffff;
+          border-top: 4px solid #036A99;
+          color: #555;
+          font-size: 0.95em;
+        }
+        .vib-footer-logos {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 30px;
+        }
+        .vib-footer img {
+          height: 55px;
+          width: auto;
+        }
+        .vib-footer-note {
+          flex-basis: 100%;
+          padding-top: 10px;
+          border-top: 1px solid #e5e5e5;
+          color: #777;
+          font-size: 0.9em;
+        }
+        .vib-footer-contacts {
+          text-align: right;
+          line-height: 1.6;
+        }
+        .vib-footer-contacts a {
+          color: #71319D;
+        }
+        /* Sanger cookie banner */
+        #cookie-policy.full {
+          background-color: #F3E8FF;
+          border-top: 3px solid #71319D;
+          color: #333;
+          text-align: center;
+          font-size: 14px;
+        }
+        #cookie-policy.full p {
+          margin: 8px 0;
+        }
+        #cookie-options {
+          background-color: #F3E8FF;
+          border-left: 3px solid #71319D;
+        }
+        #cookie-options a {
+          color: #71319D;
+        }
+        #cookie-options th {
+          background-color: #036A99;
+        }
+        #cookie-options button,
+        #cookie-policy button {
+          background-color: #71319D;
+        }
+        #cookie-options button:hover,
+        #cookie-policy button:hover {
+          background-color: #4B176A;
+        }
+        button#cookie-close {
+          background-color: #666;
         }
       "))
     ),
@@ -625,7 +698,50 @@ ui <- dashboardPage(
           )
         }
       )
-    )
+    ),
+    # site footer.
+    tags$footer(
+      class = "vib-footer",
+      div(class = "vib-footer-logos",
+          tags$a(
+            href = "https://www.sanger.ac.uk/",
+            target = "_blank",
+            tags$img(
+              alt = "Wellcome Sanger Institute",
+              src = "sanger/wellcome_sanger_institute_logo.svg",
+              title = "Wellcome Sanger Institute"
+            )
+          ),
+          tags$a(
+            href = "https://www.tcd.ie/",
+            target = "_blank",
+            tags$img(
+              alt = "Trinity College Dublin",
+              src = "trinity/trinity_college_dublin_logo.png",
+              title = "Trinity College Dublin"
+            )
+          )
+      ),
+      div(class = "vib-footer-contacts",
+          strong("Contact"), br(),
+          "Evan P. Naughton - ", tags$a(href = "mailto:naughtev@tcd.ie", "naughtev@tcd.ie"), br(),
+          "Matthew J. Dorman - ", tags$a(href = "mailto:dormanmj@tcd.ie", "dormanmj@tcd.ie")
+      ),
+      div(class = "vib-footer-note",
+          "VibReport was partially developed at the University of Galway, Ireland")
+    ),
+    # SANGER COOKIE CONSENT.
+    tags$script(HTML(sprintf(
+      "(function () {
+        var id = '%s';
+        if (document.cookie.indexOf('VibReportStart=' + id) === -1) {
+          document.cookie = 'CookiePolicy=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
+          document.cookie = 'VibReportStart=' + id + '; path=/; SameSite=Lax';
+        }
+      })();",
+      APP_START_ID
+    ))),
+    tags$script(type = "text/javascript", src = "zxtm/cookies-gcc.js")
   )
 )
 

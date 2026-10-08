@@ -1247,7 +1247,7 @@ cat("\n\n")
 cat("\\textbf{Analysis Methodology:} Bioinformatics analysis of the genomes of ", 
     total_samples_submitted, " \\textit{Vibrio cholerae} ", 
     if(total_samples_submitted == 1) "isolate" else "isolates", 
-    " using the Vibriowatch database on the Pathogenwatch (last tested on v89) platform [1][2].", sep="")
+    " using the Vibriowatch database on the Pathogenwatch (last tested on v92) platform [1][2].", sep="")
 cat("\n\n")
 
 # isolate locations - using country detection like executive report - first part: describes total samples and locations.
@@ -1257,6 +1257,7 @@ cat("\\textbf{Isolate Locations:} ", total_samples_submitted, " ",
     if(unique_locations == 1) "location" else "locations", 
     " across ", countries_list, " from ", date_range, ".", sep="")
 cat(" See the map below for the geographic distribution.")
+cat(missing_metadata_sentence(df_metadata, has_timeline = FALSE))
 cat("\n\n")
 
 # overall data quality - consolidated statement covering exclusions and quality score.
@@ -2022,7 +2023,7 @@ tryCatch({
         # zoomin stays at ggspatial's default. Raising it by one sharpens the basemap but quadruples the tiles requested per report,
         # which OSM's public tile servers throttle - measured at over five minutes for a wide-extent map. If sharper basemaps become
         # important, the fix is a tile provider with an API key, not a bigger zoomin.
-        p <- p + annotation_map_tile(type = "osm", cachedir = tempdir(),
+        p <- p + annotation_map_tile(type = "osm", cachedir = if (exists("vibreport_scratch_dir")) vibreport_scratch_dir else tempdir(),
                                      zoomin = 0, progress = "none", alpha = 1)
       }
       p +
@@ -3172,7 +3173,7 @@ cat_score_header <- function(score_key, label) {
 
 
 # opening statement.
-cat("**What is the Frontline AMR Score?** It is an objective, 0-3 score calculated solely from Vibriowatch's genomic (genotypic) predictions and solely from predicted resistance to these 3 GTFCC-recommended frontline antibiotics for cholera treatment. No other antibiotic tested in the uploaded Antibiotics.csv contributes to this score:\n")
+cat("**What is the Frontline AMR Score?** It is an objective, 0-3 score calculated solely from Vibriowatch's genomic phenotypic predictions and solely from predicted resistance to these 3 GTFCC-recommended frontline antibiotics for cholera treatment. No other antibiotic tested in the uploaded Antibiotics.csv contributes to this score:\n")
 cat('\n')
 cat("\\vspace{0.5em}")
 cat('\n')
@@ -3252,7 +3253,7 @@ cat('• All three frontline antibiotics tested remain fully effective against t
 cat('\n')
 cat("\\vspace{0.5em}")
 cat('\n')
-cat("As a genomic report card, this score always reflects Vibriowatch's genotypic (predicted) resistance calls only - it does not incorporates laboratory-observed (phenotypic) results, even where these have been supplied in the private metadata. Any phenotype data supplied is instead compared against these genotypic predictions in the separate phenotype-genotype concordance section, so you can check whether your laboratory results agree with Vibriowatch's genomic predictions.\n")
+cat("As a genomic report card, this score always reflects Vibriowatch's predicted phenotypic resistance calls only - it does not incorporate laboratory-observed (AST or MIC testing) results, even where these have been supplied in the private metadata. Any laboratory-observed phenotypic data supplied is instead compared against Vibriowatch's predictions in the separate phenotype-genotype concordance section, so you can check whether your laboratory results agree with Vibriowatch's genomic predictions.\n")
 cat('\n')
 cat("\\vspace{0.5em}")
 cat('\n')
@@ -3417,7 +3418,7 @@ for (i in 1:length(references)) {
 \begin{center}
 \textit{For technical details and full genomic analysis, please refer to the level 1 report and the level 2 report.}
 
-\textit{All genomic analyses were performed using the Pathogenwatch platform (https://pathogen.watch) (last tested on v89) [2], a web-based tool for microbial genomic epidemiology developed by the Centre for Genomic Pathogen Surveillance. Species-specific analysis utilised the Vibriowatch database within Pathogenwatch, optimised for \textit{Vibrio cholerae} genomic characterisation.}
+\textit{All genomic analyses were performed using the Pathogenwatch platform (https://pathogen.watch) (last tested on v92) [2], a web-based tool for microbial genomic epidemiology developed by the Centre for Genomic Pathogen Surveillance. Species-specific analysis utilised the Vibriowatch database within Pathogenwatch, optimised for \textit{Vibrio cholerae} genomic characterisation.}
 
 \textit{This report was generated using VibReport, a custom R Shiny application specifically developed for automated cholera genomic surveillance reporting, integrating multiple genomic analysis outputs to provide presentation-ready reports for public health decision-making.}
 

@@ -320,9 +320,9 @@ if (all(c("latitude", "longitude") %in% names(df_metadata))) {
 
 
 cat('<div class="summary-box">')
-cat(paste0('<p>This report provides a detailed genomic investigation of <b>', location_text, '</b>.</p>'))
+cat(paste0('<p>This report provides a detailed genomic investigation of <b>', location_text, '</b>.', missing_metadata_sentence(df_metadata), '</p>'))
 cat('<p>The goal of this report is to accurately and effectively summarise all data generated from Vibriowatch analyses, and to critically inform public health scientists, bioinformaticians, and laboratory technicians about the current genomic trends in cholera outbreaks - including lineage information, transmission, AMR and virulence characteristics. **According to the Global Task Force for Cholera Control (GTFCC), cholera is defined as a disease caused by toxigenic *Vibrio cholerae* O1 or O139, carrying the ctxAB genes encoding the cholera toxin (CT), linked to the seventh pandemic lineage or any lineage that might emerge with similar properties** [1].</p>')
-cat('<p>Pathogenwatch (last tested on v89) is a genomic surveillance platform that enables rapid analysis and visualisation of bacterial pathogen genomes. It helps public health labs, researchers, and epidemiologists monitor disease outbreaks by providing tools for identifying lineages, tracking antimicrobial resistance (AMR), and comparing isolates with global datasets and closest relatives. Many of the descriptions provided within this report derive from the Pathogenwatch website. Find out more here - <a href="https://cgps.gitbook.io/pathogenwatch" target="_blank">Pathogenwatch</a></p>')
+cat('<p>Pathogenwatch (last tested on v92) is a genomic surveillance platform that enables rapid analysis and visualisation of bacterial pathogen genomes. It helps public health labs, researchers, and epidemiologists monitor disease outbreaks by providing tools for identifying lineages, tracking antimicrobial resistance (AMR), and comparing isolates with global datasets and closest relatives. Many of the descriptions provided within this report derive from the Pathogenwatch website. Find out more here - <a href="https://cgps.gitbook.io/pathogenwatch" target="_blank">Pathogenwatch</a></p>')
 cat('<p>Vibriowatch represents the *Vibrio cholerae* specific instance of Pathogenwatch. There are over 6000 *V. cholerae* genomes within the Vibriowatch database. These isolates were collected between 1916 and 2023. For detailed instructions on how to analyse your *V. cholerae* genomic data using the Vibriowatch database, please visit <a href="https://vibriowatch.readthedocs.io/en/latest/vibriogenomes.html#" target="_blank">Vibriowatch</a>. Additionally, if you would like to learn more about cholera genomics, please visit <a href="https://cholerabook.readthedocs.io/en/latest/" target="_blank">CholeraBook</a>.</p>')
 cat('</div>')
 ```
@@ -3142,11 +3142,22 @@ if (exists("df_metadata") && !is.null(df_metadata) && "parsed_date" %in% names(d
 }
 ```
 
+```{r timeline-undated-note, results='asis', echo=FALSE, message=FALSE, warning=FALSE}
+# isolates with no collection date cannot be placed on the timeline above, so say how many were left off rather than let the bar totals silently disagree with the isolate count.
+if (!is.null(df_metadata) && "parsed_date" %in% names(df_metadata)) {
+  n_undated <- sum(is.na(df_metadata$parsed_date))
+  if (n_undated > 0 && n_undated < nrow(df_metadata)) {
+    cat(sprintf("\n\n> **Note:** %d of the %d isolates in this report have no collection date in the metadata file and are not shown on this timeline.\n\n",
+                n_undated, nrow(df_metadata)))
+  }
+}
+```
+
 ------------------------------------------------------------------------
 
 ```{r amr-resistance-gradient-criteria, results='asis', echo=FALSE, warning=FALSE, message=FALSE}
 # AMR resistance description:
-cat('> **What is the Frontline AMR Score?** It is an objective, 0-3 score calculated solely from Vibriowatch\'s genomic (genotypic) predictions and solely from predicted resistance to these 3 GTFCC-recommended frontline antibiotics for cholera treatment. No other antibiotic tested in the uploaded Antibiotics.csv contributes to this score:\n')
+cat('> **What is the Frontline AMR Score?** It is an objective, 0-3 score calculated solely from Vibriowatch\'s genomic phenotypic predictions and solely from predicted resistance to these 3 GTFCC-recommended frontline antibiotics for cholera treatment. No other antibiotic tested in the uploaded Antibiotics.csv contributes to this score:\n')
 cat('> \n')
 cat('> • **Doxycycline (DOX)** - frontline antibiotic treatment for adults\n')
 cat('> \n')
@@ -3172,7 +3183,7 @@ cat('> **Score of 0/3, no frontline resistance detected** (<span style="color:#4
 cat('> \n')
 cat('> **No AMR data available** (grey): shown when no genotype (Antibiotics.csv) data was available to calculate a score for an isolate.\n')
 cat('> \n')
-cat('> As a genomic report card, this score always reflects Vibriowatch\'s genotypic (predicted) resistance calls only - it does not incorporate laboratory-observed (phenotypic) results, even where these have been supplied in the private metadata. Any phenotype data supplied is instead compared against these genotypic predictions in the separate phenotype-genotype concordance section, so you can check whether your laboratory results agree with Vibriowatch\'s genomic predictions.\n')
+cat('> As a genomic report card, this score always reflects Vibriowatch\'s predicted phenotypic resistance calls only - it does not incorporate laboratory-observed (AST or MIC testing) results, even where these have been supplied in the private metadata. Any laboratory-observed phenotypic data supplied is instead compared against Vibriowatch\'s predictions in the separate phenotype-genotype concordance section, so you can check whether your laboratory results agree with Vibriowatch\'s genomic predictions.\n')
 cat('> \n')
 cat('> This AMR resistance framework aligns with recommendations from the World Health Organization (WHO) and Global Task Force on Cholera Control (GTFCC) for cholera case management and antimicrobial surveillance [2][9]. In their 2022 Interim Technical Note titled "Use of antibiotics for the treatment and control of cholera", The GTFCC states that \'given that all antibiotics used against cholera have had documented resistance, the choice of empiric antibiotic should be guided by sensitivity to the local *V. cholerae* strain. When documented to be susceptible, doxycycline is the first choice of treatment for all patients: adults, including pregnant women, and children. Ciprofloxacin or azithromycin can be used as alternatives in situations where there is doxycycline resistance. Erythromycin and tetracycline are less preferred options [2].\'\n')
 cat('> \n')
@@ -3355,7 +3366,7 @@ for (i in 1:length(references)) {
 cat('</div>')
 cat('<div class="references-section">')
 cat('<h3>Analysis Platform</h3>')
-cat('> **Pathogenwatch Platform:** All genomic analyses were performed using the Pathogenwatch platform (https://pathogen.watch) (last tested on v89), a web-based tool for microbial genomic epidemiology developed by the Centre for Genomic Pathogen Surveillance.\n')
+cat('> **Pathogenwatch Platform:** All genomic analyses were performed using the Pathogenwatch platform (https://pathogen.watch) (last tested on v92), a web-based tool for microbial genomic epidemiology developed by the Centre for Genomic Pathogen Surveillance.\n')
 cat('> \n')
 cat('> **Vibriowatch Database:** Species-specific analysis utilised the Vibriowatch database within Pathogenwatch, optimised for *Vibrio cholerae* genomic characterisation including MLST typing, antimicrobial resistance prediction, virulence factor detection, and phylogenetic analysis.\n')
 cat('</div>')

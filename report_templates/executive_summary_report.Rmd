@@ -985,7 +985,7 @@ if (total_gtfcc_cases > 0) {
 
 
 # BULLET 5: AMR / Frontline AMR Score. States the genotype-only framing once in the header, then the results - the scoring rule itself is already covered in full in the Level 1/2/3 reports.
-cat("\\item \\textbf{Antimicrobial Resistance (Frontline AMR Score, predicted/genotypic only):} ", sep="")
+cat("\\item \\textbf{Antimicrobial Resistance (Frontline AMR Score (predicted phenotype from genotype)):} ", sep="")
 # adjust intro text based on whether were reporting GTFCC samples or ALL samples.
 if (total_gtfcc_cases == 0) {
   cat("As no isolates met the GTFCC definition for cholera, predicted resistance to the 3 GTFCC frontline antibiotics is reported for all ",
@@ -1133,6 +1133,6 @@ if (use_compact_mode) {
 
 \begin{center}
 \scriptsize
-\textit{Generated using VibReport from analyses carried out using Vibriowatch (part of Pathogenwatch, last tested on v89). VibReport is a research tool only - not a diagnostic tool.}
+\textit{Generated using VibReport from analyses carried out using Vibriowatch (part of Pathogenwatch, last tested on v92). VibReport is a research tool only - not a diagnostic tool.}
 
 \end{center}

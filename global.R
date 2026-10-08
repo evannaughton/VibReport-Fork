@@ -62,6 +62,10 @@ source("utils.R")
 HEADER_TEX <- file.path("report_templates", "header.tex")
 
 
+# stamped once per app start-up, for cookies banner.
+APP_START_ID <- format(Sys.time(), "%Y%m%d%H%M%OS3")
+
+
 # defining my theme for dashboard colour system.
 my_theme <- create_theme(
   adminlte_color(
