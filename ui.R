@@ -239,6 +239,10 @@ ui <- dashboardPage(
           color: #555;
           font-size: 0.95em;
         }
+        /* extra room for the full cookie banner */
+        body:has(#cookie-policy.full) .vib-footer {
+          padding-bottom: 80px;
+        }
         .vib-footer-logos {
           display: flex;
           flex-wrap: wrap;
@@ -250,6 +254,10 @@ ui <- dashboardPage(
           width: auto;
         }
         .vib-footer-note {
+          display: flex;
+          flex-wrap: wrap;
+          justify-content: space-between;
+          gap: 10px;
           flex-basis: 100%;
           padding-top: 10px;
           border-top: 1px solid #e5e5e5;
@@ -260,7 +268,8 @@ ui <- dashboardPage(
           text-align: right;
           line-height: 1.6;
         }
-        .vib-footer-contacts a {
+        .vib-footer-contacts a,
+        .vib-footer-note a {
           color: #71319D;
         }
         /* Sanger cookie banner */
@@ -295,6 +304,48 @@ ui <- dashboardPage(
         button#cookie-close {
           background-color: #666;
         }
+        /* important information (terms of use) box shown on startup */
+        .modal-content {
+          border-radius: 6px;
+          overflow: hidden;
+        }
+        .modal-header {
+          background-color: #036A99;
+          color: white;
+        }
+        .modal-title {
+          font-weight: bold;
+        }
+        .modal-footer .terms-confirm {
+          text-align: left;
+          margin-bottom: 10px;
+        }
+        .modal-footer .btn-default {
+          background-color: #71319D;
+          border-color: #4B176A;
+          color: white;
+          min-width: 80px;
+        }
+        .modal-footer .btn-default:hover,
+        .modal-footer .btn-default:focus {
+          background-color: #4B176A;
+          color: white;
+        }
+        /* shown when a session is closed for inactivity */
+        #idle-timeout-message {
+          position: fixed;
+          top: 30%;
+          left: 50%;
+          transform: translateX(-50%);
+          z-index: 100000;
+          max-width: 500px;
+          padding: 20px 25px;
+          background-color: #ffffff;
+          border-top: 4px solid #036A99;
+          border-radius: 5px;
+          box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+          text-align: center;
+        }
       "))
     ),
     tabItems(
@@ -303,7 +354,7 @@ ui <- dashboardPage(
         div(class = "welcome-banner",
             h3("🧬 Welcome to VibReport"),
             p("Transform your Vibriowatch genomic analysis into clear, actionable reports for public health decision-making."),
-            p(HTML("<strong>For public health scientists: </strong>Upload your Pathogenwatch (last tested on v89)/Vibriowatch genomic analysis files to create professional reports tailored for different audiences. If there is a bug, feature request, or documentation needed, please file an issue <a href='https://github.com/evannaughton/VibReport/issues' target='_blank' style='color: #F3E8FF;'>here.</a>"))
+            p(HTML("<strong>For public health scientists: </strong>Upload your Pathogenwatch (last tested on v92)/Vibriowatch genomic analysis files to create professional reports tailored for different audiences. If there is a bug, feature request, or documentation needed, please file an issue <a href='https://github.com/evannaughton/VibReport/issues' target='_blank' style='color: #F3E8FF;'>here.</a>"))
         ),
         div(style = "background-color: #036A99; color: white; display: inline-block; padding: 10px 24px; border-radius: 24px; font-weight: bold; font-size: 1.4em; margin-bottom: 15px;", "STEP 1 OF 3 · UPLOAD YOUR DATA"),
         div(class = "alert alert-warning", style = "margin-bottom: 15px;",
@@ -319,7 +370,7 @@ ui <- dashboardPage(
               status = NULL,
               class = "upload-box",
               title = "File Upload",
-              p(HTML("Drag and drop your Pathogenwatch (last tested on v89)/Vibriowatch analysis files — all at once, or <strong>one at a time</strong>, in any order. Every drop (or use of the <strong>Browse Files...</strong> button below) is automatically sorted into the correct category, and your files build up here as you go. <strong>For the isolate metadata file, use your private metadata CSV file</strong> (typically named <code>private_metadata.csv</code>) rather than the <code>Metadata.csv</code> downloaded directly from Pathogenwatch. Your private metadata file should contain the latitude and longitude columns needed for mapping. The contextual collection metadata will be automatically recognised by its <code>Metadata.csv</code> filename format and does not need renaming.")),
+              p(HTML("Drag and drop your Pathogenwatch (last tested on v92)/Vibriowatch analysis files — all at once, or <strong>one at a time</strong>, in any order. Every drop (or use of the <strong>Browse Files...</strong> button below) is automatically sorted into the correct category, and your files build up here as you go. <strong>For the isolate metadata file, use your private metadata CSV file</strong> (typically named <code>private_metadata.csv</code>) rather than the <code>Metadata.csv</code> downloaded directly from Pathogenwatch. Your private metadata file should contain the latitude and longitude columns needed for mapping. The contextual collection metadata will be automatically recognised by its <code>Metadata.csv</code> filename format and does not need renaming.")),
               div(class = "multi-dropzone",
                   fileInput("multi_file_upload",
                             label = div(class = "dropzone-content",
@@ -728,7 +779,8 @@ ui <- dashboardPage(
           "Matthew J. Dorman - ", tags$a(href = "mailto:dormanmj@tcd.ie", "dormanmj@tcd.ie")
       ),
       div(class = "vib-footer-note",
-          "VibReport was partially developed at the University of Galway, Ireland")
+          span("VibReport was partially developed at the University of Galway, Ireland"),
+          actionLink("show_terms", "Important Information (terms of use)"))
     ),
     # SANGER COOKIE CONSENT.
     tags$script(HTML(sprintf(
@@ -741,7 +793,36 @@ ui <- dashboardPage(
       })();",
       APP_START_ID
     ))),
-    tags$script(type = "text/javascript", src = "zxtm/cookies-gcc.js")
+    tags$script(type = "text/javascript", src = "zxtm/cookies-gcc.js"),
+    #IDLE TIMEOUT: this tells the server -at most once a minute- that the user is active, so it can close forgotten sessions (see the server.R).
+    tags$script(HTML(
+      "(function () {
+        var lastSent = 0;
+        function activity() {
+          var now = Date.now();
+          if (now - lastSent < 60000 || !window.Shiny || !Shiny.setInputValue) return;
+          lastSent = now;
+          Shiny.setInputValue('user_activity', now, {priority: 'event'});
+        }
+        var events = ['mousemove', 'mousedown', 'keydown', 'wheel', 'scroll', 'touchstart'];
+        function listen(doc) {
+          events.forEach(function (e) { doc.addEventListener(e, activity, {passive: true, capture: true}); });
+        }
+        listen(document);
+        document.addEventListener('load', function (e) {
+          if (e.target.tagName !== 'IFRAME') return;
+          try { listen(e.target.contentDocument); } catch (err) {}
+        }, true);
+        Shiny.addCustomMessageHandler('vibreport_idle_timeout', function (msg) {
+          var box = document.createElement('div');
+          box.id = 'idle-timeout-message';
+          box.innerHTML = '<h4><strong>Session closed</strong></h4>' +
+            '<p>This session was closed after ' + msg.minutes + ' minutes of inactivity, and any uploaded files and generated reports have been cleared.</p>' +
+            '<button class=\"btn btn-primary\" onclick=\"location.reload()\">Start a new session</button>';
+          document.body.appendChild(box);
+        });
+      })();"
+    ))
   )
 )
 

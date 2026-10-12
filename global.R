@@ -66,6 +66,40 @@ HEADER_TEX <- file.path("report_templates", "header.tex")
 APP_START_ID <- format(Sys.time(), "%Y%m%d%H%M%OS3")
 
 
+# STARTUP CLEANUP OF ANY TEMP FOLDERS LEFT BY A CRASHED VIBREPORT:
+VIBREPORT_TEMP_TAG <- "vibreport_app_pid"
+remove_stale_vibreport_tempdirs <- function() {
+  if (.Platform$OS.type == "windows") return(invisible())
+  tryCatch({
+    own_dir <- normalizePath(tempdir())
+    candidates <- list.dirs(dirname(own_dir), recursive = FALSE)
+    candidates <- candidates[grepl("^Rtmp", basename(candidates)) & normalizePath(candidates) != own_dir]
+    for (dir in candidates) {
+      tag <- file.path(dir, VIBREPORT_TEMP_TAG)
+      if (!file.exists(tag)) next
+      pid <- suppressWarnings(as.integer(readLines(tag, n = 1, warn = FALSE)))
+      still_running <- !is.na(pid) && pid != Sys.getpid() && isTRUE(tools::pskill(pid, signal = 0))
+      if (!still_running) {
+        unlink(dir, recursive = TRUE)
+        message("Removed temp folder left by a previous VibReport run: ", dir)
+      }
+    }
+  }, error = function(e) message("Startup temp cleanup skipped: ", conditionMessage(e)))
+  writeLines(as.character(Sys.getpid()), file.path(tempdir(), VIBREPORT_TEMP_TAG))
+  invisible()
+}
+remove_stale_vibreport_tempdirs()
+
+
+# a session left open with no user activity (e.g. forgotten browser tab) is closed after THIS many minutes, which deletes its temp folder... Users get a warning IDLE_WARNING_MINS beforehand.
+IDLE_TIMEOUT_MINS <- 120
+IDLE_WARNING_MINS <- 5
+
+
+# link to the VibReport manuscript, shown in the Important Information box on start-up. Leaving as NA until the manuscript is published/preprinted.
+MANUSCRIPT_URL <- NA_character_
+
+
 # defining my theme for dashboard colour system.
 my_theme <- create_theme(
   adminlte_color(

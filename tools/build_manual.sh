@@ -94,6 +94,26 @@ print("   contents page moved below the title block")
 PY
 
 
+# the handbook is shown in an iframe, so external links would otherwise load INSIDE it - where activity doesnt count towards the idle timeout,
+# there is no address bar, and sign-ins can fail. Open them in a new tab instead. In-page (#) links are left alone.
+echo "-> making external links open in a new tab"
+python3 - "$OUT" <<'PY'
+import re, sys
+path = sys.argv[1]
+html = open(path, encoding="utf-8").read()
+
+def add_target(m):
+    tag = m.group(0)
+    if re.search(r'\btarget=', tag):
+        return tag
+    return tag[:-1] + ' target="_blank" rel="noopener noreferrer">'
+
+html, n = re.subn(r'<a\b[^>]*\bhref="https?://[^"]*"[^>]*>', add_target, html)
+open(path, "w", encoding="utf-8").write(html)
+print(f"   {n} external links updated")
+PY
+
+
 if [ -f "$PDF_SRC" ]; then
   cp "$PDF_SRC" "$PDF_OUT"
   echo "-> copied PDF for download ($(du -h "$PDF_OUT" | cut -f1))"

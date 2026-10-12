@@ -795,7 +795,6 @@ if (data_quality_acceptable) {
     enhanced_results_filtered <- enhanced_gtfcc_lineage_assessment(typing_filtered, vir_filtered)
     # use the filtered results for GTFCC assessment.
     enhanced_results <- enhanced_results_filtered
-    assign("enhanced_results", enhanced_results_filtered, envir = .GlobalEnv)
   }
   # GTFCC ASSESSMENT LOGIC: initialise counters.
   definitive_gtfcc_cases <- 0      # clean VC1 assignment + ctxAB present.
@@ -1121,11 +1120,6 @@ methodology_output <- function() {
   cat('\n')
 }
 
-
-# store all components for use in the report.
-assign("confidence_assessment_output", confidence_assessment_output, envir = .GlobalEnv)
-assign("methodology_output", methodology_output, envir = .GlobalEnv)
-assign("data_quality_acceptable", data_quality_acceptable, envir = .GlobalEnv)
 ```
 
 \begin{textblock*}{4cm}(1cm,1cm)

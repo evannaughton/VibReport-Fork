@@ -2387,7 +2387,6 @@ if (!is.null(params$sample_data$value$snp_matrix) &&
     # adding controls to toggle layers on and off.
     map <- map %>%
       addLayersControl(
-        baseGroups = NULL,
         overlayGroups = c("SNP Links", "Isolates"),
         options = layersControlOptions(collapsed = FALSE)
       ) %>%

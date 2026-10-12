@@ -7,6 +7,52 @@ server <- function(input, output, session) {
   session_dir <- file.path(tempdir(), paste0("vibreport_session_", session$token))
   dir.create(session_dir, showWarnings = FALSE, recursive = TRUE)
   session$onSessionEnded(function() unlink(session_dir, recursive = TRUE))
+  # important information (terms of use) box, shown at the start of every session - it can only be closed with the OK button - also reopened by link in the footer.
+  show_terms <- function() showModal(modalDialog(
+    title = "Important Information",
+    p("This web portal is for research purposes only. VibReport and its outputs – reports or ‘genomic report cards’ – have not been validated for clinical use."),
+    p("The portal relates to the manuscript: ",
+      if (is.na(MANUSCRIPT_URL)) em("link to follow") else tags$a(href = MANUSCRIPT_URL, target = "_blank", MANUSCRIPT_URL)),
+    p("VibReport is designed to produce reports using analyses generated from bacterial genome sequencing data. No potentially-identifiable or identifiable personal data are stored or required by VibReport."),
+    footer = tagList(
+      p(class = "terms-confirm", HTML("By using this web portal you confirm that you <strong>understand the limitations of this research tool</strong>.")),
+      modalButton("OK")
+    ),
+    easyClose = FALSE,
+    size = "m"
+  ))
+  show_terms()
+  observeEvent(input$show_terms, show_terms())
+  # idle timeout - the browser sends input$user_activity (at most once a minute) while user is moving the mouse, typing, scrolling etc...
+  # 
+  # a session idle for IDLE_TIMEOUT_MINS is closed, so a forgotten tab doesnt keep its temp folder (and uploaded data in memory) forever.
+  last_activity <- reactiveVal(Sys.time())
+  idle_warning_shown <- FALSE
+  observeEvent(input$user_activity, {
+    last_activity(Sys.time())
+    if (idle_warning_shown) {
+      removeNotification("idle_warning")
+      idle_warning_shown <<- FALSE
+    }
+  })
+  observe({
+    invalidateLater(60 * 1000)
+    idle_mins <- as.numeric(difftime(Sys.time(), isolate(last_activity()), units = "mins"))
+    if (idle_mins >= IDLE_TIMEOUT_MINS) {
+      message("Closing session after ", round(idle_mins), " minutes of inactivity")
+      removeNotification("idle_warning")
+      session$sendCustomMessage("vibreport_idle_timeout", list(minutes = IDLE_TIMEOUT_MINS))
+      # close only once the message above has reached the browser.
+      session$onFlushed(function() session$close(), once = TRUE)
+    } else if (idle_mins >= IDLE_TIMEOUT_MINS - IDLE_WARNING_MINS && !idle_warning_shown) {
+      showNotification(
+        paste0("You have been inactive for a while. This session will close in ", IDLE_WARNING_MINS,
+               " minutes, and your uploaded files and generated reports will be cleared, unless you move the mouse or press a key."),
+        duration = NULL, type = "warning", id = "idle_warning"
+      )
+      idle_warning_shown <<- TRUE
+    }
+  })
   # function to calculate predicted AMR resistance from AMR profile data.
   calculate_amr_risk_from_profile <- function(amr_data, metadata) {
     if (is.null(amr_data) || nrow(amr_data) == 0) {
@@ -1034,9 +1080,12 @@ server <- function(input, output, session) {
       }
       showNotification("Resources copied successfully", type = "message")
       loose_before <- list.files(tempdir(), pattern = "^file[0-9a-f]+$")
+      # every session shares this R process's global environment, so anything a template leaves there could be seen by the next user's report - remove it.
+      globals_before <- ls(globalenv(), all.names = TRUE)
       remove_loose_render_files <- function() {
         loose_new <- file.path(tempdir(), setdiff(list.files(tempdir(), pattern = "^file[0-9a-f]+$"), loose_before))
         unlink(loose_new[!dir.exists(loose_new)])
+        rm(list = setdiff(ls(globalenv(), all.names = TRUE), globals_before), envir = globalenv())
       }
       # render call based on the report type.
       tryCatch({
@@ -1079,7 +1128,7 @@ server <- function(input, output, session) {
       values$error_message <- NULL
       output$generate_status <- renderText({
         if(file.exists(values$report_file)) {
-          paste0("Report generated successfully! You can now download it from: ", values$report_file)
+          "Report generated successfully! You can now download it below."
         } else {
           "Report generation appears to have completed, but the output file cannot be located."
         }

@@ -2856,7 +2856,8 @@ executive_assessment_banner_latex <- function(n_gtfcc, potential_concern, isolat
                                               n_residual, isolate_count,
                                               data_quality_acceptable = TRUE,
                                               quality_data_available = TRUE,
-                                              assembly_quality_score = NA) {
+                                              assembly_quality_score = NA,
+                                              missing_inputs = character(0)) {
   box <- function(back, frame, title, body, also = "") {
     paste0("\\begin{tcolorbox}[colback=", back, ",colframe=", frame, ",title={", title, "}]\n",
            "\\textbf{", body, "}\n",
@@ -2874,6 +2875,17 @@ executive_assessment_banner_latex <- function(n_gtfcc, potential_concern, isolat
     return(box("orange!10", "orange!50!black", "ASSESSMENT INCONCLUSIVE - DATA QUALITY CONCERNS",
                paste0("Results inconclusive due to data quality concerns (score: ",
                       assembly_quality_score, "/3.0, threshold $\\geq$ 1.5).")))
+  }
+  # without the lineage or the toxin genes there's nothing to base the GTFCC call on - so the report says so, rather than showing the green "no isolates of concern" box.
+  if (length(missing_inputs) > 0) {
+    files <- paste(missing_inputs, collapse = " and ")
+    return(box("orange!10", "orange!50!black",
+               "ASSESSMENT NOT PERFORMED - REQUIRED DATA NOT SUPPLIED",
+               paste0("The GTFCC status of these isolates could not be assessed because the ", files,
+                      if (length(missing_inputs) == 1) " file was" else " files were",
+                      " not supplied. This does not mean that no isolates of public health concern are present - ",
+                      "supply ", if (length(missing_inputs) == 1) "this file" else "these files",
+                      " and regenerate the report.")))
   }
   n_potential <- if (!is.null(potential_concern)) potential_concern$n else 0
   n_interest  <- if (!is.null(isolates_of_interest)) isolates_of_interest$n else 0
