@@ -1086,6 +1086,9 @@ server <- function(input, output, session) {
         loose_new <- file.path(tempdir(), setdiff(list.files(tempdir(), pattern = "^file[0-9a-f]+$"), loose_before))
         unlink(loose_new[!dir.exists(loose_new)])
         rm(list = setdiff(ls(globalenv(), all.names = TRUE), globals_before), envir = globalenv())
+        # empty render_env too --> then gc() so R frees memory.
+        rm(list = ls(render_env, all.names = TRUE), envir = render_env)
+        gc()
       }
       # render call based on the report type.
       tryCatch({
