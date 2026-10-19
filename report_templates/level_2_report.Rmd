@@ -1750,11 +1750,6 @@ tryCatch({
     }
     # now need to re-run enhanced analysis on filtered data for GTFCC assessment - this creates a new enhanced_results that only contains samples meeting quality thresholds.
     enhanced_results_gtfcc <- enhanced_gtfcc_lineage_assessment(typing_filtered, vir_filtered)
-    # store this filtered version for the GTFCC assessment section.
-    assign("enhanced_results", enhanced_results_gtfcc, envir = .GlobalEnv)
-  } else {
-    # no filtering needed - all samples passed quality checks! store the original enhanced_results for GTFCC section to use.
-    assign("enhanced_results", enhanced_results, envir = .GlobalEnv)
   }
   # if error:
 }, error = function(e) {
@@ -3257,7 +3252,6 @@ if (!is.null(params$sample_data$value$snp_matrix) &&
     # adding controls to toggle layers on and off.
     map <- map %>%
       addLayersControl(
-        baseGroups = NULL,
         overlayGroups = c("SNP Links", "Isolates"),
         options = layersControlOptions(collapsed = FALSE)
       ) %>%

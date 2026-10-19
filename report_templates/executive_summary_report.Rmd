@@ -202,6 +202,13 @@ df_inctyper <- params$sample_data$value$df_inctyper
 if (!is.null(df_typing)) {
   df_typing <- df_typing %>% clean_names()
 }
+# the GTFCC assessment needs both the lineage (typing file) and the cholera toxin genes (virulence file). If either is missing, the report
+# must say the assessment wasnt possible rather than report "no isolates of concern".
+gtfcc_missing_inputs <- c(
+  if (is.null(df_typing) || nrow(df_typing) == 0) "Isolate Typing",
+  if (is.null(vir) || nrow(vir) == 0) "Virulence"
+)
+gtfcc_assessable <- length(gtfcc_missing_inputs) == 0
 
 
 # DATA QUALITY ASSESSMENT - PHASE 1: IDENTIFY FAILING SAMPLES:
@@ -898,7 +905,8 @@ cat(executive_assessment_banner_latex(
   isolate_count           = isolate_count,
   data_quality_acceptable = data_quality_acceptable,
   quality_data_available  = quality_data_available,
-  assembly_quality_score  = assembly_quality_score
+  assembly_quality_score  = assembly_quality_score,
+  missing_inputs          = gtfcc_missing_inputs
 ))
 ```
 
@@ -966,8 +974,14 @@ if (snp_quality_warning && total_7pet_for_snp > 1) {
 
 # BULLET 4: GTFCC definition.
 cat("\\item \\textbf{GTFCC Definition:} According to the Global Task Force for Cholera Control (GTFCC), cholera is defined as `a disease caused by toxigenic \\textit{Vibrio cholerae} O1 or O139, carrying the \\textit{ctxAB} genes encoding the cholera toxin, linked to the seventh pandemic lineage [7PET]' (GTFCC (2024), Guidance Document: Public Health Surveillance for Cholera \\& GTFCC (2022), Cholera-Free Status Documentation, Recognition, Maintenance By The GTFCC). ")
-cat("Of the ", isolate_count, " ", pluralise(isolate_count, "isolate"), " meeting quality thresholds, ", sep="")
-if (total_gtfcc_cases > 0) {
+if (!gtfcc_assessable) {
+  # no lineage or toxin data - say the assessment wasnt possible, rather than "none meet this definition".
+  cat("Whether the ", isolate_count, " ", pluralise(isolate_count, "isolate"),
+      " meeting quality thresholds ", if (isolate_count == 1) "meets" else "meet",
+      " this definition \\textbf{could not be assessed}, as the ", paste(gtfcc_missing_inputs, collapse = " and "),
+      if (length(gtfcc_missing_inputs) == 1) " file was" else " files were", " not supplied.\n\n", sep="")
+} else if (total_gtfcc_cases > 0) {
+  cat("Of the ", isolate_count, " ", pluralise(isolate_count, "isolate"), " meeting quality thresholds, ", sep="")
   cat("\\textbf{", total_gtfcc_cases, " (", gtfcc_pct, "\\%) ",
       if(total_gtfcc_cases == 1) "meets" else "meet",
       " this definition}", sep="")
@@ -980,6 +994,7 @@ if (total_gtfcc_cases > 0) {
   }
   cat(" \\textit{(See level 3 and level 2 reports for GTFCC inclusion/exclusion criteria).}\n\n", sep="")
 } else {
+  cat("Of the ", isolate_count, " ", pluralise(isolate_count, "isolate"), " meeting quality thresholds, ", sep="")
   cat("\\textbf{none ", if(isolate_count == 1) "meets" else "meet", " this definition} \\textit{(See level 3 and level 2 reports for GTFCC inclusion/exclusion criteria).}\n\n", sep="")
 }
 
@@ -987,7 +1002,10 @@ if (total_gtfcc_cases > 0) {
 # BULLET 5: AMR / Frontline AMR Score. States the genotype-only framing once in the header, then the results - the scoring rule itself is already covered in full in the Level 1/2/3 reports.
 cat("\\item \\textbf{Antimicrobial Resistance (Frontline AMR Score (predicted phenotype from genotype)):} ", sep="")
 # adjust intro text based on whether were reporting GTFCC samples or ALL samples.
-if (total_gtfcc_cases == 0) {
+if (!gtfcc_assessable) {
+  cat("As GTFCC status could not be assessed, predicted resistance to the 3 GTFCC frontline antibiotics is reported for all ",
+      amr_analysis_count, " ", pluralise(amr_analysis_count, "isolate"), " meeting quality thresholds: ", sep="")
+} else if (total_gtfcc_cases == 0) {
   cat("As no isolates met the GTFCC definition for cholera, predicted resistance to the 3 GTFCC frontline antibiotics is reported for all ",
       amr_analysis_count, " ", pluralise(amr_analysis_count, "isolate"), " meeting quality thresholds: ", sep="")
 } else {
