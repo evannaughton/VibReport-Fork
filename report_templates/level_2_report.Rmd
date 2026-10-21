@@ -454,7 +454,7 @@ if (all(c("latitude", "longitude") %in% names(df_metadata))) {
 
 cat('<div class="summary-box">')
 cat(paste0('<p>This report provides a genomic overview of current *Vibrio cholerae* isolates. <b>', location_text, '</b>.', missing_metadata_sentence(df_metadata, has_timeline = FALSE), '</p>'))
-cat('<p>The goal of this report is to accurately and effectively summarise all data generated from Vibriowatch analyses, and to critically inform leading public health scientists, senior bioinformaticians, and laboratory directors about the current genomic trends in cholera outbreaks - including lineage information, AMR and virulence characteristics. **According to the Global Task Force for Cholera Control (GTFCC), cholera is defined as a disease caused by toxigenic *Vibrio cholerae* O1 or O139, carrying the ctxAB genes encoding the cholera toxin (CT), linked to the seventh pandemic lineage or any lineage that might emerge with similar properties** [1][2].</p>')
+cat('<p>The goal of this report is to accurately and effectively summarise all data generated from Vibriowatch analyses, and to critically inform leading public health scientists, senior bioinformaticians, and laboratory directors about the current genomic trends in cholera outbreaks - including lineage information, AMR and virulence characteristics. **According to the Global Task Force on Cholera Control (GTFCC), cholera is defined as a disease caused by toxigenic *Vibrio cholerae* O1 or O139, carrying the ctxAB genes encoding the cholera toxin (CT), linked to the seventh pandemic lineage or any lineage that might emerge with similar properties** [1][2].</p>')
 cat('<p>Pathogenwatch (last tested on v92) is a genomic surveillance platform that enables rapid analysis and visualisation of bacterial pathogen genomes. It helps public health labs, researchers, and epidemiologists monitor disease outbreaks by providing tools for identifying lineages, tracking antimicrobial resistance (AMR), and comparing isolates with global datasets and closest relatives. Many of the descriptions provided within this report derive from the Pathogenwatch website. Find out more here - <a href="https://cgps.gitbook.io/pathogenwatch" target="_blank">Pathogenwatch</a></p>')
 cat('<p>Vibriowatch represents the *Vibrio cholerae* specific instance of Pathogenwatch. There are over 6000 *V. cholerae* genomes within the Vibriowatch database. These isolates were collected between 1916 and 2023. For detailed instructions on how to analyse your *V. cholerae* genomic data using the Vibriowatch database, please visit <a href="https://vibriowatch.readthedocs.io/en/latest/vibriogenomes.html#" target="_blank">Vibriowatch</a>. Additionally, if you would like to learn more about cholera genomics, please visit <a href="https://cholerabook.readthedocs.io/en/latest/" target="_blank">CholeraBook</a>.</p>')
 cat('</div>')
@@ -3865,7 +3865,7 @@ tryCatch({
   cat('<div style="background-color: #F3E8FF; border-left: 5px solid #71319D; padding: 20px; margin: 25px 0;">')
   cat('<h5 style="color: #71319D; margin-top: 0; font-weight: bold;">GTFCC Assessment Methodology</h5>')
   cat('<p style="margin-bottom: 15px;">')
-  cat('<strong>GTFCC Definition:</strong> According to the Global Task Force for Cholera Control (GTFCC), cholera is defined as a disease caused by toxigenic <em>Vibrio cholerae</em> O1 or O139, carrying the <em>ctxAB</em> genes encoding the cholera toxin (CT), linked to the seventh pandemic lineage or any lineage that might emerge with similar properties [1][2].')
+  cat('<strong>GTFCC Definition:</strong> According to the Global Task Force on Cholera Control (GTFCC), cholera is defined as a disease caused by toxigenic <em>Vibrio cholerae</em> O1 or O139, carrying the <em>ctxAB</em> genes encoding the cholera toxin (CT), linked to the seventh pandemic lineage or any lineage that might emerge with similar properties [1][2].')
   cat('</p>')
   cat('<p style="margin-bottom: 15px;">')
   cat('<strong>Two-Phase Assessment Process:</strong>')
@@ -4560,28 +4560,28 @@ cat('<h3>References</h3>')
 
 references <- list(
   list(
-    authors = "Global Task Force for Cholera Control (GTFCC)",
+    authors = "Global Task Force on Cholera Control (GTFCC)",
     year = "2022",
     title = "Cholera-Free Status Documentation, Recognition, Maintenance By The GTFCC",
     journal = "GTFCC Technical Guidelines",
     details = "https://www.gtfcc.org/wp-content/uploads/2022/02/7th-meeting-of-the-gtfcc-working-group-on-surveillance-2022-raoul-kamadjieu.pdf"
   ),
   list(
-    authors = "Global Task Force for Cholera Control (GTFCC)",
+    authors = "Global Task Force on Cholera Control (GTFCC)",
     year = "2024",
     title = "Guidance Document: Public Health Surveillance for Cholera",
     journal = "GTFCC Technical Guidelines",
     details = "https://www.gtfcc.org/wp-content/uploads/2025/04/public-health-surveillance-for-cholera-guidance-document-2024.pdf"
   ),
   list(
-    authors = "Octavia S., Salim A., Kurniawan J., Lam C., Leung Q., et al. ",
+    authors = "Octavia, S., Salim, A., Kurniawan, J., Lam, C., Leung, Q., et al.",
     year = "2013",
     title = "Population Structure and Evolution of Non-O1/Non-O139 *Vibrio cholerae* by Multilocus Sequence Typing",
-    journal = "*PLOS ONE*",
+    journal = "PLOS ONE",
     details = "8(6): e65342"
   ),
   list(
-    authors = "Global Task Force for Cholera Control (GTFCC)",
+    authors = "Global Task Force on Cholera Control (GTFCC)",
     year = "2022",
     title = "Interim Technical Note - Use of antibiotics for the treatment and control of cholera",
     journal = "GTFCC Technical Guidelines",
@@ -4591,22 +4591,22 @@ references <- list(
     authors = "Mutreja, A., et al.",
     year = "2011",
     title = "Evidence for several waves of global transmission in the seventh cholera pandemic",
-    journal = "*Nature*", 
+    journal = "Nature", 
     details = "477(7365): 462–465"
   ),
   list(
     authors = "Weill, F.-X., et al.",
     year = "2017",
     title = "Genomic history of the seventh pandemic of cholera in Africa",
-    journal = "*Science*",
-    details = "358, 785-789"
+    journal = "Science",
+    details = "358: 785–789"
   ),
   list(
-    authors = "Ankur Mutreja and Gordon Dougan",
+    authors = "Mutreja, A. and Dougan, G.",
     year = "2020",
     title = "Molecular epidemiology and intercontinental spread of cholera",
-    journal = "*Vaccine*",
-    details = "38, A46-A51"
+    journal = "Vaccine",
+    details = "38: A46–A51"
   ),
   list(
     authors = "World Health Organization (WHO)",
@@ -4621,8 +4621,9 @@ references <- list(
 # output references:
 for (i in 1:length(references)) {
   ref <- references[[i]]
-  cat(paste0('[', i, '] ', ref$authors, ' (', ref$year, '). **', ref$title, '**. ', 
-             ref$journal, ', ', ref$details, '.\n\n'))
+  # Format: [1] Authors (Year). Title. *Journal*, Details.
+  cat(paste0('[', i, '] ', ref$authors, ' (', ref$year, '). ', 
+             ref$title, '. *', ref$journal, '*, ', ref$details, '.\n\n'))
 }
 
 

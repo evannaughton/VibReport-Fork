@@ -1082,7 +1082,7 @@ methodology_output <- function() {
   cat('\n')
   cat("\\vspace{0.5em}")
   cat('\n')
-  cat("**Phase 2 - GTFCC Definition Evaluation:** For datasets passing the overall data quality threshold ($\\geq$ 1.5/3), only isolates meeting quality thresholds (those without $\\geq$ 3 suboptimal metrics) are evaluated against the Global Task Force for Cholera Control (GTFCC) definition for cholera, which requires:\n")
+  cat("**Phase 2 - GTFCC Definition Evaluation:** For datasets passing the overall data quality threshold ($\\geq$ 1.5/3), only isolates meeting quality thresholds (those without $\\geq$ 3 suboptimal metrics) are evaluated against the Global Task Force on Cholera Control (GTFCC) definition for cholera, which requires:\n")
   cat('\n')
   cat("\\vspace{0.3em}")
   cat('\n')
@@ -2098,7 +2098,7 @@ tryCatch({
 ```{r implications, echo=FALSE, message=FALSE, warning=FALSE, results='asis'}
 # GTFCC-focused implications generation based on data analysis:
 tryCatch({
-  cat("\\textbf{Global Task Force for Cholera Control (GTFCC) Definition:} According to the GTFCC, cholera is defined as 'a disease caused by toxigenic \\textit{Vibrio cholerae} O1 or O139, carrying the \\textit{ctxAB} genes encoding the cholera toxin (CT), linked to the seventh pandemic lineage or any lineage that might emerge with similar properties' (GTFCC (2022) & GTFCC (2024)) [3][4].")
+  cat("\\textbf{Global Task Force on Cholera Control (GTFCC) Definition:} According to the GTFCC, cholera is defined as 'a disease caused by toxigenic \\textit{Vibrio cholerae} O1 or O139, carrying the \\textit{ctxAB} genes encoding the cholera toxin (CT), linked to the seventh pandemic lineage or any lineage that might emerge with similar properties' (GTFCC (2022) & GTFCC (2024)) [3][4].")
   cat("\n\n")
   cat("\\vspace{0.2cm}")
   cat("\n\n")
@@ -3333,7 +3333,7 @@ methodology_output()
 # list of references here:
 references <- list(
   list(
-    authors = "Wellcome Sanger Institute - AC",
+    authors = "Coghlan, A. (Wellcome Sanger Institute)",
     year = "2023",
     title = "Vibriowatch",
     journal = "Online Platform",
@@ -3347,46 +3347,46 @@ references <- list(
     details = "https://pathogen.watch"
   ),
   list(
-    authors = "Global Task Force for Cholera Control (GTFCC)",
+    authors = "Global Task Force on Cholera Control (GTFCC)",
     year = "2022",
     title = "Cholera-Free Status Documentation, Recognition, Maintenance By The GTFCC",
     journal = "GTFCC Technical Guidelines",
     details = "https://www.gtfcc.org/wp-content/uploads/2022/02/7th-meeting-of-the-gtfcc-working-group-on-surveillance-2022-raoul-kamadjieu.pdf"
   ),
   list(
-    authors = "Global Task Force for Cholera Control (GTFCC)",
+    authors = "Global Task Force on Cholera Control (GTFCC)",
     year = "2024",
     title = "Guidance Document: Public Health Surveillance for Cholera",
     journal = "GTFCC Technical Guidelines",
     details = "https://www.gtfcc.org/wp-content/uploads/2025/04/public-health-surveillance-for-cholera-guidance-document-2024.pdf"
   ),
   list(
-    authors = "Global Task Force for Cholera Control (GTFCC)",
+    authors = "Global Task Force on Cholera Control (GTFCC)",
     year = "2022",
     title = "Interim Technical Note - Use of antibiotics for the treatment and control of cholera",
     journal = "GTFCC Technical Guidelines",
     details = "https://www.gtfcc.org/wp-content/uploads/2025/02/gtfcc-technical-note-on-use-of-antibiotics-for-the-treatment-of-cholera.pdf"
   ),
   list(
-    authors = "Wellcome Sanger Institute - AC",
+    authors = "Coghlan, A. (Wellcome Sanger Institute)",
     year = "2023",
     title = "Vibriowatch CholeraBook",
     journal = "Online Platform",
     details = "https://cholerabook.readthedocs.io/en/latest/"
   ),
   list(
-    authors = "Faruque SMKamruzzaman M., et al.",
+    authors = "Faruque, S.M., Kamruzzaman, M., et al.",
     year = "2003", 
-    title = "Pathogenic Potential of Environmental Vibrio cholerae Strains Carrying Genetic Variants of the Toxin-Coregulated Pilus Pathogenicity Island",
+    title = "Pathogenic Potential of Environmental *Vibrio cholerae* Strains Carrying Genetic Variants of the Toxin-Coregulated Pilus Pathogenicity Island",
     journal = "Infection and Immunity",
-    details = "71(2): 1020-1025"
+    details = "71(2): 1020–1025"
   ),
   list(
     authors = "Kumar, A., et al.",
     year = "2020",
     title = "Vibrio Pathogenicity Island-1: The Master Determinant of Cholera Pathogenesis",
     journal = "Frontiers in Cellular and Infection Microbiology",
-    details = "Vol. 10"
+    details = "10"
   ),
   list(
     authors = "World Health Organization (WHO)",
