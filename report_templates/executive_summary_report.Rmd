@@ -973,7 +973,7 @@ if (snp_quality_warning && total_7pet_for_snp > 1) {
 
 
 # BULLET 4: GTFCC definition.
-cat("\\item \\textbf{GTFCC Definition:} According to the Global Task Force for Cholera Control (GTFCC), cholera is defined as `a disease caused by toxigenic \\textit{Vibrio cholerae} O1 or O139, carrying the \\textit{ctxAB} genes encoding the cholera toxin, linked to the seventh pandemic lineage [7PET]' (GTFCC (2024), Guidance Document: Public Health Surveillance for Cholera \\& GTFCC (2022), Cholera-Free Status Documentation, Recognition, Maintenance By The GTFCC). ")
+cat("\\item \\textbf{GTFCC Definition:} According to the Global Task Force on Cholera Control (GTFCC), cholera is defined as `a disease caused by toxigenic \\textit{Vibrio cholerae} O1 or O139, carrying the \\textit{ctxAB} genes encoding the cholera toxin, linked to the seventh pandemic lineage [7PET]' (GTFCC (2024), Guidance Document: Public Health Surveillance for Cholera \\& GTFCC (2022), Cholera-Free Status Documentation, Recognition, Maintenance By The GTFCC). ")
 if (!gtfcc_assessable) {
   # no lineage or toxin data - say the assessment wasnt possible, rather than "none meet this definition".
   cat("Whether the ", isolate_count, " ", pluralise(isolate_count, "isolate"),

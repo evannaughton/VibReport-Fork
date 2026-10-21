@@ -1,13 +1,28 @@
 cff-version: 1.2.0
 message: "If you use VibReport in your work, please cite it using the metadata below."
-title: "VibReport: Automated Genomic Surveillance Report Generator for Vibrio cholerae"
+title: "Automated genomic surveillance report cards to enable pathogen control and elimination exemplified by cholera"
 abstract: >-
-  --- abstract here ---
+  Falling sequencing costs have made pathogen genomic surveillance increasingly attainable, but its
+  true value depends on whether genomic data reach decision-makers in formats that inform actionable
+  decisions. Several vaccine-preventable diseases, including cholera, are targeted for elimination by
+  2030. Meeting such targets requires genomic evidence to be interpretable by public health teams and
+  decision-makers, not by bioinformaticians alone. Genomic definitions have been incorporated into
+  international cholera control guidelines by the Global Task Force on Cholera Control (GTFCC),
+  offering an opportunity to use genomic reporting to support data-driven public health
+  decision-making. Here, we use cholera as the exemplar for genomic reporting in support of pathogen
+  elimination by presenting VibReport, an open-source application that converts the output of a
+  routine analysis in Vibriowatch, the Vibrio cholerae component of the Pathogenwatch platform, into
+  four ‘genomic surveillance report cards’, tailored to distinct audiences, from one-page Executive
+  Summaries to exhaustive reports. Crucially, our reports assess V. cholerae genomes against the GTFCC
+  definition for epidemic cholera, with direct implications for a country’s cholera-free status.
+  Together, Vibriowatch and VibReport lower the barrier to using genomics to inform and report on
+  cholera outbreaks, with VibReport’s reporting framework being applicable to any pathogen for which a
+  genomic case definition exists.
 type: software
 version: 1.0.0
-date-released: 2026-06-22
+date-released: 2026-10-23
 license: MIT
-repository-code: "https://github.com/evannaughton/VibReport"
+repository-code: "https://github.com/sanger-pathogens/VibReport"
 keywords:
   - Vibrio cholerae
   - cholera
@@ -17,22 +32,99 @@ keywords:
   - R Shiny
   - Pathogenwatch
 authors:
-  # TODO: the author list is incomplete - need to add the remaining authors here, in manuscript order, before publishing this file.
-  - family-names: Naughton
+  # authors in manuscript order.
+  - family-names: "Naughton"
     given-names: "Evan P."
-    affiliation: "Trinity College Dublin, Ireland; University of Galway, Ireland"
-  - family-names: Dorman
+    affiliation: "Department of Microbiology, Moyne Institute of Preventive Medicine, School of Genetics and Microbiology, Trinity College Dublin, Dublin 2, D02 PN40, Ireland; School of Mathematical and Statistical Sciences, College of Science and Engineering, University of Galway, University Road, Galway, H91 TK33, Ireland"
+  - family-names: "Kasonde"
+    given-names: "Mpanga"
+    affiliation: "Zambia Medicines Regulatory Authority (ZAMRA), Plot No. 2350/M, Off KK Int. Airport Road, Lusaka, Zambia"
+  - family-names: "Coghlan"
+    given-names: "Avril"
+    affiliation: "Wellcome Sanger Institute, Wellcome Genome Campus, Hinxton, Cambridgeshire, CB10 1SA, UK"
+  - family-names: "Mokaya"
+    given-names: "Jolynne"
+    affiliation: "Wellcome Sanger Institute, Wellcome Genome Campus, Hinxton, Cambridgeshire, CB10 1SA, UK"
+  - family-names: "van de Steeg"
+    given-names: "Guus"
+    affiliation: "Wellcome Sanger Institute, Wellcome Genome Campus, Hinxton, Cambridgeshire, CB10 1SA, UK"
+  - family-names: "Lassalle"
+    given-names: "Florent"
+    affiliation: "Wellcome Sanger Institute, Wellcome Genome Campus, Hinxton, Cambridgeshire, CB10 1SA, UK"
+  - family-names: "Pepper"
+    given-names: "Kevin"
+    affiliation: "Wellcome Sanger Institute, Wellcome Genome Campus, Hinxton, Cambridgeshire, CB10 1SA, UK"
+  - family-names: "Bote"
+    given-names: "Lia"
+    affiliation: "Wellcome Sanger Institute, Wellcome Genome Campus, Hinxton, Cambridgeshire, CB10 1SA, UK"
+  - family-names: "Murphy"
+    given-names: "David"
+    affiliation: "Department of Microbiology, Moyne Institute of Preventive Medicine, School of Genetics and Microbiology, Trinity College Dublin, Dublin 2, D02 PN40, Ireland"
+  - family-names: "Ng’ombe"
+    given-names: "Harriet"
+    affiliation: "Research Division, Centre for Infectious Disease Research in Zambia, Lusaka, Zambia"
+  - family-names: "Luchen"
+    given-names: "Charlie C."
+    affiliation: "Research Division, Centre for Infectious Disease Research in Zambia, Lusaka, Zambia"
+  - family-names: "Chisenga"
+    given-names: "Caroline"
+    affiliation: "Research Division, Centre for Infectious Disease Research in Zambia, Lusaka, Zambia"
+  - family-names: "Thomson"
+    given-names: "Nicholas R."
+    affiliation: "Wellcome Sanger Institute, Wellcome Genome Campus, Hinxton, Cambridgeshire, CB10 1SA, UK; Department of Pathogen Molecular Biology, Faculty of Infectious and Tropical Diseases, London School of Hygiene and Tropical Medicine, Keppel Street, London, WC1E 7HT, UK"
+  - family-names: "Dorman"
     given-names: "Matthew J."
-    affiliation: "Trinity College Dublin, Ireland; University of Galway, Ireland"
+    affiliation: "Department of Microbiology, Moyne Institute of Preventive Medicine, School of Genetics and Microbiology, Trinity College Dublin, Dublin 2, D02 PN40, Ireland; School of Mathematical and Statistical Sciences, College of Science and Engineering, University of Galway, University Road, Galway, H91 TK33, Ireland"
     email: dormanmj@tcd.ie
-# TODO: a manuscript describing VibReport is in preparation. On publication, I need to uncomment & complete the block below
+# TODO: the manuscript is being preprinted. Once we have a DOI, uncomment this and fill in the block below
+# (use type: unpublished for the preprint, then type: article with the journal on publication).
 #
 # preferred-citation:
-#   type: article
-#   title: ""
+#   type: unpublished
+#   title: "Automated genomic surveillance report cards to enable pathogen control and elimination exemplified by cholera"
 #   authors:
-#     - family-names: Naughton
+#     - family-names: "Naughton"
 #       given-names: "Evan P."
-#   journal: ""
+#       affiliation: "Department of Microbiology, Moyne Institute of Preventive Medicine, School of Genetics and Microbiology, Trinity College Dublin, Dublin 2, D02 PN40, Ireland; School of Mathematical and Statistical Sciences, College of Science and Engineering, University of Galway, University Road, Galway, H91 TK33, Ireland"
+#     - family-names: "Kasonde"
+#       given-names: "Mpanga"
+#       affiliation: "Zambia Medicines Regulatory Authority (ZAMRA), Plot No. 2350/M, Off KK Int. Airport Road, Lusaka, Zambia"
+#     - family-names: "Coghlan"
+#       given-names: "Avril"
+#       affiliation: "Wellcome Sanger Institute, Wellcome Genome Campus, Hinxton, Cambridgeshire, CB10 1SA, UK"
+#     - family-names: "Mokaya"
+#       given-names: "Jolynne"
+#       affiliation: "Wellcome Sanger Institute, Wellcome Genome Campus, Hinxton, Cambridgeshire, CB10 1SA, UK"
+#     - family-names: "van de Steeg"
+#       given-names: "Guus"
+#       affiliation: "Wellcome Sanger Institute, Wellcome Genome Campus, Hinxton, Cambridgeshire, CB10 1SA, UK"
+#     - family-names: "Lassalle"
+#       given-names: "Florent"
+#       affiliation: "Wellcome Sanger Institute, Wellcome Genome Campus, Hinxton, Cambridgeshire, CB10 1SA, UK"
+#     - family-names: "Pepper"
+#       given-names: "Kevin"
+#       affiliation: "Wellcome Sanger Institute, Wellcome Genome Campus, Hinxton, Cambridgeshire, CB10 1SA, UK"
+#     - family-names: "Bote"
+#       given-names: "Lia"
+#       affiliation: "Wellcome Sanger Institute, Wellcome Genome Campus, Hinxton, Cambridgeshire, CB10 1SA, UK"
+#     - family-names: "Murphy"
+#       given-names: "David"
+#       affiliation: "Department of Microbiology, Moyne Institute of Preventive Medicine, School of Genetics and Microbiology, Trinity College Dublin, Dublin 2, D02 PN40, Ireland"
+#     - family-names: "Ng’ombe"
+#       given-names: "Harriet"
+#       affiliation: "Research Division, Centre for Infectious Disease Research in Zambia, Lusaka, Zambia"
+#     - family-names: "Luchen"
+#       given-names: "Charlie C."
+#       affiliation: "Research Division, Centre for Infectious Disease Research in Zambia, Lusaka, Zambia"
+#     - family-names: "Chisenga"
+#       given-names: "Caroline"
+#       affiliation: "Research Division, Centre for Infectious Disease Research in Zambia, Lusaka, Zambia"
+#     - family-names: "Thomson"
+#       given-names: "Nicholas R."
+#       affiliation: "Wellcome Sanger Institute, Wellcome Genome Campus, Hinxton, Cambridgeshire, CB10 1SA, UK; Department of Pathogen Molecular Biology, Faculty of Infectious and Tropical Diseases, London School of Hygiene and Tropical Medicine, Keppel Street, London, WC1E 7HT, UK"
+#     - family-names: "Dorman"
+#       given-names: "Matthew J."
+#       affiliation: "Department of Microbiology, Moyne Institute of Preventive Medicine, School of Genetics and Microbiology, Trinity College Dublin, Dublin 2, D02 PN40, Ireland; School of Mathematical and Statistical Sciences, College of Science and Engineering, University of Galway, University Road, Galway, H91 TK33, Ireland"
+#       email: dormanmj@tcd.ie
 #   year: 2026
 #   doi: ""
