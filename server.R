@@ -1062,21 +1062,10 @@ server <- function(input, output, session) {
       }
       # make sure all resources are properly copied to the output dir.
       output_dir <- copy_resources_to_output(output_file)
-      # for HTML reports, ALSO copy www directory to the templates directory so R Markdown can find images during rendering with self_contained: true.
-      if(input$report_type != "level3" && input$report_type != "executive") {
-        template_dir <- dirname(template_file)
-        template_www_dir <- file.path(template_dir, "www")
-        if (!dir.exists(template_www_dir)) {
-          dir.create(template_www_dir, recursive = TRUE)
-        }
-        if (dir.exists("www")) {
-          img_files <- list.files("www", pattern = "\\.(png|jpg|jpeg|gif|svg)$", 
-                                  full.names = TRUE, ignore.case = TRUE)
-          for (img in img_files) {
-            file.copy(img, file.path(template_www_dir, basename(img)), overwrite = TRUE)
-          }
-        }
-        message("Copied images to template directory for HTML rendering: ", template_www_dir)
+      # render a copy of the template from this session's folder, where its resources (utils.R, header.tex, style.css, Images/, www/) have just been copied. render() works - and LuaLaTeX writes its .log/.aux - in the input file's own folder, and the app directory is read-only to the run user in the Docker image.
+      render_input <- file.path(output_dir, basename(template_file))
+      if (!file.copy(template_file, render_input, overwrite = TRUE)) {
+        stop("Could not copy report template to the session folder: ", render_input)
       }
       showNotification("Resources copied successfully", type = "message")
       loose_before <- list.files(tempdir(), pattern = "^file[0-9a-f]+$")
@@ -1095,7 +1084,7 @@ server <- function(input, output, session) {
       if(input$report_type == "level3" || input$report_type == "executive") {
         # for level 3 and executive reports with LuaLaTeX:
         rmarkdown::render(
-          input = template_file,
+          input = render_input,
           output_file = output_file,
           output_format = "pdf_document",
           params = params,
@@ -1106,7 +1095,7 @@ server <- function(input, output, session) {
       } else {
         # for level 2 and level 1 reports - ALWAYS use HTML:
         rmarkdown::render(
-          input = template_file,
+          input = render_input,
           output_file = output_file,
           output_format = "html_document", 
           params = params,
