@@ -158,7 +158,7 @@ the container's writable layer (including all uploaded files and temporary artef
 
 ## User Manual
 
-An up-to-date step-by-step walkthrough of how to generate the required input files from your Vibriowatch analysis, upload them to VibReport, and produce each of the four report formats is available in `docs/Text_S2_VibReport-v1.0.0_User_Handbook.pdf` and `docs/Text_S2_VibReport-v1.0.0_User_Handbook.docx`.
+An up-to-date step-by-step walkthrough of how to generate the required input files from your Vibriowatch analysis, upload them to VibReport, and produce each of the four report formats is available in `docs/Text_S2_VibReport_User_Handbook.pdf` and `docs/Text_S2_VibReport_User_Handbook.docx`.
 
 ## Vibriowatch Output & VibReport Input Files
 

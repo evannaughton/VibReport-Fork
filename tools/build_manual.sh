@@ -9,9 +9,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-SRC="docs/Text_S2_VibReport-v1.0.0_User_Handbook.docx"
+SRC="docs/Text_S2_VibReport_User_Handbook.docx"
 OUT="www/manual.html"
-PDF_SRC="docs/Text_S2_VibReport-v1.0.0_User_Handbook.pdf"   
+PDF_SRC="docs/Text_S2_VibReport_User_Handbook.pdf"   
 PDF_OUT="www/VibReport_User_Handbook.pdf"
 MAX_PX=1000          
 MAX_COLOURS=256     
