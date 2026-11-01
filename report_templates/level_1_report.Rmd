@@ -716,7 +716,7 @@ if (!is.null(params$sample_data$value$score_matrix)) {
 > **How it works:** Submitted genomes are searched against a library of representative genes using blastn along with curated E-value and percent identity thresholds. These matches are then used to infer the genotypes and presence of known virulence factors in *V. cholerae*. For more information about how Pathogenwatch calculates virulence, please see here - <a href="https://cgps.gitbook.io/pathogenwatch/technical-descriptions-of-analysis-tools/lineage-and-genotyping/vista" target="_blank">Pathogenwatch/Vista</a>. 
 >
 > The below heatmap and table represent virulence genes/clusters that are either present, incomplete, or not found in the isolates. Present indicates that the virulence gene or gene cluster is present in its entirety. Incomplete indicates that the virulence gene in question may be truncated or interrupted and thus only partly present, or in the case of a virulence gene cluster it may be missing some key genes within that cluster. Not found indicates that the virulence gene or the entirity of the virulence gene cluster has not been found in the isolate.
-Important *V. cholerae* virulence genes/clusters such as **ctxA**, **ctxB**, and **TCP Cluster** are listed first. *ctxA* and *ctxB* each encode the subunits required to produce the cholera toxin. *TCP* (toxin-coregulated pilus) genes form a cluster on the chromosome and are also crucial for *V. cholerae* colonisation and virulence. These genes encode proteins involved in the production of TCP, a type IV pilus that allows the bacteria to attach to intestinal cells and act as a receptor for the cholera toxin. The information presented in the heatmap derives from the table given below (click to expand).
+Important *V. cholerae* virulence genes/clusters are listed first: **ctxA** and **ctxB**, followed by the **VPI-1 genomic island** (shown as the **TCP cluster** in older Vibriowatch outputs). *ctxA* and *ctxB* each encode the subunits required to produce the cholera toxin. The toxin-coregulated pilus (TCP) gene cluster is carried on the *Vibrio* pathogenicity island VPI-1, so the presence or absence of VPI-1 is an important indicator of virulence potential. TCP is a type IV pilus that allows the bacteria to colonise the intestine, and it is also the receptor for CTXΦ, the bacteriophage that carries the cholera toxin genes. The information presented in the heatmap derives from the table given below (click to expand).
 
 
 ```{r virulence, echo=FALSE, message=FALSE, warning=FALSE, fig.width=12, fig.height=10}
@@ -759,7 +759,7 @@ if (!is.null(params$sample_data$value$vir)) {
     }
     message("Virulence columns retained: ", paste(names(virulence_clean), collapse = ", "))
     # reorder so the key virulence factors come first.
-    priority_columns <- c("ctxA", "ctxB", "TCP cluster")
+    priority_columns <- c("ctxA", "ctxB", "VPI-1 genomic island", "TCP cluster")
     all_columns <- colnames(virulence_clean)
     remaining_columns <- setdiff(all_columns, priority_columns)
     new_column_order <- intersect(c(priority_columns, remaining_columns), all_columns)

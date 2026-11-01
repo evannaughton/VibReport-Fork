@@ -1041,6 +1041,9 @@ build_concordance_table <- function(amr_data, metadata,
   # strip Pathogenwatchs "antibiotics/" prefix from column headers, match remaining headers against AMR_VOCAB$full_name, and pivot to long form.
   amr_long <- amr_data
   names(amr_long) <- sub("^antibiotics/", "", names(amr_long), ignore.case = TRUE)
+  # match headers to AMR_VOCAB ignoring case, as Vibriowatch's capitalisation can differ from ours (e.g. "Co-Trimoxazole" vs "Co-trimoxazole").
+  vocab_idx <- match(tolower(names(amr_long)), tolower(AMR_VOCAB$full_name))
+  names(amr_long)[!is.na(vocab_idx)] <- AMR_VOCAB$full_name[vocab_idx[!is.na(vocab_idx)]]
   geno_cols <- intersect(names(amr_long), AMR_VOCAB$full_name)
   if (length(geno_cols) == 0) {
     message("build_concordance_table: no recognised antibiotic columns in AMR data")
@@ -1063,7 +1066,8 @@ build_concordance_table <- function(amr_data, metadata,
       )
     ) %>%
     dplyr::select(isolate, abbr, full_name, class, genotype_call)
-  # 2b) make a Co-trimoxazole (SXT) genotype call from its 2 constituent components. 
+  # 2b) make a Co-trimoxazole (SXT) genotype call from its 2 constituent components, for older files that dont report Co-trimoxazole directly.
+  sxt_from_components <- FALSE
   if (!("Co-trimoxazole" %in% geno_cols) &&
       all(c("Sulfamethoxazole", "Trimethoprim") %in% geno_cols)) {
     component_call <- function(x) {
@@ -1092,6 +1096,7 @@ build_concordance_table <- function(amr_data, metadata,
       ) %>%
       dplyr::select(isolate, abbr, full_name, class, genotype_call)
     geno_long <- dplyr::bind_rows(geno_long, sxt_combined)
+    sxt_from_components <- TRUE
   }
   # 3) build the phenotype side as a long-form table
   # For each isolate, parse AMR_PHENOTYPE into a list of resistant abbrs and (optionally) AMR_PHENOTYPE_TESTED into a list of tested abbrs. Then expand
@@ -1186,7 +1191,7 @@ build_concordance_table <- function(amr_data, metadata,
       notes = dplyr::case_when(
         abbr == "CHL" & category == "Genotype-only R" ~
           "Possible silent gene - see catB9 note in AMR Genes section",
-        abbr == "SXT" & genotype_call != "Absent from panel" ~
+        abbr == "SXT" & sxt_from_components & genotype_call != "Absent from panel" ~
           "Genotype call combines Vibriowatch's separate Sulfamethoxazole + Trimethoprim predictions",
         TRUE ~ ""
       )
@@ -3334,6 +3339,7 @@ generate_tabular_summary <- function(values) {
       vir_gene_mapping <- list(
         "ctxA" = c("ctxA", "CTXA", "ctx_a", "CTX_A", "virulence/ctxA"),
         "ctxB" = c("ctxB", "CTXB", "ctx_b", "CTX_B", "virulence/ctxB"),
+        "VPI1_island" = c("VPI-1 genomic island", "VPI-1.genomic.island", "virulence/VPI-1 genomic island"),
         "TCP_cluster" = c("TCP cluster", "TCP.cluster", "tcp_cluster", "TCP", "tcp", "virulence/TCP cluster")
       )
       # find which virulence genes exist in the data.
@@ -3397,7 +3403,7 @@ generate_tabular_summary <- function(values) {
     "Isolate_ID", "Lineage", "Sublineage", "Serogroup", "MLST_ST", "Inc_Types",
     "Collection_Date", "Country", "Isolation_Source", "Detailed_Source", "Longitude", "Latitude",
     "AMR_Risk_Category", "AMR_Phenotype", "Doxycycline", "Azithromycin", "Ciprofloxacin", "Tetracycline",
-    "ctxA", "ctxB", "TCP_cluster", 
+    "ctxA", "ctxB", "VPI1_island", "TCP_cluster", 
     "Genome_Size", "Contig_Count", "N50", "Average_Coverage"
   )
   # only include columns that actually exist in df.
