@@ -3,6 +3,8 @@
 ##############################
 server <- function(input, output, session) {
   updateTabItems(session, "tabs", "upload")
+  # ui.R is built once when the app starts, so its Sys.Date() default is the app's start date - reset it to today for each new session.
+  updateDateInput(session, "report_date", value = Sys.Date())
   # every file this session writes (rendered reports, their copied resources, CSV repair copies) goes in its own folder, and is not loose in tempdir().
   session_dir <- file.path(tempdir(), paste0("vibreport_session_", session$token))
   dir.create(session_dir, showWarnings = FALSE, recursive = TRUE)
