@@ -261,7 +261,6 @@ pet_count <- 0
 pet_proportion <- 0
 typing_clean <- NULL
 has_ctx_genes <- FALSE
-has_tcp <- FALSE
 snp_values <- NULL
 confidence_score <- 0
 confidence_factors <- list()
@@ -366,19 +365,6 @@ if (!is.null(vir_data)) {
   if ("ctxA" %in% names(vir_data) && "ctxB" %in% names(vir_data)) {
     ctx_present <- sum(vir_data$ctxA == "Present" & vir_data$ctxB == "Present", na.rm = TRUE)
     has_ctx_genes <- ctx_present > (nrow(vir_data) * 0.5)
-  }
-  # handle TCP cluster column name variations.
-  tcp_col_names <- c("TCP cluster", "TCP.cluster", "tcp_cluster", "TCP_cluster")
-  tcp_col <- NULL
-  for (col_name in tcp_col_names) {
-    if (col_name %in% names(vir_data)) {
-      tcp_col <- col_name
-      break
-    }
-  }
-  if (!is.null(tcp_col)) {
-    tcp_present <- sum(vir_data[[tcp_col]] == "Present", na.rm = TRUE)
-    has_tcp <- tcp_present > (nrow(vir_data) * 0.5)
   }
 }
 
@@ -3262,14 +3248,21 @@ cat('**Partial Resistance:** Partial resistance indicates that incomplete geneti
 
 ```{r additional-virulence-contributors, results='asis', echo=FALSE, warning=FALSE, message=FALSE}
 if (!is.null(vir_impl)) {
+  # newer Vibriowatch outputs report the whole VPI-1 island, older outputs report the TCP cluster on its own - use whichever the file has.
+  vpi_col_names <- c("VPI-1 genomic island", "VPI-1.genomic.island", "VPI.1.genomic.island")
   tcp_col_names <- c("TCP cluster", "TCP.cluster", "tcp_cluster", "TCP_cluster")
   tcp_col <- NULL
-  for (col_name in tcp_col_names) {
+  for (col_name in c(vpi_col_names, tcp_col_names)) {
     if (col_name %in% names(vir_impl)) {
       tcp_col <- col_name
       break
     }
   }
+  is_vpi <- !is.null(tcp_col) && tcp_col %in% vpi_col_names
+  feature_name <- if (is_vpi) "VPI-1 pathogenicity island" else "TCP colonisation gene cluster"
+  # introductory text acknowledging cholera toxin already covered.
+  cat("Cholera toxin gene (\\textit{ctxAB}) data has been presented in the main body of this report. In toxigenic *V. cholerae*, there are two key virulence factors that drive cholera disease: cholera toxin (encoded by *ctxAB* genes) delivered by the lysogenic bacteriophage CTXΦ, and the toxin-coregulated pilus (TCP) (encoded by the TCP gene cluster). The TCP gene cluster is found on pathogenicity island VPI-1 [7][8]. Because TCP is essential both for host colonisation and for the spread of CTXΦ, it can play a major role in the persistence of virulent strains, making the presence or absence of VPI-1 a key target for genomic surveillance.\n")
+  cat("\n\n")
   if (!is.null(tcp_col)) {
     total_isolates_tcp <- nrow(vir_impl)
     tcp_complete <- sum(vir_impl[[tcp_col]] == "Present", na.rm = TRUE)
@@ -3282,38 +3275,41 @@ if (!is.null(vir_impl)) {
     isolate_word <- function(count) {
       if (count == 1) "isolate" else "isolates"
     }
-    # introductory text acknowledging cholera toxin already covered.
-    cat("Cholera toxin gene (\\textit{ctxAB}) data has been presented in the main body of this report. In toxigenic *V. cholerae*, there are two key virulence factors that drive cholera disease: cholera toxin (encoded by *ctxAB* genes) delivered by the lysogenic bacteriophage CTXΦ, and the toxin-coregulated pilus (TCP) (encoded by the TCP gene cluster). The TCP gene cluster is found on pathogenicity island VPI-1 [7][8]. Because TCP is essential both for host colonisation and for the spread of CTXΦ, it can play a major role in the persistence of virulent strains, making it a key target for genomic surveillance.\n")
-    cat("\n\n")
-    # build TCP data sentences:
+    # build VPI-1 / TCP data sentences:
     tcp_data_parts <- c()
     if (tcp_complete > 0) {
       if (tcp_complete == 1) {
-        tcp_data_parts <- c(tcp_data_parts, paste0(tcp_complete, " isolate (", tcp_complete_pct, "\\%) has a complete TCP colonisation gene cluster"))
+        tcp_data_parts <- c(tcp_data_parts, paste0(tcp_complete, " isolate (", tcp_complete_pct, "\\%) has a complete ", feature_name))
       } else {
-        tcp_data_parts <- c(tcp_data_parts, paste0(tcp_complete, " isolates (", tcp_complete_pct, "\\%) have a complete TCP colonisation gene cluster"))
+        tcp_data_parts <- c(tcp_data_parts, paste0(tcp_complete, " isolates (", tcp_complete_pct, "\\%) have a complete ", feature_name))
       }
     }
     if (tcp_incomplete > 0) {
       if (tcp_incomplete == 1) {
-        tcp_data_parts <- c(tcp_data_parts, paste0(tcp_incomplete, " isolate (", tcp_incomplete_pct, "\\%) has an incomplete TCP colonisation gene cluster"))
+        tcp_data_parts <- c(tcp_data_parts, paste0(tcp_incomplete, " isolate (", tcp_incomplete_pct, "\\%) has an incomplete ", feature_name))
       } else {
-        tcp_data_parts <- c(tcp_data_parts, paste0(tcp_incomplete, " isolates (", tcp_incomplete_pct, "\\%) have an incomplete TCP colonisation gene cluster"))
+        tcp_data_parts <- c(tcp_data_parts, paste0(tcp_incomplete, " isolates (", tcp_incomplete_pct, "\\%) have an incomplete ", feature_name))
       }
     }
     if (tcp_absent > 0) {
       if (tcp_absent == 1) {
-        tcp_data_parts <- c(tcp_data_parts, paste0(tcp_absent, " isolate (", tcp_absent_pct, "\\%) has no detectable TCP colonisation gene cluster"))
+        tcp_data_parts <- c(tcp_data_parts, paste0(tcp_absent, " isolate (", tcp_absent_pct, "\\%) has no detectable ", feature_name))
       } else {
-        tcp_data_parts <- c(tcp_data_parts, paste0(tcp_absent, " isolates (", tcp_absent_pct, "\\%) have no detectable TCP colonisation gene cluster"))
+        tcp_data_parts <- c(tcp_data_parts, paste0(tcp_absent, " isolates (", tcp_absent_pct, "\\%) have no detectable ", feature_name))
       }
     }
-    # output the TCP data as a sentence.
+    # output the VPI-1 / TCP data as a sentence.
     if (length(tcp_data_parts) > 0) {
-      cat("\\textbf{TCP Colonisation Gene Cluster Analysis:} Of ", total_isolates, " ", isolate_word(total_isolates), " analysed, ", paste(tcp_data_parts, collapse = "; "), ".\n", sep = "")
+      heading <- if (is_vpi) "VPI-1 Pathogenicity Island Analysis:" else "TCP Colonisation Gene Cluster Analysis:"
+      cat("\\textbf{", heading, "} Of ", total_isolates, " ", isolate_word(total_isolates), " analysed, ", paste(tcp_data_parts, collapse = "; "), ".\n", sep = "")
+    }
+    # VPI-1 carries more than the TCP cluster, so an incomplete island does not necessarily mean an incomplete TCP cluster.
+    if (is_vpi && tcp_incomplete > 0) {
+      cat("\n\n")
+      cat("An incomplete VPI-1 island means that some of the island's genes were not detected. As VPI-1 carries other genes in addition to the TCP gene cluster, this does not necessarily mean that the TCP gene cluster itself is incomplete.\n")
     }
   } else {
-    cat("TCP colonisation gene cluster information not available.")
+    cat("VPI-1 / TCP colonisation gene cluster information not available.")
   }
 } else {
   cat("Additional virulence information not available.")
@@ -3336,7 +3332,7 @@ references <- list(
     authors = "Coghlan, A. (Wellcome Sanger Institute)",
     year = "2023",
     title = "Vibriowatch",
-    journal = "Online Platform",
+    journal = "Online Tutorial",
     details = "https://vibriowatch.readthedocs.io/en/latest/"
   ),
   list(
@@ -3371,7 +3367,7 @@ references <- list(
     authors = "Coghlan, A. (Wellcome Sanger Institute)",
     year = "2023",
     title = "Vibriowatch CholeraBook",
-    journal = "Online Platform",
+    journal = "Online Tutorial",
     details = "https://cholerabook.readthedocs.io/en/latest/"
   ),
   list(
