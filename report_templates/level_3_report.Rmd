@@ -976,7 +976,7 @@ confidence_assessment_output <- function() {
     }
   } else if (!quality_data_available) {
     # nothing was measured - ORANGE header naming the missing input rather than implying poor data.
-    header_title <- "ASSESSMENT NOT PERFORMED - ASSEMBLY STATISTICS NOT SUPPLIED"
+    header_title <- "ASSESSMENT NOT PERFORMED - GENOME ASSEMBLY STATISTICS NOT SUPPLIED"
     box_color <- "orange!10"
     frame_color <- "orange!50!black"
   } else {
@@ -1025,7 +1025,7 @@ confidence_assessment_output <- function() {
     }
   } else if (!quality_data_available) {
     # nothing was measured, so nothing failed - say so rather than reporting a 0/3 quality score.
-    cat("\\textbf{GTFCC assessment not performed - assembly statistics were not supplied, ",
+    cat("\\textbf{GTFCC assessment not performed - genome assembly statistics were not supplied, ",
         "so genome quality could not be assessed}", sep="")
     cat("\n\n")
     cat("\\textit{Upload the Pathogenwatch assembly statistics file to enable the GTFCC assessment. ",
@@ -1080,15 +1080,15 @@ methodology_output <- function() {
   cat('\n')
   cat("\\vspace{0.5em}")
   cat('\n')
-  cat("**Lineage Assignment Approach:** PopPUNK clustering is the primary method for 7PET lineage identification. When PopPUNK produces uncertain results (e.g. merged PopPUNK clusters (e.g. 1_823_923) or novel PopPUNK clusters (e.g. 1870)), supporting evidence is evaluated, including O1/O139 serogroup prediction and ST69/ST515 sequence type assignment. Isolates with uncertain lineage assignments but strong supporting evidence and complete cholera toxin genes may still be classified as meeting the GTFCC definition.\n")
+  cat("**Lineage Assignment Approach:** PopPUNK clustering is the primary method for 7PET lineage identification. When PopPUNK produces uncertain results (e.g. merged PopPUNK clusters (e.g. 1_823_923) or novel PopPUNK clusters (e.g. 1870)), the same three supporting 7PET markers described below are evaluated: a complete cholera toxin (*ctxAB*) profile, an ST69/ST515 sequence type assignment and an O1/O139 serogroup prediction. Isolates with uncertain lineage assignments but strong supporting evidence and complete cholera toxin genes may still be classified as meeting the GTFCC definition.\n")
   cat('\n')
   cat("\\vspace{0.5em}")
   cat('\n')
-  cat("**Sublineage Assignment Approach:** Where PopPUNK places an isolate in the 7PET lineage, Geno7PET is used to place it within that lineage. Since the 1960s, 7PET has split into many sublineages (e.g. AFR10/T10, AFR15/T15, BD-2), and Geno7PET is an *in silico* genotyping method that assigns 7PET genomes to those sublineages using signature SNPs characteristic of each one, reporting a hierarchical class such as 3.1.4 (which corresponds to the previously named sublineage AFR10/T10). Because a 7PET sublineage is only meaningful for a genome that is itself 7PET, the class is reported only for isolates assigned to PopPUNK cluster VC1. Isolates in a clean non-VC1 cluster are reported as 'Not 7PET', while isolates with a merged or novel cluster assignment are reported as 'not determined' rather than 'Not 7PET'. Full per-class detail, including the correspondence between Geno7PET classes and sublineages already named in the literature, is given in the Level 1 and Level 2 reports.\n")
+  cat("**Sublineage Assignment Approach:** Where PopPUNK places an isolate in the 7PET lineage, Geno7PET is used to place it within that lineage. Since the 1960s, 7PET has split into many sublineages (e.g. AFR10/T10, AFR15/T15, BD-2), and Geno7PET is an *in silico* genotyping method that assigns 7PET genomes to those sublineages using signature SNPs characteristic of each one, reporting a hierarchical class such as 3.1.4 (which corresponds to the previously named sublineage AFR10/T10). Because a 7PET sublineage is only meaningful for a genome that is itself 7PET, the class is reported only for isolates assigned to PopPUNK cluster VC1. Isolates in a non-VC1 cluster are reported as 'Not 7PET', while isolates with an uncertain PopPUNK assignment (a merged cluster containing VC1, or a novel cluster), or for which Geno7PET cannot determine the sublineage, are reported as 'unclassifiable' rather than 'Not 7PET'. Full per-class detail, including the correspondence between Geno7PET classes and sublineages already named in the literature, is given in the Level 1 and Level 2 reports.\n")
   cat('\n')
   cat("\\vspace{0.5em}")
   cat('\n')
-  cat("**GTFCC Inclusion Criteria:** The GTFCC definition has two halves - a toxigenic isolate, and the 7PET lineage - and this report tests them separately before combining them. The toxin (*ctxAB*) test is straightforward: both *ctxA* and *ctxB* must be reported present. The lineage test places each isolate in one of four categories, using its PopPUNK cluster together with three supporting 7PET markers (a complete *ctxAB* profile, an ST69/ST515 sequence type, and an O1/O139 serogroup). **Definitive** - a PopPUNK cluster VC1 assignment, the canonical 7PET marker. **Probable** - the cluster assignment is uncertain, but the supporting evidence still points to 7PET: a merged cluster containing 1 (e.g. 1\\_823\\_923) whose confidence score reaches at least 'Moderate', which a complete toxin profile on its own is sufficient to achieve, or a novel cluster (e.g. currently VC1870 in Vibriowatch) carrying all three supporting markers. **Possible** - a merged or novel cluster with weaker supporting evidence than the above. **Non-7PET** - any other cluster assignment. An isolate is counted toward the GTFCC total ONLY when it carries both toxin genes AND its lineage category is definitive or probable. Exhaustively, that means a VC1 isolate with *ctxAB*; a merged-with-1 isolate with *ctxAB*; or a novel-cluster isolate carrying *ctxAB*, an ST69/ST515 sequence type and an O1/O139 serogroup together. Isolates in the possible category are not counted - the confidence attainable from an uncertain cluster assignment with partial supporting evidence does not reach the level inclusion requires. Because the lineage category is decided independently of the toxin test, a definitive VC1 isolate lacking complete toxin genes is likewise not counted; it is reported as a potential isolate of concern instead.\n")
+  cat("**GTFCC Inclusion Criteria:** The GTFCC definition has two halves - a toxigenic isolate, and the 7PET lineage - and this report tests them separately before combining them. The toxin (*ctxAB*) test is straightforward: both *ctxA* and *ctxB* must be reported present. The lineage test places each isolate in one of four categories, using its PopPUNK cluster together with three supporting 7PET markers (a complete *ctxAB* profile, an ST69/ST515 sequence type, and an O1/O139 serogroup). **Definitive** - a clean PopPUNK cluster VC1 assignment, i.e. VC1 on its own rather than within a merged cluster - the canonical 7PET marker. **Probable** - the cluster assignment is uncertain, but the supporting evidence still points to 7PET: a merged cluster containing 1 (e.g. 1\\_823\\_923) whose confidence score reaches at least 'Moderate', which a complete toxin profile on its own is sufficient to achieve, or a novel cluster (e.g. currently VC1870 in Vibriowatch) carrying all three supporting markers. **Possible** - a merged cluster containing 1 whose confidence score falls below 'Moderate', or a novel cluster carrying two of the three supporting markers. **Non-7PET** - any other cluster assignment, including a novel cluster carrying no more than one supporting marker, and an isolate with no PopPUNK cluster assignment at all. An isolate is counted toward the GTFCC total ONLY when it carries both toxin genes AND its lineage category is definitive or probable. Exhaustively, that means a clean VC1 isolate with *ctxAB*; a merged-with-1 isolate with *ctxAB*; or a novel-cluster isolate carrying *ctxAB*, an ST69/ST515 sequence type and an O1/O139 serogroup together. Isolates in the possible category are not counted - the confidence attainable from an uncertain cluster assignment with partial supporting evidence does not reach the level inclusion requires. Because the lineage category is decided independently of the toxin test, a definitive VC1 isolate lacking complete toxin genes is likewise not counted; it is reported as a potential isolate of concern instead.\n")
   cat('\n')
   cat("\\vspace{0.5em}")
   cat('\n')
@@ -1227,7 +1227,7 @@ cat("\n\n")
 cat("\\textbf{Analysis Methodology:} Bioinformatics analysis of the genomes of ", 
     total_samples_submitted, " \\textit{Vibrio cholerae} ", 
     if(total_samples_submitted == 1) "isolate" else "isolates", 
-    " using the Vibriowatch database on the Pathogenwatch (last tested on v92) platform [1][2].", sep="")
+    " using the Vibriowatch database on the Pathogenwatch (last tested on v96) platform [1][2].", sep="")
 cat("\n\n")
 
 # isolate locations - using country detection like executive report - first part: describes total samples and locations.
@@ -1278,7 +1278,7 @@ cat("\n\n")
 if (snp_quality_warning_high_level && total_7pet_for_snp_high_level > 1) {
   cat("\\textbf{Sequencing Quality Concern:} ")
   cat("The genetic data shows large differences between isolates that are expected to be similar. ")
-  cat("Pandemic cholera isolates (7PET lineage) are normally almost genetically identical to each other (0-20 SNPs), but ", 
+  cat("Pandemic cholera isolates (7PET lineage) are typically closely related to each other, commonly differing by 0-20 SNPs, but ", 
       pct_high_snp_high_level, "\\% of comparisons between suspected pandemic cholera isolates in this dataset (either PopPUNK cluster '1', or merged PopPUNK cluster containing '1_') show greater variation than expected ($\\geq$ 104 SNPs). ", sep="")
   cat("This may reflect presence of historical 7PET isolates or potential errors introduced during sequencing processes rather than true biological differences. ")
   cat("The genetic relationship findings in this report should be interpreted with caution.\n\n")
@@ -1299,27 +1299,19 @@ if (!is.null(vir_data)) {
   ctx_mixed_partial <- 0
   # check CT genes on a perisolate basis.
   if ("ctxA" %in% names(vir_data) && "ctxB" %in% names(vir_data)) {
-    for (i in 1:nrow(vir_data)) {
-      ctxA_status <- vir_data$ctxA[i]
-      ctxB_status <- vir_data$ctxB[i]
-      # complete: both present.
-      if (ctxA_status == "Present" && ctxB_status == "Present") {
-        ctx_complete_isolates <- ctx_complete_isolates + 1
-      } else if ((ctxA_status %in% c("Present", "Incomplete")) && (ctxB_status %in% c("Present", "Incomplete")) &&
-               (ctxA_status == "Incomplete" || ctxB_status == "Incomplete")) {
-        # partial: any combination involving "Incomplete" or mixed Present / Incomplete.
-        ctx_partial_isolates <- ctx_partial_isolates + 1
-        # track subtypes of partial for more detailed reporting.
-        if (ctxA_status == "Incomplete" && ctxB_status == "Incomplete") {
-          ctx_both_incomplete <- ctx_both_incomplete + 1
-        } else {
-          ctx_mixed_partial <- ctx_mixed_partial + 1
-        }
-      } else {
-        # absent: both not found or any other combination.
-        ctx_absent_isolates <- ctx_absent_isolates + 1
-      }
-    }
+    # classified through the same .ctx_gene_state() helper the potential-isolates-of-concern section uses, so the 2 sections
+    # can never disagree about the same isolate. an incomplete gene alongside an undetected one is an incomplete profile, not
+    # an absence - only an isolate w/ neither gene detected at all counts as absent, which is what the sentence below claims.
+    # going through the helper also picks up the INCOMPLETE/PARTIAL/TRUNCATED wording & casing variants newer Vibriowatch
+    # exports write, & is NA-safe, which the old per-row string equality was not.
+    ctxA_state <- .ctx_gene_state(vir_data$ctxA)
+    ctxB_state <- .ctx_gene_state(vir_data$ctxB)
+    ctx_complete_isolates <- sum(ctxA_state == "full" & ctxB_state == "full")
+    ctx_absent_isolates   <- sum(ctxA_state == "absent" & ctxB_state == "absent")
+    ctx_partial_isolates  <- total_isolates - ctx_complete_isolates - ctx_absent_isolates
+    # subtypes of partial, for the wording of the sentence below.
+    ctx_both_incomplete   <- sum(ctxA_state == "partial" & ctxB_state == "partial")
+    ctx_mixed_partial     <- ctx_partial_isolates - ctx_both_incomplete
     # calculate percentages.
     ctx_complete_pct <- format_pct_value(ctx_complete_isolates/total_isolates*100)
     ctx_partial_pct <- format_pct_value(ctx_partial_isolates/total_isolates*100)
@@ -1700,7 +1692,7 @@ if (!is.null(snp_matrix)) {
       closely_related_evidence <- (identical_pairs + very_close_pairs + close_pairs) > 0
       # building the main diversity sentence using IQR (InterQuartile Range - 25%-75%) instead of min-max.
       snp_sentence <- glue(
-        "SNP difference analysis between all {total_isolates} isolates revealed {diversity_level} genetic diversity, with typical SNP differences of {q25} - {q75} SNPs (IQR; median: {median_distance} SNPs)"
+        "SNP difference analysis between all {total_isolates} isolates revealed {diversity_level} genetic diversity, with typical SNP differences of {format_snp_count(q25)} - {format_snp_count(q75)} SNPs (IQR; median: {format_snp_count(median_distance)} SNPs)"
       )
       # add genetic relationship context if we found closely-related pairs.
       if (closely_related_evidence) {
@@ -1739,7 +1731,7 @@ if (!is.null(snp_matrix)) {
   cat("SNP distance data not available.")
 }
 # include a reference to interactive maps in level 1 & level 2 reports.
-cat(" (*See level 1 or level 2 reports for an interactive map of isolates*).")
+cat(" (*See level 1 or level 2 reports for an interactive map of isolates, and supplementary information for SNP distance interpretation*).")
 ```
 
 
@@ -2146,23 +2138,12 @@ tryCatch({
     ctx_partial_isolates <- 0
     ctx_absent_isolates <- 0
     if ("ctxA" %in% names(vir_impl) && "ctxB" %in% names(vir_impl)) {
-      for (i in 1:nrow(vir_impl)) {
-        ctxA_status <- vir_impl$ctxA[i]
-        ctxB_status <- vir_impl$ctxB[i]
-        # complete: both present.
-        if (ctxA_status == "Present" && ctxB_status == "Present") {
-          ctx_complete_isolates <- ctx_complete_isolates + 1
-        }
-        # partial: at least one present, at least one incomplete/present.
-        else if ((ctxA_status %in% c("Present", "Incomplete")) && (ctxB_status %in% c("Present", "Incomplete")) &&
-                 (ctxA_status == "Incomplete" || ctxB_status == "Incomplete")) {
-          ctx_partial_isolates <- ctx_partial_isolates + 1
-        }
-        # absent: both not found or one/both not found.
-        else {
-          ctx_absent_isolates <- ctx_absent_isolates + 1
-        }
-      }
+      # same .ctx_gene_state() classification as the Key Virulence Profile & the isolates-of-concern section - see there.
+      ctxA_state <- .ctx_gene_state(vir_impl$ctxA)
+      ctxB_state <- .ctx_gene_state(vir_impl$ctxB)
+      ctx_complete_isolates <- sum(ctxA_state == "full" & ctxB_state == "full")
+      ctx_absent_isolates   <- sum(ctxA_state == "absent" & ctxB_state == "absent")
+      ctx_partial_isolates  <- total_isolates - ctx_complete_isolates - ctx_absent_isolates
     }
   }
   # priority 2: GTFCC Definition Assessment - Lineage Status (7PET) - using filtered typing data (df_typing_impl) for samples meeting quality thresholds only:
@@ -2338,10 +2319,11 @@ tryCatch({
         gtfcc_sublineage_sentence <- paste0(
           " Within the 7PET lineage, Geno7PET sublineage typing of these isolates found that ",
           geno7pet_sublineage_list_text(gtfcc_sublineages$counts),
-          if (gtfcc_sublineages$n_undetermined > 0) {
-            paste0(", with the sublineage undetermined for ", gtfcc_sublineages$n_undetermined,
-                   if (gtfcc_sublineages$n_undetermined == 1) " isolate" else " isolates",
-                   " whose PopPUNK cluster assignment is uncertain")
+          if (gtfcc_sublineages$n_undetermined + gtfcc_sublineages$n_unclassifiable > 0) {
+            n_unclassifiable_gtfcc <- gtfcc_sublineages$n_undetermined + gtfcc_sublineages$n_unclassifiable
+            paste0(", with ", n_unclassifiable_gtfcc,
+                   if (n_unclassifiable_gtfcc == 1) " isolate" else " isolates",
+                   " unclassifiable at sublineage level")
           } else "",
           "."
         )
@@ -2651,7 +2633,7 @@ tryCatch({
       }
       return(NULL)
     }
-    data_source_note <- "predicted/genotypic data"
+    data_source_note <- "predicted from genotypic data"
     if (!is.null(params$sample_data$value$amr)) {
       amr_data_full <- params$sample_data$value$amr %>% clean_names()
       name_col_amr <- find_name_col(amr_data_full)
@@ -2691,7 +2673,7 @@ tryCatch({
       # building AMR text.
       amr_text <- paste0("\\textbf{Antimicrobial Resistance (Frontline AMR Score, ", data_source_note, "):} ",
                         "Of the ", total_gtfcc, " ", if(total_gtfcc == 1) "isolate" else "isolates",
-                        " meeting the GTFCC definition for cholera, predicted (genotypic) resistance to the 3 GTFCC-recommended frontline antibiotics for cholera treatment (doxycycline, azithromycin, and ciprofloxacin [5]) was as follows: ")
+                        " meeting the GTFCC definition for cholera, predicted resistance to the 3 GTFCC-recommended frontline antibiotics for cholera treatment (doxycycline, azithromycin, and ciprofloxacin [5]) was as follows: ")
       build_amr_text <- function(resistant_count, intermediate_count, antibiotic, total) {
         parts <- c()
         if (resistant_count > 0) {
@@ -2859,8 +2841,8 @@ tryCatch({
           }
           # add diversity stats for GTFCC samples.
           genomic_text <- paste0(genomic_text, "Overall genetic diversity is ", diversity_level_gtfcc, 
-                                ", with typical SNP differences of ", round(q25_gtfcc), "-", round(q75_gtfcc), 
-                                " SNPs (IQR; median: ", round(median_snp_gtfcc), " SNPs). ")
+                                ", with typical SNP differences of ", format_snp_count(q25_gtfcc), "-", format_snp_count(q75_gtfcc), 
+                                " SNPs (IQR; median: ", format_snp_count(median_snp_gtfcc), " SNPs). ")
            # add interpretations.
           genomic_text <- paste0(genomic_text, 
                                 "Identical isolates and/or isolates differing by few SNPs can indicate recent transmission and/or potential common sources. ")
@@ -3119,6 +3101,14 @@ if (exists("n_failing_samples") && n_failing_samples > 0) {
 cat("\n\n")
 ```
 
+\subsection{SNP DISTANCE INTERPRETATION}
+
+\textbf{Interpretation of pairwise SNP distances in \textit{V. cholerae} 7PET:} The 7PET lineage evolves clonally, accumulating roughly 1--4 SNPs per core genome per year [10--12], so pairwise SNP distances may provide insight into the likely timing of divergence between isolates. Distances of 0--2 SNPs may be suggestive of recent transmission; 3--5 SNPs could be suggestive of transmission within approximately one year; 6--10 SNPs may represent older transmission events; 11--20 SNPs may be consistent with divergence over several years; 21--50 SNPs may reflect divergence over a longer period, or separate introductions of related strains; and distances greater than 50 SNPs may reflect distinct sub-lineages or unrelated introductions [10--12].
+
+\vspace{0.5em}
+
+\textbf{Limitations:} These ranges are guidelines rather than strict cutoffs, as natural variation, recombination and sequencing noise may affect SNP distances. They describe what a given genetic distance may be consistent with; they cannot on their own establish whether two isolates are epidemiologically linked, which requires case and exposure data.
+
 \subsection{FRONTLINE AMR SCORE CRITERIA}
 
 ```{r amr-status-stratification-criteria, results='asis', echo=FALSE, warning=FALSE, message=FALSE}
@@ -3153,7 +3143,7 @@ cat_score_header <- function(score_key, label) {
 
 
 # opening statement.
-cat("**What is the Frontline AMR Score?** It is an objective, 0-3 score calculated solely from Vibriowatch's genomic phenotypic predictions and solely from predicted resistance to these 3 GTFCC-recommended frontline antibiotics for cholera treatment. No other antibiotic tested in the uploaded Antibiotics.csv contributes to this score:\n")
+cat("**What is the Frontline AMR Score?** It is an objective, 0-3 score calculated solely from Vibriowatch's genomic predictions and solely from predicted resistance to these 3 GTFCC-recommended frontline antibiotics for cholera treatment. No other antibiotic tested in the uploaded Antibiotics.csv contributes to this score:\n")
 cat('\n')
 cat("\\vspace{0.5em}")
 cat('\n')
@@ -3233,7 +3223,7 @@ cat('• All three frontline antibiotics tested remain fully effective against t
 cat('\n')
 cat("\\vspace{0.5em}")
 cat('\n')
-cat("As a genomic report card, this score always reflects Vibriowatch's predicted phenotypic resistance calls only - it does not incorporate laboratory-observed (AST or MIC testing) results, even where these have been supplied in the private metadata. Any laboratory-observed phenotypic data supplied is instead compared against Vibriowatch's predictions in the separate phenotype-genotype concordance section, so you can check whether your laboratory results agree with Vibriowatch's genomic predictions.\n")
+cat("As a genomic report card, this score always reflects Vibriowatch's predicted resistance calls only - it does not incorporate laboratory-observed (AST or MIC testing) results, even where these have been supplied in the private metadata. Any laboratory-observed phenotypic data supplied is instead compared against Vibriowatch's predictions in the separate phenotype-genotype concordance section, so you can check whether your laboratory results agree with Vibriowatch's genomic predictions.\n")
 cat('\n')
 cat("\\vspace{0.5em}")
 cat('\n')
@@ -3390,6 +3380,27 @@ references <- list(
     title = "Guidelines on cholera control",
     journal = "WHO Guidelines",
     details = "Geneva: World Health Organization"
+  ),
+  list(
+    authors = "Weill, F.-X., et al.",
+    year = "2017",
+    title = "Genomic history of the seventh pandemic of cholera in Africa",
+    journal = "Science",
+    details = "358: 785–789"
+  ),
+  list(
+    authors = "Mutreja, A., et al.",
+    year = "2011",
+    title = "Evidence for several waves of global transmission in the seventh cholera pandemic",
+    journal = "Nature",
+    details = "477(7365): 462–465"
+  ),
+  list(
+    authors = "Mutreja, A. and Dougan, G.",
+    year = "2020",
+    title = "Molecular epidemiology and intercontinental spread of cholera",
+    journal = "Vaccine",
+    details = "38: A46–A51"
   )
 )
 
@@ -3408,7 +3419,7 @@ for (i in 1:length(references)) {
 \begin{center}
 \textit{For technical details and full genomic analysis, please refer to the level 1 report and the level 2 report.}
 
-\textit{All genomic analyses were performed using the Pathogenwatch platform (https://pathogen.watch) (last tested on v92) [2], a web-based tool for microbial genomic epidemiology developed by the Centre for Genomic Pathogen Surveillance. Species-specific analysis utilised the Vibriowatch database within Pathogenwatch, optimised for \textit{Vibrio cholerae} genomic characterisation.}
+\textit{All genomic analyses were performed using the Pathogenwatch platform (https://pathogen.watch) (last tested on v96) [2], a web-based tool for microbial genomic epidemiology developed by the Centre for Genomic Pathogen Surveillance. Species-specific analysis utilised the Vibriowatch database within Pathogenwatch, optimised for \textit{Vibrio cholerae} genomic characterisation.}
 
 \textit{This report was generated using VibReport, a custom R Shiny application specifically developed for automated cholera genomic surveillance reporting, integrating multiple genomic analysis outputs to provide presentation-ready reports for public health decision-making.}
 

@@ -965,7 +965,7 @@ if (n_failing_samples == 0) {
 if (snp_quality_warning && total_7pet_for_snp > 1) {
   cat("\\item \\textbf{Sequencing Quality Concern:} ")
   cat("The genetic data shows large differences between isolates that are expected to be similar. ")
-  cat("Pandemic cholera isolates (7PET lineage) are normally almost genetically identical to each other (0-20 SNPs), but ", 
+  cat("Pandemic cholera isolates (7PET lineage) are typically closely related to each other, commonly differing by 0-20 SNPs, but ", 
       pct_high_snp, "\\% of comparisons between suspected pandemic cholera isolates in this dataset show greater variation than expected ($\\geq$ 104 SNPs). ", sep="")
   cat("This may reflect presence of historical 7PET isolates or potential errors introduced during sequencing processes rather than true biological differences. ")
   cat("The genetic relationship findings in this report should be interpreted with caution.\n\n")
@@ -1076,10 +1076,10 @@ if (!is.na(median_snps) && total_snp_samples > 1) {
   # firstly - report overall diversity for ALL samples meeting quality thresholds.
   cat("Overall genetic diversity between all ", total_snp_samples, " ", 
       pluralise(total_snp_samples, "isolate"), " meeting quality thresholds is ", 
-      genetic_diversity_level, " (median ", round(median_snps), " ", 
-      pluralise(round(median_snps), "SNP"), " between isolate pairs (SNPs = single-letter DNA changes)", sep="")
+      genetic_diversity_level, " (median ", format_snp_count(median_snps), " ", 
+      pluralise(round_snp_count(median_snps), "SNP"), " between isolate pairs (SNPs = single-letter DNA changes)", sep="")
   if (!is.na(q25_snps) && !is.na(q75_snps)) {
-    cat("; ", round(q25_snps), "-", round(q75_snps), " SNPs (IQR)", sep="")
+    cat("; ", format_snp_count(q25_snps), "-", format_snp_count(q75_snps), " SNPs (IQR)", sep="")
   }
   cat("). ")
   # secondly - report GTFCC-specific relationships w/ detail.
@@ -1151,6 +1151,6 @@ if (use_compact_mode) {
 
 \begin{center}
 \scriptsize
-\textit{Generated using VibReport from analyses carried out using Vibriowatch (part of Pathogenwatch, last tested on v92). VibReport is a research tool only - not a diagnostic tool.}
+\textit{Generated using VibReport from analyses carried out using Vibriowatch (part of Pathogenwatch, last tested on v96). VibReport is a research tool only - not a diagnostic tool.}
 
 \end{center}

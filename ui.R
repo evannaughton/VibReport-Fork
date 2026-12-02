@@ -272,6 +272,13 @@ ui <- dashboardPage(
         .vib-footer-note a {
           color: #71319D;
         }
+        /* important information, terms of use and privacy notice links - one per line */
+        .vib-footer-legal {
+          display: flex;
+          flex-direction: column;
+          align-items: flex-end;
+          gap: 2px;
+        }
         /* Sanger cookie banner */
         #cookie-policy.full {
           background-color: #F3E8FF;
@@ -304,7 +311,7 @@ ui <- dashboardPage(
         button#cookie-close {
           background-color: #666;
         }
-        /* important information (terms of use) box shown on startup */
+        /* important information box shown on startup */
         .modal-content {
           border-radius: 6px;
           overflow: hidden;
@@ -354,11 +361,11 @@ ui <- dashboardPage(
         div(class = "welcome-banner",
             h3("🧬 Welcome to VibReport"),
             p("Transform your Vibriowatch genomic analysis into clear, actionable reports for public health decision-making."),
-            p(HTML("<strong>For public health scientists: </strong>Upload your Pathogenwatch (last tested on v92)/Vibriowatch genomic analysis files to create professional reports tailored for different audiences. If there is a bug, feature request, or documentation needed, please file an issue <a href='https://github.com/evannaughton/VibReport/issues' target='_blank' style='color: #F3E8FF;'>here.</a>"))
+            p(HTML("<strong>For public health scientists: </strong>Upload your Pathogenwatch (last tested on v96)/Vibriowatch genomic analysis files to create professional reports tailored for different audiences. If there is a bug, feature request, or documentation needed, please file an issue <a href='https://github.com/evannaughton/VibReport/issues' target='_blank' style='color: #F3E8FF;'>here.</a>"))
         ),
         div(style = "background-color: #036A99; color: white; display: inline-block; padding: 10px 24px; border-radius: 24px; font-weight: bold; font-size: 1.4em; margin-bottom: 15px;", "STEP 1 OF 3 · UPLOAD YOUR DATA"),
         div(class = "alert alert-warning", style = "margin-bottom: 15px;",
-            p(HTML("<strong>&#9888;&#65039; Data Privacy Notice:</strong> The data you upload is only held within the application while launched (i.e. no data is stored). However, please do not upload any patient-identifiable information to VibReport - this includes patient names, home addresses, dates of birth, or any other direct identifiers. Only upload de-identified/anonymised isolate and epidemiological data. Uploading identifiable personal data may breach GDPR or other applicable data protection regulations; ensuring uploaded data is properly de-identified before upload is the uploader's responsibility."))
+            p(HTML("<strong>&#9888;&#65039; Data Privacy Notice:</strong> The data you upload is only held within the application while launched (i.e. no data is stored in the application). However, please do not upload any patient-identifiable information to VibReport &mdash; this includes patient names, home addresses, dates of birth, medical information, or any other identifiable information or direct identifiers. Only upload de-identified/anonymised isolate and epidemiological data. Ensuring uploaded data is properly de-identified before upload is the uploader's responsibility."))
         ),
         fluidRow(
           column(
@@ -370,7 +377,7 @@ ui <- dashboardPage(
               status = NULL,
               class = "upload-box",
               title = "File Upload",
-              p(HTML("Drag and drop your Pathogenwatch (last tested on v92)/Vibriowatch analysis files — all at once, or <strong>one at a time</strong>, in any order. Every drop (or use of the <strong>Browse Files...</strong> button below) is automatically sorted into the correct category, and your files build up here as you go. <strong>For the isolate metadata file, use your private metadata CSV file</strong> (typically named <code>private_metadata.csv</code>) rather than the <code>Metadata.csv</code> downloaded directly from Pathogenwatch. Your private metadata file should contain the latitude and longitude columns needed for mapping. The contextual collection metadata will be automatically recognised by its <code>Metadata.csv</code> filename format and does not need renaming.")),
+              p(HTML("Drag and drop your Pathogenwatch (last tested on v96)/Vibriowatch analysis files — all at once, or <strong>one at a time</strong>, in any order. Every drop (or use of the <strong>Browse Files...</strong> button below) is automatically sorted into the correct category, and your files build up here as you go. <strong>For the isolate metadata file, use your private metadata CSV file</strong> (typically named <code>private_metadata.csv</code>) rather than the <code>Metadata.csv</code> downloaded directly from Pathogenwatch. Your private metadata file should contain the latitude and longitude columns needed for mapping. The contextual collection metadata will be automatically recognised by its <code>Metadata.csv</code> filename format and does not need renaming.")),
               div(class = "multi-dropzone",
                   fileInput("multi_file_upload",
                             label = div(class = "dropzone-content",
@@ -775,12 +782,15 @@ ui <- dashboardPage(
       ),
       div(class = "vib-footer-contacts",
           strong("Contact"), br(),
-          "Evan P. Naughton - ", tags$a(href = "mailto:naughtev@tcd.ie", "naughtev@tcd.ie"), br(),
+          "Evan P. Naughton - ", tags$a(href = "mailto:evnaught@tcd.ie", "evnaught@tcd.ie"), br(),
           "Matthew J. Dorman - ", tags$a(href = "mailto:dormanmj@tcd.ie", "dormanmj@tcd.ie")
       ),
       div(class = "vib-footer-note",
           span("VibReport was partially developed at the University of Galway, Ireland"),
-          actionLink("show_terms", "Important Information (terms of use)"))
+          div(class = "vib-footer-legal",
+              actionLink("show_terms", "Important information"),
+              tags$a(href = "https://www.sanger.ac.uk/terms-of-use/", target = "_blank", "Terms of use"),
+              tags$a(href = "https://www.sanger.ac.uk/privacynotices/privacy/", target = "_blank", "Privacy notice")))
     ),
     # SANGER COOKIE CONSENT.
     tags$script(HTML(sprintf(

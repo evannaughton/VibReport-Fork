@@ -9,12 +9,14 @@ server <- function(input, output, session) {
   session_dir <- file.path(tempdir(), paste0("vibreport_session_", session$token))
   dir.create(session_dir, showWarnings = FALSE, recursive = TRUE)
   session$onSessionEnded(function() unlink(session_dir, recursive = TRUE))
-  # important information (terms of use) box, shown at the start of every session - it can only be closed with the OK button - also reopened by link in the footer.
+  # important information box, shown at the start of every session - it can only be closed with the OK button - also reopened by link in the footer.
   show_terms <- function() showModal(modalDialog(
     title = "Important Information",
     p("This web portal is for research purposes only. VibReport and its outputs – reports or ‘genomic report cards’ – have not been validated for clinical use."),
     p("The portal relates to the manuscript: ",
-      if (is.na(MANUSCRIPT_URL)) em("link to follow") else tags$a(href = MANUSCRIPT_URL, target = "_blank", MANUSCRIPT_URL)),
+      "Evan P. Naughton, Mpanga Kasonde, Avril Coghlan, Jolynne Mokaya, Guus van de Steeg, Florent Lassalle, Kevin Pepper, Lia Bote, David Murphy, Harriet Ng’ombe, Charlie C. Luchen, Caroline Chisenga, Nicholas R. Thomson, Matthew J. Dorman (2026). ",
+      "Automated genomic surveillance report cards to enable pathogen control and elimination exemplified by cholera. ",
+      if (is.na(MANUSCRIPT_URL)) em("Preprint forthcoming.") else tags$a(href = MANUSCRIPT_URL, target = "_blank", MANUSCRIPT_URL)),
     p("VibReport is designed to produce reports using analyses generated from bacterial genome sequencing data. No potentially-identifiable or identifiable personal data are stored or required by VibReport."),
     footer = tagList(
       p(class = "terms-confirm", HTML("By using this web portal you confirm that you <strong>understand the limitations of this research tool</strong>.")),
