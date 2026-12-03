@@ -360,8 +360,8 @@ ui <- dashboardPage(
         tabName = "upload",
         div(class = "welcome-banner",
             h3("🧬 Welcome to VibReport"),
-            p("Transform your Vibriowatch genomic analysis into clear, actionable reports for public health decision-making."),
-            p(HTML("<strong>For public health scientists: </strong>Upload your Pathogenwatch (last tested on v96)/Vibriowatch genomic analysis files to create professional reports tailored for different audiences. If there is a bug, feature request, or documentation needed, please file an issue <a href='https://github.com/evannaughton/VibReport/issues' target='_blank' style='color: #F3E8FF;'>here.</a>"))
+            p("Transform your Pathogenwatch genomic analysis into clear, actionable reports for public health decision-making."),
+            p(HTML("<strong>For public health scientists: </strong>Upload your Pathogenwatch (last tested on v96) genomic analysis files to create professional reports tailored for different audiences. If there is a bug, feature request, or documentation needed, please file an issue <a href='https://github.com/evannaughton/VibReport/issues' target='_blank' style='color: #F3E8FF;'>here.</a>"))
         ),
         div(style = "background-color: #036A99; color: white; display: inline-block; padding: 10px 24px; border-radius: 24px; font-weight: bold; font-size: 1.4em; margin-bottom: 15px;", "STEP 1 OF 3 · UPLOAD YOUR DATA"),
         div(class = "alert alert-warning", style = "margin-bottom: 15px;",
@@ -377,7 +377,7 @@ ui <- dashboardPage(
               status = NULL,
               class = "upload-box",
               title = "File Upload",
-              p(HTML("Drag and drop your Pathogenwatch (last tested on v96)/Vibriowatch analysis files — all at once, or <strong>one at a time</strong>, in any order. Every drop (or use of the <strong>Browse Files...</strong> button below) is automatically sorted into the correct category, and your files build up here as you go. <strong>For the isolate metadata file, use your private metadata CSV file</strong> (typically named <code>private_metadata.csv</code>) rather than the <code>Metadata.csv</code> downloaded directly from Pathogenwatch. Your private metadata file should contain the latitude and longitude columns needed for mapping. The contextual collection metadata will be automatically recognised by its <code>Metadata.csv</code> filename format and does not need renaming.")),
+              p(HTML("Drag and drop your Pathogenwatch (last tested on v96) analysis files — all at once, or <strong>one at a time</strong>, in any order. Every drop (or use of the <strong>Browse Files...</strong> button below) is automatically sorted into the correct category, and your files build up here as you go. <strong>For the isolate metadata file, use your private metadata CSV file</strong> (typically named <code>private_metadata.csv</code>) rather than the <code>Metadata.csv</code> downloaded directly from Pathogenwatch. Your private metadata file should contain the latitude and longitude columns needed for mapping. The contextual collection metadata will be automatically recognised by its <code>Metadata.csv</code> filename format and does not need renaming.")),
               div(class = "multi-dropzone",
                   fileInput("multi_file_upload",
                             label = div(class = "dropzone-content",
@@ -715,7 +715,7 @@ ui <- dashboardPage(
         tabName = "instructions",
         div(class = "welcome-banner",
             h3("📖 User Handbook"),
-            p("A step-by-step guide to generating your input files in Pathogenwatch/Vibriowatch and producing reports in VibReport.")
+            p("A step-by-step guide to generating your input files in Pathogenwatch and producing reports in VibReport.")
         ),
         # PDF download, copied into www/ by tools/build_manual.sh. 
         if (file.exists(file.path("www", "VibReport_User_Handbook.pdf"))) {
@@ -786,7 +786,10 @@ ui <- dashboardPage(
           "Matthew J. Dorman - ", tags$a(href = "mailto:dormanmj@tcd.ie", "dormanmj@tcd.ie")
       ),
       div(class = "vib-footer-note",
-          span("VibReport was partially developed at the University of Galway, Ireland"),
+          div(
+            span("VibReport was partially developed at the University of Galway, Ireland"), br(),
+            span("VibReport was funded, in whole or in part, by the Gates Foundation [INV-064423] and core Wellcome funding to the Wellcome Sanger Institute [220540/Z/20/A].")
+          ),
           div(class = "vib-footer-legal",
               actionLink("show_terms", "Important information"),
               tags$a(href = "https://www.sanger.ac.uk/terms-of-use/", target = "_blank", "Terms of use"),

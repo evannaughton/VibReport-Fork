@@ -1088,7 +1088,7 @@ methodology_output <- function() {
   cat('\n')
   cat("\\vspace{0.5em}")
   cat('\n')
-  cat("**GTFCC Inclusion Criteria:** The GTFCC definition has two halves - a toxigenic isolate, and the 7PET lineage - and this report tests them separately before combining them. The toxin (*ctxAB*) test is straightforward: both *ctxA* and *ctxB* must be reported present. The lineage test places each isolate in one of four categories, using its PopPUNK cluster together with three supporting 7PET markers (a complete *ctxAB* profile, an ST69/ST515 sequence type, and an O1/O139 serogroup). **Definitive** - a clean PopPUNK cluster VC1 assignment, i.e. VC1 on its own rather than within a merged cluster - the canonical 7PET marker. **Probable** - the cluster assignment is uncertain, but the supporting evidence still points to 7PET: a merged cluster containing 1 (e.g. 1\\_823\\_923) whose confidence score reaches at least 'Moderate', which a complete toxin profile on its own is sufficient to achieve, or a novel cluster (e.g. currently VC1870 in Vibriowatch) carrying all three supporting markers. **Possible** - a merged cluster containing 1 whose confidence score falls below 'Moderate', or a novel cluster carrying two of the three supporting markers. **Non-7PET** - any other cluster assignment, including a novel cluster carrying no more than one supporting marker, and an isolate with no PopPUNK cluster assignment at all. An isolate is counted toward the GTFCC total ONLY when it carries both toxin genes AND its lineage category is definitive or probable. Exhaustively, that means a clean VC1 isolate with *ctxAB*; a merged-with-1 isolate with *ctxAB*; or a novel-cluster isolate carrying *ctxAB*, an ST69/ST515 sequence type and an O1/O139 serogroup together. Isolates in the possible category are not counted - the confidence attainable from an uncertain cluster assignment with partial supporting evidence does not reach the level inclusion requires. Because the lineage category is decided independently of the toxin test, a definitive VC1 isolate lacking complete toxin genes is likewise not counted; it is reported as a potential isolate of concern instead.\n")
+  cat("**GTFCC Inclusion Criteria:** The GTFCC definition has two halves - a toxigenic isolate, and the 7PET lineage - and this report tests them separately before combining them. The toxin (*ctxAB*) test is straightforward: both *ctxA* and *ctxB* must be reported present. The lineage test places each isolate in one of four categories, using its PopPUNK cluster together with three supporting 7PET markers (a complete *ctxAB* profile, an ST69/ST515 sequence type, and an O1/O139 serogroup). **Definitive** - a clean PopPUNK cluster VC1 assignment, i.e. VC1 on its own rather than within a merged cluster - the canonical 7PET marker. **Probable** - the cluster assignment is uncertain, but the supporting evidence still points to 7PET: a merged cluster containing 1 (e.g. 1\\_823\\_923) whose confidence score reaches at least 'Moderate', which a complete toxin profile on its own is sufficient to achieve, or a novel cluster (e.g. currently VC1870 in Pathogenwatch) carrying all three supporting markers. **Possible** - a merged cluster containing 1 whose confidence score falls below 'Moderate', or a novel cluster carrying two of the three supporting markers. **Non-7PET** - any other cluster assignment, including a novel cluster carrying no more than one supporting marker, and an isolate with no PopPUNK cluster assignment at all. An isolate is counted toward the GTFCC total ONLY when it carries both toxin genes AND its lineage category is definitive or probable. Exhaustively, that means a clean VC1 isolate with *ctxAB*; a merged-with-1 isolate with *ctxAB*; or a novel-cluster isolate carrying *ctxAB*, an ST69/ST515 sequence type and an O1/O139 serogroup together. Isolates in the possible category are not counted - the confidence attainable from an uncertain cluster assignment with partial supporting evidence does not reach the level inclusion requires. Because the lineage category is decided independently of the toxin test, a definitive VC1 isolate lacking complete toxin genes is likewise not counted; it is reported as a potential isolate of concern instead.\n")
   cat('\n')
   cat("\\vspace{0.5em}")
   cat('\n')
@@ -1227,7 +1227,7 @@ cat("\n\n")
 cat("\\textbf{Analysis Methodology:} Bioinformatics analysis of the genomes of ", 
     total_samples_submitted, " \\textit{Vibrio cholerae} ", 
     if(total_samples_submitted == 1) "isolate" else "isolates", 
-    " using the Vibriowatch database on the Pathogenwatch (last tested on v96) platform [1][2].", sep="")
+    " on the Pathogenwatch (last tested on v96) platform, in the context of the curated Vibriowatch dataset [1][2].", sep="")
 cat("\n\n")
 
 # isolate locations - using country detection like executive report - first part: describes total samples and locations.
@@ -1302,7 +1302,7 @@ if (!is.null(vir_data)) {
     # classified through the same .ctx_gene_state() helper the potential-isolates-of-concern section uses, so the 2 sections
     # can never disagree about the same isolate. an incomplete gene alongside an undetected one is an incomplete profile, not
     # an absence - only an isolate w/ neither gene detected at all counts as absent, which is what the sentence below claims.
-    # going through the helper also picks up the INCOMPLETE/PARTIAL/TRUNCATED wording & casing variants newer Vibriowatch
+    # going through the helper also picks up the INCOMPLETE/PARTIAL/TRUNCATED wording & casing variants newer Pathogenwatch
     # exports write, & is NA-safe, which the old per-row string equality was not.
     ctxA_state <- .ctx_gene_state(vir_data$ctxA)
     ctxB_state <- .ctx_gene_state(vir_data$ctxB)
@@ -1492,7 +1492,7 @@ if ("AMR_RESISTANCE_SCORE" %in% names(df_metadata)) {
   total_amr_assessed <- frontline_all$n_requested
   source_word <- if (is_observed) "observed (phenotypic)" else "predicted (genotypic)"
 
-  # PER-ANTIBIOTIC BREAKDOWN - genotype (Vibriowatch-predicted) only, from amr_data. built self-contained here and styled to match the Level 2 reports Key AMR Summary.
+  # PER-ANTIBIOTIC BREAKDOWN - genotype (Pathogenwatch-predicted) only, from amr_data. built self-contained here and styled to match the Level 2 reports Key AMR Summary.
   antibiotic_clause <- "antibiotic resistance data is incomplete"
   if (!is.null(amr_data)) {
     doxy_col <- which(tolower(names(amr_data)) %in% c("doxycycline", "dox", "doxy"))
@@ -3143,7 +3143,7 @@ cat_score_header <- function(score_key, label) {
 
 
 # opening statement.
-cat("**What is the Frontline AMR Score?** It is an objective, 0-3 score calculated solely from Vibriowatch's genomic predictions and solely from predicted resistance to these 3 GTFCC-recommended frontline antibiotics for cholera treatment. No other antibiotic tested in the uploaded Antibiotics.csv contributes to this score:\n")
+cat("**What is the Frontline AMR Score?** It is an objective, 0-3 score calculated solely from Pathogenwatch's genomic predictions and solely from predicted resistance to these 3 GTFCC-recommended frontline antibiotics for cholera treatment. No other antibiotic tested in the uploaded Antibiotics.csv contributes to this score:\n")
 cat('\n')
 cat("\\vspace{0.5em}")
 cat('\n')
@@ -3223,7 +3223,7 @@ cat('• All three frontline antibiotics tested remain fully effective against t
 cat('\n')
 cat("\\vspace{0.5em}")
 cat('\n')
-cat("As a genomic report card, this score always reflects Vibriowatch's predicted resistance calls only - it does not incorporate laboratory-observed (AST or MIC testing) results, even where these have been supplied in the private metadata. Any laboratory-observed phenotypic data supplied is instead compared against Vibriowatch's predictions in the separate phenotype-genotype concordance section, so you can check whether your laboratory results agree with Vibriowatch's genomic predictions.\n")
+cat("As a genomic report card, this score always reflects Pathogenwatch's predicted resistance calls only - it does not incorporate laboratory-observed (AST or MIC testing) results, even where these have been supplied in the private metadata. Any laboratory-observed phenotypic data supplied is instead compared against Pathogenwatch's predictions in the separate phenotype-genotype concordance section, so you can check whether your laboratory results agree with Pathogenwatch's genomic predictions.\n")
 cat('\n')
 cat("\\vspace{0.5em}")
 cat('\n')
@@ -3238,7 +3238,7 @@ cat('**Partial Resistance:** Partial resistance indicates that incomplete geneti
 
 ```{r additional-virulence-contributors, results='asis', echo=FALSE, warning=FALSE, message=FALSE}
 if (!is.null(vir_impl)) {
-  # newer Vibriowatch outputs report the whole VPI-1 island, older outputs report the TCP cluster on its own - use whichever the file has.
+  # newer Pathogenwatch outputs report the whole VPI-1 island, older outputs report the TCP cluster on its own - use whichever the file has.
   vpi_col_names <- c("VPI-1 genomic island", "VPI-1.genomic.island", "VPI.1.genomic.island")
   tcp_col_names <- c("TCP cluster", "TCP.cluster", "tcp_cluster", "TCP_cluster")
   tcp_col <- NULL
@@ -3419,7 +3419,7 @@ for (i in 1:length(references)) {
 \begin{center}
 \textit{For technical details and full genomic analysis, please refer to the level 1 report and the level 2 report.}
 
-\textit{All genomic analyses were performed using the Pathogenwatch platform (https://pathogen.watch) (last tested on v96) [2], a web-based tool for microbial genomic epidemiology developed by the Centre for Genomic Pathogen Surveillance. Species-specific analysis utilised the Vibriowatch database within Pathogenwatch, optimised for \textit{Vibrio cholerae} genomic characterisation.}
+\textit{All genomic analyses were performed using the Pathogenwatch platform (https://pathogen.watch) (last tested on v96) [2], a web-based tool for microbial genomic epidemiology developed by the Centre for Genomic Pathogen Surveillance. \textit{Vibrio cholerae} genomic characterisation was carried out using Pathogenwatch's species-specific analysis tools, with isolates placed in their genomic context using the curated Vibriowatch dataset of 6,014 \textit{V. cholerae} genomes and their associated metadata.}
 
 \textit{This report was generated using VibReport, a custom R Shiny application specifically developed for automated cholera genomic surveillance reporting, integrating multiple genomic analysis outputs to provide presentation-ready reports for public health decision-making.}
 

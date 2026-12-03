@@ -11,11 +11,12 @@ abstract: >-
   offering an opportunity to use genomic reporting to support data-driven public health
   decision-making. Here, we use cholera as the exemplar for genomic reporting in support of pathogen
   elimination by presenting VibReport, an open-source application that converts the output of a
-  routine analysis in Vibriowatch, the Vibrio cholerae component of the Pathogenwatch platform, into
+  routine Vibrio cholerae analysis on the Pathogenwatch platform, which places isolates in the
+  context of the curated Vibriowatch dataset of 6,014 genomes and their metadata, into
   four ‘genomic surveillance report cards’, tailored to distinct audiences, from one-page Executive
   Summaries to exhaustive reports. Crucially, our reports assess V. cholerae genomes against the GTFCC
   definition for epidemic cholera, with direct implications for a country’s cholera-free status.
-  Together, Vibriowatch and VibReport lower the barrier to using genomics to inform and report on
+  Together, Pathogenwatch and VibReport lower the barrier to using genomics to inform and report on
   cholera outbreaks, with VibReport’s reporting framework being applicable to any pathogen for which a
   genomic case definition exists.
 type: software

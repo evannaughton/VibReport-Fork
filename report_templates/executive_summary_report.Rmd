@@ -571,7 +571,7 @@ if (!is.null(vir_filtered)) {
 }
 
 
-# AMR ANALYSIS - genotype (Vibriowatch-predicted) resistance to the 3 GTFCC frontline antibiotics only (doxycycline, azithromycin, ciprofloxacin), including partial/intermediate calls. Falls back to all samples meeting quality thresholds if there are no GTFCC samples. resolve_amr_resistance function is the shared function the other three reports use also, so the figures here stay consistent with them.
+# AMR ANALYSIS - genotype (Pathogenwatch-predicted) resistance to the 3 GTFCC frontline antibiotics only (doxycycline, azithromycin, ciprofloxacin), including partial/intermediate calls. Falls back to all samples meeting quality thresholds if there are no GTFCC samples. resolve_amr_resistance function is the shared function the other three reports use also, so the figures here stay consistent with them.
 df_metadata <- resolve_amr_resistance(df_metadata)
 
 doxy_resistant <- 0
@@ -1151,6 +1151,6 @@ if (use_compact_mode) {
 
 \begin{center}
 \scriptsize
-\textit{Generated using VibReport from analyses carried out using Vibriowatch (part of Pathogenwatch, last tested on v96). VibReport is a research tool only - not a diagnostic tool.}
+\textit{Generated using VibReport from analyses carried out on the Pathogenwatch platform (last tested on v96). VibReport is a research tool only - not a diagnostic tool.}
 
 \end{center}
