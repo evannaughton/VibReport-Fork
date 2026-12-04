@@ -18,7 +18,7 @@ An R Shiny application for automated, audience-tiered genomic surveillance repor
 - [Quick Start](#quick-start)
 - [Data Privacy](#data-privacy)
 - [User Manual](#user-manual)
-- [Vibriowatch Output & VibReport Input Files](#vibriowatch-output--vibreport-input-files)
+- [Pathogenwatch Output & VibReport Input Files](#pathogenwatch-output--vibreport-input-files)
 - [Local Installation](#local-installation)
   - [Required Dependencies](#required-dependencies)
 - [Citation](#citation)
@@ -27,9 +27,9 @@ An R Shiny application for automated, audience-tiered genomic surveillance repor
 
 ## Introduction
 
-VibReport is a tool for generating genomic report cards for _Vibrio cholerae_ genomic analyses carried out using the [Vibriowatch](https://vibriowatch.readthedocs.io/en/latest/index.html) component of the [Pathogenwatch (last tested on v92)](https://pathogen.watch) bioinformatics platform. It takes the genomic analysis outputs that Vibriowatch produces for _V. cholerae_ isolates and turns them into a set of four audience-specific genomic surveillance report cards.
+VibReport is a tool for generating genomic report cards for _Vibrio cholerae_ genomic analyses carried out on the [Pathogenwatch (last tested on v96)](https://pathogen.watch) bioinformatics platform, where isolates are analysed in the context of the curated [Vibriowatch](https://vibriowatch.readthedocs.io/en/latest/index.html) dataset of 6,014 _V. cholerae_ genomes and their associated metadata. It takes the genomic analysis outputs that Pathogenwatch produces for _V. cholerae_ isolates and turns them into a set of four audience-specific genomic surveillance report cards.
 
-The app is built around the [GTFCC](https://www.gtfcc.org) (Global Task Force on Cholera Control) cholera definition framework (in the context of the Cholera-Free Status Framework), integrating several key Vibriowatch analysis outputs such as 7PET lineage classification (via PopPUNK clustering), Geno7PET sublineage classification, cholera toxin gene detection (_ctxAB_), antimicrobial resistance profiling, pairwise SNP distance analysis, and geographic mapping. The intent is to close the gap between raw whole-genome sequencing data and actionable public health intelligence.
+The app is built around the [GTFCC](https://www.gtfcc.org) (Global Task Force on Cholera Control) cholera definition framework (in the context of the Cholera-Free Status Framework), integrating several key Pathogenwatch analysis outputs such as 7PET lineage classification (via PopPUNK clustering), Geno7PET sublineage classification, cholera toxin gene detection (_ctxAB_), antimicrobial resistance profiling, pairwise SNP distance analysis, and geographic mapping. The intent is to close the gap between raw whole-genome sequencing data and actionable public health intelligence.
 
 ## Report Types
 
@@ -154,17 +154,17 @@ the container's writable layer (including all uploaded files and temporary artef
 
 > **Note on map tile requests:** the only outbound network requests made by VibReport during normal use are OpenStreetMap tile fetches by the leaflet mapping library, used to render the geographic map panels in reports. These requests contain no user data. They are standard HTTP requests for pre-rendered map image tiles based on the geographic coordinates of your isolates.
 
-> **Note on the hosted instance:** on the Wellcome Sanger Institute-hosted version of VibReport, uploaded data is held only while your session is open and is not stored. Each session's temporary files are deleted when the session ends, and sessions left inactive for 2 hours are closed automatically (with a warning 5 minutes beforehand). **Do not upload patient-identifiable information** (e.g. names, addresses or dates of birth); only upload de-identified isolate and epidemiological data. See _Important Information (terms of use)_ in the app for the full terms.
+> **Note on the hosted instance:** on the Wellcome Sanger Institute-hosted version of VibReport, uploaded data is held only while your session is open and is not stored. Each session's temporary files are deleted when the session ends, and sessions left inactive for 2 hours are closed automatically (with a warning 5 minutes beforehand). **Do not upload patient-identifiable information** (e.g. names, addresses or dates of birth); only upload de-identified isolate and epidemiological data. See _Important information_ in the app footer, along with the Wellcome Sanger Institute [Terms of use](https://www.sanger.ac.uk/terms-of-use/) and [Privacy notice](https://www.sanger.ac.uk/privacynotices/privacy/).
 
 ## User Manual
 
-An up-to-date step-by-step walkthrough of how to generate the required input files from your Vibriowatch analysis, upload them to VibReport, and produce each of the four report formats is available in `docs/Text_S2_VibReport_User_Handbook.pdf` and `docs/Text_S2_VibReport_User_Handbook.docx`.
+An up-to-date step-by-step walkthrough of how to generate the required input files from your Pathogenwatch analysis, upload them to VibReport, and produce each of the four report formats is available in `docs/Text_S2_VibReport_User_Handbook.pdf` and `docs/Text_S2_VibReport_User_Handbook.docx`.
 
-## Vibriowatch Output & VibReport Input Files
+## Pathogenwatch Output & VibReport Input Files
 
-VibReport generally expects thirteen files from your Vibriowatch analysis. Twelve of these are downloaded directly from Pathogenwatch and retain their default filenames; the thirteenth - the private isolate metadata - is your own user-provided CSV containing the geographic coordinates required for mapping (generally called private_metadata.csv). The User Manual outlines how to generate your private metadata file and what columns are necessary for VibReport to operate successfully.
+VibReport generally expects thirteen files from your Pathogenwatch analysis. Twelve of these are downloaded directly from Pathogenwatch and retain their default filenames; the thirteenth - the private isolate metadata - is your own user-provided CSV containing the geographic coordinates required for mapping (generally called private_metadata.csv). The User Manual outlines how to generate your private metadata file and what columns are necessary for VibReport to operate successfully.
 
-In some Vibriowatch collections, it may not be possible to download the AMR genes or AMR Variants file - a user should continue regardless with their file downloads and upload the twelve or eleven total files to VibReport and progress with report generation.
+In some Pathogenwatch collections, it may not be possible to download the AMR genes or AMR Variants file - a user should continue regardless with their file downloads and upload the twelve or eleven total files to VibReport and progress with report generation.
 
 | #   | Input Slot                     | Expected Filename                        | Source                                                                                                                                                                 |
 | --- | ------------------------------ | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -259,7 +259,7 @@ For correspondence, please contact:
 
 **Evan P. Naughton**
 Department of Microbiology, Trinity College Dublin
-[naughtev@tcd.ie](mailto:evnaught@tcd.ie)
+[evnaught@tcd.ie](mailto:evnaught@tcd.ie)
 ORCID: [0009-0009-2052-6855](https://orcid.org/0009-0009-2052-6855)
 GitHub: [@evannaughton](https://github.com/evannaughton) (maintains a personal fork at [evannaughton/VibReport](https://github.com/evannaughton/VibReport))
 

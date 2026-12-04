@@ -1,5 +1,5 @@
 ---
-title: "`r params$report_title`"
+title: "`r gsub('[\\\\\"]', '', params$report_title)`"
 date: "`r format(as.Date(params$report_date), '%B %d, %Y')`"
 papersize: a4
 geometry:
@@ -571,7 +571,7 @@ if (!is.null(vir_filtered)) {
 }
 
 
-# AMR ANALYSIS - genotype (Vibriowatch-predicted) resistance to the 3 GTFCC frontline antibiotics only (doxycycline, azithromycin, ciprofloxacin), including partial/intermediate calls. Falls back to all samples meeting quality thresholds if there are no GTFCC samples. resolve_amr_resistance function is the shared function the other three reports use also, so the figures here stay consistent with them.
+# AMR ANALYSIS - genotype (Pathogenwatch-predicted) resistance to the 3 GTFCC frontline antibiotics only (doxycycline, azithromycin, ciprofloxacin), including partial/intermediate calls. Falls back to all samples meeting quality thresholds if there are no GTFCC samples. resolve_amr_resistance function is the shared function the other three reports use also, so the figures here stay consistent with them.
 df_metadata <- resolve_amr_resistance(df_metadata)
 
 doxy_resistant <- 0
@@ -874,16 +874,16 @@ cat("\\begin{minipage}[t]{",
     if (has_header_image) "\\dimexpr 11cm-1.5cm-0.4cm\\relax" else "0.65\\textwidth",
     "}\n", sep = "")
 cat("\\raggedright\n")
-cat("{\\LARGE\\bfseries ", params$report_title, "}\\par\n")
+cat("{\\LARGE\\bfseries ", .latex_escape(params$report_title), "}\\par\n")
 cat("\\vspace{0.3cm}\n")
-cat("{\\large\\textbf{", params$organisation_name, "}}\\par\n")
+cat("{\\large\\textbf{", .latex_escape(params$organisation_name), "}}\\par\n")
 cat("\\vspace{0.1cm}\n")
-cat("{\\large\\textbf{", params$country_name, "}}\\par\n")
+cat("{\\large\\textbf{", .latex_escape(params$country_name), "}}\\par\n")
 cat("\\vspace{0.3cm}\n")
 cat("{\\normalsize ", format(as.Date(params$report_date), '%B %d, %Y'), "}\\par\n")
 cat("\\vspace{0.2cm}\n")
 cat("\\textit{\\small Isolate Collection Period: ", date_range, "}\\par\n")
-cat("\\textit{\\small Analysis carried out by: ", params$advisor_name, "}\\par\n")
+cat("\\textit{\\small Analysis carried out by: ", .latex_escape(params$advisor_name), "}\\par\n")
 cat("\\end{minipage}\n\n")
 cat("\\vspace{0.5cm}\n\n")
 
@@ -965,7 +965,7 @@ if (n_failing_samples == 0) {
 if (snp_quality_warning && total_7pet_for_snp > 1) {
   cat("\\item \\textbf{Sequencing Quality Concern:} ")
   cat("The genetic data shows large differences between isolates that are expected to be similar. ")
-  cat("Pandemic cholera isolates (7PET lineage) are normally almost genetically identical to each other (0-20 SNPs), but ", 
+  cat("Pandemic cholera isolates (7PET lineage) are typically closely related to each other, commonly differing by 0-20 SNPs, but ", 
       pct_high_snp, "\\% of comparisons between suspected pandemic cholera isolates in this dataset show greater variation than expected ($\\geq$ 104 SNPs). ", sep="")
   cat("This may reflect presence of historical 7PET isolates or potential errors introduced during sequencing processes rather than true biological differences. ")
   cat("The genetic relationship findings in this report should be interpreted with caution.\n\n")
@@ -1076,10 +1076,10 @@ if (!is.na(median_snps) && total_snp_samples > 1) {
   # firstly - report overall diversity for ALL samples meeting quality thresholds.
   cat("Overall genetic diversity between all ", total_snp_samples, " ", 
       pluralise(total_snp_samples, "isolate"), " meeting quality thresholds is ", 
-      genetic_diversity_level, " (median ", round(median_snps), " ", 
-      pluralise(round(median_snps), "SNP"), " between isolate pairs (SNPs = single-letter DNA changes)", sep="")
+      genetic_diversity_level, " (median ", format_snp_count(median_snps), " ", 
+      pluralise(round_snp_count(median_snps), "SNP"), " between isolate pairs (SNPs = single-letter DNA changes)", sep="")
   if (!is.na(q25_snps) && !is.na(q75_snps)) {
-    cat("; ", round(q25_snps), "-", round(q75_snps), " SNPs (IQR)", sep="")
+    cat("; ", format_snp_count(q25_snps), "-", format_snp_count(q75_snps), " SNPs (IQR)", sep="")
   }
   cat("). ")
   # secondly - report GTFCC-specific relationships w/ detail.
@@ -1127,12 +1127,7 @@ cat("\n\n")
 
 # BULLET 7: additional observations (user-provided in-app).
 if (!is.null(params$additional_observations) && nchar(trimws(params$additional_observations)) > 0) {
-  obs_text <- params$additional_observations
-  obs_text <- gsub("&", "\\\\&", obs_text)
-  obs_text <- gsub("%", "\\\\%", obs_text)
-  obs_text <- gsub("\\$", "\\\\$", obs_text)
-  obs_text <- gsub("#", "\\\\#", obs_text)
-  obs_text <- gsub("_", "\\\\_", obs_text)
+  obs_text <- .latex_escape(params$additional_observations)
   cat("\\item \\textbf{Additional Observations:} ", obs_text, "\n\n", sep="")
 }
 
@@ -1151,6 +1146,6 @@ if (use_compact_mode) {
 
 \begin{center}
 \scriptsize
-\textit{Generated using VibReport from analyses carried out using Vibriowatch (part of Pathogenwatch, last tested on v92). VibReport is a research tool only - not a diagnostic tool.}
+\textit{Generated using VibReport from analyses carried out on the Pathogenwatch platform (last tested on v96). VibReport is a research tool only - not a diagnostic tool.}
 
 \end{center}

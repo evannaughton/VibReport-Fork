@@ -395,6 +395,41 @@ prepare_metadata_for_report <- function(df) {
 }
 
 
+# the sample source column of the private isolate metadata, as normalise_metadata() leaves it. exact alias names only:
+# the report templates' own find_column() falls back to a substring match, which on an SRA-style metadata file resolved
+# "source" to LibrarySource & reported the tree panel's Source as "GENOMIC".
+#
+# isolation_source is renamed to ISOLATION by normalise_metadata(), so ISOLATION is accepted as a last resort - but only
+# where a separate location column survived alongside it w/ different values, which is what distinguishes an ISOLATION
+# holding a sample source from one holding a place (a file w/ no isolation_source has its location renamed to ISOLATION
+# instead, & prepare_metadata_for_report() then aliases it straight back to isolation, so the 2 read identical).
+find_sample_source_column <- function(df) {
+  if (is.null(df) || length(names(df)) == 0) return(NULL)
+  explicit <- c("SOURCE", "SOURCE (DETAILED)", "SOURCE_DETAILED", "Sample source", "sample_source",
+                "ISOLATION_SOURCE", "Isolation Source")
+  col_keys <- .normalise_colname(names(df))
+  for (alias in .normalise_colname(explicit)) {
+    hit <- which(col_keys == alias)
+    if (length(hit) > 0) return(names(df)[hit[1]])
+  }
+  if ("ISOLATION" %in% names(df)) {
+    location_cols <- intersect(c("isolation", "COUNTRY", "country", "CITY", "city"), names(df))
+    for (loc in location_cols) {
+      if (!identical(as.character(df[["ISOLATION"]]), as.character(df[[loc]]))) return("ISOLATION")
+    }
+  }
+  NULL
+}
+
+
+# a value for one of the tree hover panel's fields, or Unknown where the metadata holds nothing for it - so a panel never
+# shows a bare NA to a reader.
+.or_unknown <- function(x) {
+  x <- as.character(x)
+  ifelse(is.na(x) | trimws(x) == "", "Unknown", x)
+}
+
+
 # Canonical AMR phenotype column detection helpers
 .AMR_PHENO_ALIASES <- c(
   "AMR_PHENOTYPE",
@@ -739,7 +774,7 @@ get_template_path <- function(template_name) {
 # function to handle file classification (UPDATED FOLLOWING PATHOGENWATCH UPDATE 06/05/2026).
 classify_uploaded_files <- function(file_list) {
   # this function takes the uploaded files and matches them to expected file types based on
-  # filename patterns from your Vibriowatch/Pathogenwatch analysis. Private isolate metadata
+  # filename patterns from your Pathogenwatch analysis. Private isolate metadata
   # is not pattern-matched directly - instead it is inferred at the end from whatever file
   # remains unmatched once all other known file types have been accounted for.
   classifications <- list()
@@ -1041,7 +1076,7 @@ build_concordance_table <- function(amr_data, metadata,
   # strip Pathogenwatchs "antibiotics/" prefix from column headers, match remaining headers against AMR_VOCAB$full_name, and pivot to long form.
   amr_long <- amr_data
   names(amr_long) <- sub("^antibiotics/", "", names(amr_long), ignore.case = TRUE)
-  # match headers to AMR_VOCAB ignoring case, as Vibriowatch's capitalisation can differ from ours (e.g. "Co-Trimoxazole" vs "Co-trimoxazole").
+  # match headers to AMR_VOCAB ignoring case, as Pathogenwatch's capitalisation can differ from ours (e.g. "Co-Trimoxazole" vs "Co-trimoxazole").
   vocab_idx <- match(tolower(names(amr_long)), tolower(AMR_VOCAB$full_name))
   names(amr_long)[!is.na(vocab_idx)] <- AMR_VOCAB$full_name[vocab_idx[!is.na(vocab_idx)]]
   geno_cols <- intersect(names(amr_long), AMR_VOCAB$full_name)
@@ -1192,7 +1227,7 @@ build_concordance_table <- function(amr_data, metadata,
         abbr == "CHL" & category == "Genotype-only R" ~
           "Possible silent gene - see catB9 note in AMR Genes section",
         abbr == "SXT" & sxt_from_components & genotype_call != "Absent from panel" ~
-          "Genotype call combines Vibriowatch's separate Sulfamethoxazole + Trimethoprim predictions",
+          "Genotype call combines Pathogenwatch's separate Sulfamethoxazole + Trimethoprim predictions",
         TRUE ~ ""
       )
     ) %>%
@@ -1214,7 +1249,7 @@ summarise_concordance <- function(concordance_df) {
   if (is.null(concordance_df) || nrow(concordance_df) == 0) {
     return(NULL)
   }
-  # pairs we couldnt assess because the phenotype named an agent Vibriowatch doesnt predict a genotype for.
+  # pairs we couldnt assess because the phenotype named an agent Pathogenwatch doesnt predict a genotype for.
   # kept out of the scored stats, but we report the count and which agents so theyre never invisible.
   no_geno <- concordance_df %>%
     dplyr::filter(category == "Not in genotype panel")
@@ -1539,7 +1574,7 @@ parse_poppunk_cluster <- function(cluster_value) {
   # check for novel clusters (typically 1870, 1871, etc.).
   if (grepl("^[0-9]+$", cluster_str)) {
     cluster_num <- as.numeric(cluster_str)
-    if (cluster_num >= 1870) {  # vibriowatch threshold for novel clusters.
+    if (cluster_num >= 1870) {  # Pathogenwatch threshold for novel PopPUNK clusters.
       return(list(
         primary_cluster = cluster_str,
         is_concatenated = FALSE,
@@ -1592,7 +1627,7 @@ parse_poppunk_cluster <- function(cluster_value) {
 # Geno7PET places an isolate WITHIN the 7PET lineage, whereas PopPUNK decides whether it belongs to 7PET at all. the 2 are computed independently, so the display helpers below dont re-derive a 7PET/non-7PET verdict of their own - enhanced_gtfcc_lineage_assessment() stays the single place that makes that call. these just format what the typing file already says.
 
 
-# described lineages for each PopPUNK cluster Vibriowatch can assign. single source of truth for the reference table printed in the Level 1 & 2 reports, & for the lineage name poppunk_lineage_label() appends in tooltips & map popups.
+# described lineages for each PopPUNK cluster Pathogenwatch can assign. single source of truth for the reference table printed in the Level 1 & 2 reports, & for the lineage name poppunk_lineage_label() appends in tooltips & map popups.
 POPPUNK_LINEAGE_REFERENCE <- data.frame(
   cluster = c("1", "2", "7", "9", "13",
               "18", "21", "25", "39", "48",
@@ -1710,7 +1745,9 @@ find_geno7pet_sublineage_column <- function(df) {
 #
 #   SEVEN_PET  clean cluster 1. the genome is 7PET & the class is a real result.
 #   NON_7PET   a clean non-1 cluster, or a merged cluster of non-1 clusters. not 7PET, so no 7PET sublineage - a positive finding. where the CSV carries a class code anyway its a by-product of the method & gets disregarded.
-#   UNCERTAIN  a merged cluster containing 1 (e.g. 1_823_923), or a novel cluster. PopPUNK hasnt placed the genome in VC1, but hasnt placed it outside 7PET either - the classic older-ONT case. Vibriowatch writes Not 7PET for these too, but passing that through would assert a non-pandemic finding the data doesnt support. reported as not determined instead.
+#   UNCERTAIN  a merged cluster containing 1 (e.g. 1_823_923), or a novel cluster. PopPUNK hasnt placed the genome in VC1, but hasnt placed it outside 7PET either - the classic older-ONT case. Pathogenwatch writes Not 7PET for these too, but passing that through would assert a non-pandemic finding the data doesnt support. reported as unclassifiable instead.
+#
+# separately, newer Pathogenwatch exports write "unclassifiable" for a clean cluster 1 genome that Geno7PET couldnt place in any sublineage. thats not a class, so its reported as Unclassifiable & counted apart from the assigned classes.
 #
 # NA comes back when theres no cluster assignment at all, in which case callers leave the raw value alone.
 geno7pet_gate_status <- function(poppunk_values) {
@@ -1729,9 +1766,16 @@ geno7pet_gate_status <- function(poppunk_values) {
 }
 
 
-# the 2 texts that stand in for a Geno7PET class when one cant be reported. named constants because the label function & the summary table both emit them & have to stay identical.
-GENO7PET_NON_7PET_TEXT   <- "Not 7PET"
-GENO7PET_UNCERTAIN_TEXT  <- "Not determined (PopPUNK cluster is not VC1)"
+# the 3 texts that stand in for a Geno7PET class when one cant be reported. named constants because the label function & the summary table both emit them & have to stay identical.
+GENO7PET_NON_7PET_TEXT        <- "Not 7PET"
+GENO7PET_UNCERTAIN_TEXT       <- "Unclassifiable (PopPUNK cluster is not VC1)"
+GENO7PET_UNCLASSIFIABLE_TEXT  <- "Unclassifiable"
+
+
+# does the Geno7PET column read "unclassifiable" (Pathogenwatch's value for a VC1 genome Geno7PET couldnt place)?
+.is_geno7pet_unclassifiable <- function(x) {
+  !is.na(x) & grepl("^unclassifiable$", trimws(as.character(x)), ignore.case = TRUE)
+}
 
 
 # display label for a Geno7PET class - the class code w/ its literature correspondence where known. Not 7PET passes through unchanged & an unrecognised class shows verbatim rather than being dropped. pass poppunk_values to resolve the class against the isolates cluster, per the 3 situations at geno7pet_gate_status().
@@ -1744,7 +1788,9 @@ geno7pet_sublineage_label <- function(values, poppunk_values = NULL) {
   trimmed <- trimws(raw)
   not_7pet <- !blank & grepl("^not[[:space:][:punct:]]*7pet$", trimmed, ignore.case = TRUE)
   labels[not_7pet] <- GENO7PET_NON_7PET_TEXT
-  known <- !blank & !not_7pet
+  unclassifiable <- !blank & .is_geno7pet_unclassifiable(trimmed)
+  labels[unclassifiable] <- GENO7PET_UNCLASSIFIABLE_TEXT
+  known <- !blank & !not_7pet & !unclassifiable
   if (any(known)) {
     correspondence <- GENO7PET_SUBLINEAGE_REFERENCE$correspondence[
       match(trimmed[known], GENO7PET_SUBLINEAGE_REFERENCE$class)
@@ -1817,7 +1863,8 @@ summarise_geno7pet_sublineages <- function(df_typing, isolate_names = NULL) {
   empty_counts <- data.frame(class = character(0), correspondence = character(0),
                              n = integer(0), stringsAsFactors = FALSE)
   result <- list(has_data = FALSE, counts = empty_counts, n_total = 0, n_vc1 = 0,
-                 n_assigned = 0, n_not_7pet = 0, n_undetermined = 0, n_no_result = 0)
+                 n_assigned = 0, n_not_7pet = 0, n_undetermined = 0, n_unclassifiable = 0,
+                 n_no_result = 0)
   if (is.null(df_typing) || nrow(df_typing) == 0) return(result)
   sub_col <- find_geno7pet_sublineage_column(df_typing)
   if (is.null(sub_col)) return(result)
@@ -1838,13 +1885,16 @@ summarise_geno7pet_sublineages <- function(df_typing, isolate_names = NULL) {
   undetermined <- !is.na(status) & status == "UNCERTAIN"
   non_7pet     <- !undetermined &
                     ((!is.na(status) & status == "NON_7PET") | (is.na(status) & literal_not_7pet))
-  assigned     <- !undetermined & !non_7pet & !blank & !literal_not_7pet
+  # Geno7PET ran but couldnt place the genome - not a class, so kept out of the assigned tally.
+  unclassifiable <- !undetermined & !non_7pet & .is_geno7pet_unclassifiable(raw)
+  assigned     <- !undetermined & !non_7pet & !unclassifiable & !blank & !literal_not_7pet
   result$n_total       <- nrow(df)
   result$n_vc1         <- sum(!is.na(status) & status == "SEVEN_PET")
   result$n_assigned    <- sum(assigned)
   result$n_not_7pet    <- sum(non_7pet)
   result$n_undetermined <- sum(undetermined)
-  result$n_no_result   <- sum(!undetermined & !non_7pet & !assigned)
+  result$n_unclassifiable <- sum(unclassifiable)
+  result$n_no_result   <- sum(!undetermined & !non_7pet & !unclassifiable & !assigned)
   if (any(assigned)) {
     tally <- as.data.frame(table(raw[assigned]), stringsAsFactors = FALSE)
     names(tally) <- c("class", "n")
@@ -1856,7 +1906,8 @@ summarise_geno7pet_sublineages <- function(df_typing, isolate_names = NULL) {
     rownames(tally) <- NULL
     result$counts <- tally
   }
-  result$has_data <- result$n_assigned > 0 || result$n_undetermined > 0 || result$n_not_7pet > 0
+  result$has_data <- result$n_assigned > 0 || result$n_undetermined > 0 || result$n_unclassifiable > 0 ||
+                     result$n_not_7pet > 0
   result
 }
 
@@ -2448,8 +2499,8 @@ generate_quality_concerns_report <- function(quality_concerns) {
       TRUE ~ "#666666"  # grey fallback.
     )
     report_html <- paste0(report_html, 
-                          '<li><strong>', isolate_name, '</strong>: ', 
-                          cluster_description, ' - ', evidence_text, 
+                          '<li><strong>', htmltools::htmlEscape(isolate_name), '</strong>: ', 
+                          htmltools::htmlEscape(cluster_description), ' - ', evidence_text, 
                           '<br><em style="color: ', likelihood_colour, ';">→ ', 
                           likelihood_result$likelihood, '</em> - ', 
                           likelihood_result$reason, '</li>')
@@ -3064,6 +3115,23 @@ isolates_of_interest_paragraph <- function(interest, total_isolates, latex = FAL
 
 
 # formattign percentages in the implications paragraphs 
+# SNP distances are counts, so every SNP figure a report prints is shown as a whole number - there is no half a SNP. a
+# median of an even number of pairs, & the quartiles, land on .5/.25/.75 for integer data, which is where "13.5 SNPs" came
+# from. base round() would also round half to even (round(12.5) is 12 but round(13.5) is 14), so .5 is pushed up here
+# consistently instead. only the printed figure is rounded - the diversity thresholds are still tested against the exact
+# value, so a band is never widened by rounding. used by all 4 report templates so they agree.
+format_snp_count <- function(x) {
+  out <- rep(NA_character_, length(x))
+  ok <- !is.na(x) & is.finite(x)
+  if (any(ok)) out[ok] <- formatC(floor(as.numeric(x[ok]) + 0.5), format = "d")
+  out
+}
+
+
+# the same rounding as a number, for callers that need it numerically (e.g. pluralising "1 SNP" vs "2 SNPs").
+round_snp_count <- function(x) floor(as.numeric(x) + 0.5)
+
+
 format_pct_value <- function(x, digits = 1) {
   out <- rep(NA_character_, length(x))
   ok <- !is.na(x) & is.finite(x)
@@ -3291,6 +3359,7 @@ generate_tabular_summary <- function(values) {
         # Geno7PET only applies within 7PET (PopPUNK cluster 1), so the class gets resolved against the isolates cluster here exactly as it is for the tooltips & popups, rather than left to read as a real sublineage call.
         if (all(c("Lineage", "Sublineage") %in% names(summary_df))) {
           sublineage_status <- geno7pet_gate_status(summary_df$Lineage)
+          summary_df$Sublineage[.is_geno7pet_unclassifiable(summary_df$Sublineage)] <- GENO7PET_UNCLASSIFIABLE_TEXT
           summary_df$Sublineage[!is.na(sublineage_status) & sublineage_status == "NON_7PET"]  <- GENO7PET_NON_7PET_TEXT
           summary_df$Sublineage[!is.na(sublineage_status) & sublineage_status == "UNCERTAIN"] <- GENO7PET_UNCERTAIN_TEXT
         }

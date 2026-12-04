@@ -9,12 +9,14 @@ server <- function(input, output, session) {
   session_dir <- file.path(tempdir(), paste0("vibreport_session_", session$token))
   dir.create(session_dir, showWarnings = FALSE, recursive = TRUE)
   session$onSessionEnded(function() unlink(session_dir, recursive = TRUE))
-  # important information (terms of use) box, shown at the start of every session - it can only be closed with the OK button - also reopened by link in the footer.
+  # important information box, shown at the start of every session - it can only be closed with the OK button - also reopened by link in the footer.
   show_terms <- function() showModal(modalDialog(
     title = "Important Information",
     p("This web portal is for research purposes only. VibReport and its outputs – reports or ‘genomic report cards’ – have not been validated for clinical use."),
     p("The portal relates to the manuscript: ",
-      if (is.na(MANUSCRIPT_URL)) em("link to follow") else tags$a(href = MANUSCRIPT_URL, target = "_blank", MANUSCRIPT_URL)),
+      "Evan P. Naughton, Mpanga Kasonde, Avril Coghlan, Jolynne Mokaya, Guus van de Steeg, Florent Lassalle, Kevin Pepper, Lia Bote, David Murphy, Harriet Ng’ombe, Charlie C. Luchen, Caroline Chisenga, Nicholas R. Thomson, Matthew J. Dorman (2026). ",
+      "Automated genomic surveillance report cards to enable pathogen control and elimination exemplified by cholera. ",
+      if (is.na(MANUSCRIPT_URL)) em("Preprint forthcoming.") else tags$a(href = MANUSCRIPT_URL, target = "_blank", MANUSCRIPT_URL)),
     p("VibReport is designed to produce reports using analyses generated from bacterial genome sequencing data. No potentially-identifiable or identifiable personal data are stored or required by VibReport."),
     footer = tagList(
       p(class = "terms-confirm", HTML("By using this web portal you confirm that you <strong>understand the limitations of this research tool</strong>.")),
@@ -334,11 +336,11 @@ server <- function(input, output, session) {
         }
       }, error = function(e2) {
         message("Fallback read attempt also failed: ", e2$message)
-        showNotification(paste("Error reading file - both methods failed:", e$message, e2$message), type = "error")
+        showNotification(paste("Error reading file - both methods failed:", file$name), type = "error")
         return(NULL)
       })
       message("Error in file: ", file$name, " - ", e$message)
-      showNotification(paste("Error reading file:", e$message), type = "error")
+      showNotification(paste("Error reading file:", file$name), type = "error")
       return(NULL)
     }, warning = function(w) {
       message("Warning in file: ", file$name, " - ", w$message)
@@ -351,7 +353,8 @@ server <- function(input, output, session) {
     tryCatch({
       ape::read.tree(file$datapath)
     }, error = function(e) {
-      showNotification(paste("Error reading tree file:", e$message), type = "error")
+      message("Error reading tree file: ", e$message)
+      showNotification(paste("Error reading tree file:", file$name), type = "error")
       NULL
     })
   }
@@ -567,7 +570,7 @@ server <- function(input, output, session) {
       showNotification(success_msg, type = "message", duration = 8)
     }, error = function(e) {
       removeNotification("processing")
-      showNotification(paste("Error processing multi-file upload:", e$message), type = "error")
+      showNotification("Error processing multi-file upload. Please check your files and try again.", type = "error")
       message("Multi-file upload error: ", e$message)
     })
   })
@@ -737,9 +740,17 @@ server <- function(input, output, session) {
                          type = "error", duration = 5)
         return()
       }
-      # validate file size (limit to 10MB!!).
-      if (input$report_header_image$size > 10 * 1024 * 1024) {
-        showNotification("Image file too large. Please upload an image smaller than 10MB.", 
+      magic <- readBin(input$report_header_image$datapath, "raw", 4)
+      is_png <- identical(magic, as.raw(c(0x89, 0x50, 0x4e, 0x47)))
+      is_jpeg <- identical(magic[1:3], as.raw(c(0xff, 0xd8, 0xff)))
+      if (!(if (file_ext == "png") is_png else is_jpeg)) {
+        showNotification("Please upload a PNG or JPEG image file.", 
+                         type = "error", duration = 5)
+        return()
+      }
+      # validate file size (limit to 5MB!!).
+      if (input$report_header_image$size > 5 * 1024 * 1024) {
+        showNotification("Image file too large. Please upload an image smaller than 5MB.", 
                          type = "error", duration = 5)
         return()
       }
@@ -910,8 +921,9 @@ server <- function(input, output, session) {
                             "executive" = "executive_summary_report.Rmd")
     template_file <- get_template_path(template_name)
     if (is.null(template_file) || !file.exists(template_file)) {
-      error_msg <- paste("Template file not found. Searched in multiple locations including:", 
-                         file.path(getwd(), "report_templates", template_name))
+      message("Template file not found. Searched in multiple locations including: ",
+              file.path(getwd(), "report_templates", template_name))
+      error_msg <- paste("Report template not found:", template_name)
       values$error_message <- error_msg
       output$generate_status <- renderText(error_msg)
       showNotification(error_msg, type = "error", duration = 10)
@@ -1179,12 +1191,13 @@ server <- function(input, output, session) {
         }
       })
     }, error = function(e) {
-      error_msg <- paste("Error generating report:", e$message, "\n",
-                         "Template file:", template_file, "\n",
-                         "Parameters provided:", paste(names(params), collapse = ", "))
+      message("Error generating report: ", e$message, "\n",
+              "Template file: ", template_file, "\n",
+              "Parameters provided: ", paste(names(params), collapse = ", "))
+      error_msg <- paste("Error generating report:", gsub("(?<![\\w:/.])(/[^/\\s'\"]+)+/", "", e$message, perl = TRUE))
       values$error_message <- error_msg
       output$generate_status <- renderText(error_msg)
-      showNotification(paste("Error generating report:", e$message), type = "error", duration = 10)
+      showNotification(error_msg, type = "error", duration = 10)
       if (input$report_type == "level3" && grepl("LaTeX|xelatex|tinytex", e$message, ignore.case = TRUE)) {
         showNotification(
           "LaTeX compilation error. Make sure tinytex is installed: install.packages('tinytex'); tinytex::install_tinytex()",

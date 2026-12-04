@@ -13,7 +13,7 @@ output:
     css: "style.css"
     self_contained: true
 params:
-  report_title: "Level 2 Report - Vibriowatch Genomic Analysis"
+  report_title: "Level 2 Report - Cholera Genomic Analysis"
   report_date: !r Sys.Date()
   metadata: NULL
   tree_data: NULL
@@ -454,9 +454,9 @@ if (all(c("latitude", "longitude") %in% names(df_metadata))) {
 
 cat('<div class="summary-box">')
 cat(paste0('<p>This report provides a genomic overview of current *Vibrio cholerae* isolates. <b>', location_text, '</b>.', missing_metadata_sentence(df_metadata, has_timeline = FALSE), '</p>'))
-cat('<p>The goal of this report is to accurately and effectively summarise all data generated from Vibriowatch analyses, and to critically inform leading public health scientists, senior bioinformaticians, and laboratory directors about the current genomic trends in cholera outbreaks - including lineage information, AMR and virulence characteristics. **According to the Global Task Force on Cholera Control (GTFCC), cholera is defined as a disease caused by toxigenic *Vibrio cholerae* O1 or O139, carrying the ctxAB genes encoding the cholera toxin (CT), linked to the seventh pandemic lineage or any lineage that might emerge with similar properties** [1][2].</p>')
-cat('<p>Pathogenwatch (last tested on v92) is a genomic surveillance platform that enables rapid analysis and visualisation of bacterial pathogen genomes. It helps public health labs, researchers, and epidemiologists monitor disease outbreaks by providing tools for identifying lineages, tracking antimicrobial resistance (AMR), and comparing isolates with global datasets and closest relatives. Many of the descriptions provided within this report derive from the Pathogenwatch website. Find out more here - <a href="https://cgps.gitbook.io/pathogenwatch" target="_blank">Pathogenwatch</a></p>')
-cat('<p>Vibriowatch represents the *Vibrio cholerae* specific instance of Pathogenwatch. There are over 6000 *V. cholerae* genomes within the Vibriowatch database. These isolates were collected between 1916 and 2023. For detailed instructions on how to analyse your *V. cholerae* genomic data using the Vibriowatch database, please visit <a href="https://vibriowatch.readthedocs.io/en/latest/vibriogenomes.html#" target="_blank">Vibriowatch</a>. Additionally, if you would like to learn more about cholera genomics, please visit <a href="https://cholerabook.readthedocs.io/en/latest/" target="_blank">CholeraBook</a>.</p>')
+cat('<p>The goal of this report is to accurately and effectively summarise all data generated from Pathogenwatch analyses, and to critically inform leading public health scientists, senior bioinformaticians, and laboratory directors about the current genomic trends in cholera outbreaks - including lineage information, AMR and virulence characteristics. **According to the Global Task Force on Cholera Control (GTFCC), cholera is defined as a disease caused by toxigenic *Vibrio cholerae* O1 or O139, carrying the ctxAB genes encoding the cholera toxin (CT), linked to the seventh pandemic lineage or any lineage that might emerge with similar properties** [1][2].</p>')
+cat('<p>Pathogenwatch (last tested on v96) is a genomic surveillance platform that enables rapid analysis and visualisation of bacterial pathogen genomes. It helps public health labs, researchers, and epidemiologists monitor disease outbreaks by providing tools for identifying lineages, tracking antimicrobial resistance (AMR), and comparing isolates with global datasets and closest relatives. Many of the descriptions provided within this report derive from the Pathogenwatch website. Find out more here - <a href="https://cgps.gitbook.io/pathogenwatch" target="_blank">Pathogenwatch</a></p>')
+cat('<p>Vibriowatch is a project supporting the genomic surveillance of *Vibrio cholerae*. It has produced a curated dataset of 6,014 *V. cholerae* genomes and their associated metadata, collected between 1916 and 2023, which is available within Pathogenwatch to place newly analysed isolates in their genomic context. For detailed instructions on how to analyse your *V. cholerae* genomic data on Pathogenwatch, please visit <a href="https://vibriowatch.readthedocs.io/en/latest/vibriogenomes.html#" target="_blank">Vibriowatch</a>. Additionally, if you would like to learn more about cholera genomics, please visit <a href="https://cholerabook.readthedocs.io/en/latest/" target="_blank">CholeraBook</a>.</p>')
 cat('</div>')
 ```
 
@@ -526,7 +526,7 @@ tryCatch({
     # add concatenated/merged clusters, if present.
     if (length(concatenated_clusters) > 0) {
       # group concatenated/merged clusters.
-      concat_cluster_names <- names(concatenated_clusters)
+      concat_cluster_names <- htmltools::htmlEscape(names(concatenated_clusters))
       total_concat <- sum(unlist(concatenated_clusters))
       # create shortened description for multiple concatenated/merged clusters.
       if (length(concat_cluster_names) > 2) {
@@ -544,7 +544,7 @@ tryCatch({
     # adding novel clusters if theyre present.  
     if (length(novel_clusters) > 0) {
       total_novel <- sum(unlist(novel_clusters))
-      novel_cluster_names <- names(novel_clusters)
+      novel_cluster_names <- htmltools::htmlEscape(names(novel_clusters))
       # handle multiple novel clusters.
       if (length(novel_cluster_names) == 1) {
         cluster_desc <- paste0("PopPUNK cluster ", novel_cluster_names[1])
@@ -561,7 +561,7 @@ tryCatch({
       total_other <- sum(unlist(other_clusters))
       # we will only mention if they represent a significant portion.
       if (total_other > 1 || (total_other == lineage_total)) {
-        other_cluster_names <- names(other_clusters)
+        other_cluster_names <- htmltools::htmlEscape(names(other_clusters))
         if (length(other_cluster_names) == 1) {
           cluster_desc <- paste0("PopPUNK cluster ", other_cluster_names[1])
         } else {
@@ -611,19 +611,30 @@ tryCatch({
       "Geno7PET sublineage typing of the PopPUNK cluster VC1 (7PET) isolates showed that: ",
       geno7pet_sublineage_list_text(sublineage_summary$counts), "."
     )
+    if (sublineage_summary$n_unclassifiable > 0) {
+      sublineage_sentence <- paste0(
+        sublineage_sentence,
+        if (sublineage_summary$n_unclassifiable == 1) {
+          " Geno7PET could not assign a sublineage to a further VC1 isolate, which is reported as unclassifiable."
+        } else {
+          paste0(" Geno7PET could not assign a sublineage to a further ", sublineage_summary$n_unclassifiable,
+                 " VC1 isolates, which are reported as unclassifiable.")
+        }
+      )
+    }
     if (sublineage_summary$n_undetermined > 0) {
       sublineage_sentence <- paste0(
         sublineage_sentence,
         if (sublineage_summary$n_undetermined == 1) {
-          " The sublineage is only determined for PopPUNK cluster 1 assigned isolates."
+          " A further isolate whose PopPUNK cluster assignment was not directly PopPUNK cluster 1 (7PET) is also reported as unclassifiable, as the sublineage is only determined for PopPUNK cluster 1 isolates."
         } else {
-          paste0(" The sublineage could not be determined for a further ", sublineage_summary$n_undetermined,
-                 " isolates with PopPUNK cluster assignments that were not directly assigned to PopPUNK cluster 1 (7PET).")
+          paste0(" A further ", sublineage_summary$n_undetermined,
+                 " isolates whose PopPUNK cluster assignments were not directly PopPUNK cluster 1 (7PET) are also reported as unclassifiable, as the sublineage is only determined for PopPUNK cluster 1 isolates.")
         }
       )
     }
   }
-  # AMR SUMMARY - genotype (Vibriowatch-predicted) only, across the frontline 3 antibiotics, same as the Frontline AMR Score elsewhere
+  # AMR SUMMARY - genotype (Pathogenwatch-predicted) only, across the frontline 3 antibiotics, same as the Frontline AMR Score elsewhere
   # in this report. doesnt use phenotype (lab-observed) data, even where the private metadata supplies it.
   if (!is.null(amr)) {
     data_source <- "genotypically"
@@ -998,7 +1009,7 @@ tryCatch({
           "**Genetic Diversity Analysis:** SNP difference analysis between ", 
           total_isolates, " ", pluralise_isolate(total_isolates), 
           " revealed ", diversity_level, " genetic diversity, with typical SNP differences of ", 
-          q25, "-", q75, " SNPs (IQR; median: ", median_distance, " SNPs)"
+          format_snp_count(q25), "-", format_snp_count(q75), " SNPs (IQR; median: ", format_snp_count(median_distance), " SNPs)"
         )
         # adding genetic relationship context if weve found closely-related pairs.
         if (closely_related_evidence) {
@@ -1660,7 +1671,7 @@ if (nrow(inc_counts) == 1) {
 }
 
 
-cat(glue("> **PlasmidFinder (Plasmid):** Vibriowatch utilises the PlasmidFinder tool to identify plasmid sequences in *V. cholerae* genomes. In the Typing table, a total of {total} isolates were analysed for plasmid sequences: {final_sentence}."), "\n")
+cat(glue("> **PlasmidFinder (Plasmid):** Pathogenwatch utilises the PlasmidFinder tool to identify plasmid sequences in *V. cholerae* genomes. In the Typing table, a total of {total} isolates were analysed for plasmid sequences: {final_sentence}."), "\n")
 ```
 
 ```{r lineage-summary, results='asis', echo=FALSE, message=FALSE, warning=FALSE}
@@ -1818,21 +1829,28 @@ if (!is.null(df_typing) && !is.null(find_geno7pet_sublineage_column(df_typing)))
     "example, sublineage AFR10 is Geno7PET class 3.1.4. The Geno7PET Sublineage Reference Table below gives this ",
     "correspondence for every class the method can return; further details of the method itself are available at ",
     "<a href=\"https://github.com/avrilcoghlan/geno7PET\" target=\"_blank\">geno7PET</a>. ",
-    "Because a sublineage of 7PET only means anything for a genome that is itself 7PET, Vibriowatch reports the ",
-    "Geno7PET class only for isolates assigned to PopPUNK cluster VC1. Isolates in a clean non-VC1 cluster are ",
-    "therefore reported here as **Not 7PET**, and isolates whose PopPUNK assignment is uncertain - a merged cluster ",
-    "containing 1, or a novel cluster - are reported as 'not determined' rather than Not 7PET."
+    "Because a sublineage of 7PET only means anything for a genome that is itself 7PET, Pathogenwatch reports the ",
+    "Geno7PET class only for isolates assigned to PopPUNK cluster VC1. Isolates in a non-VC1 cluster are ",
+    "therefore reported here as **Not 7PET**, and isolates whose PopPUNK assignment is uncertain, or for which Geno7PET simply cannot determine the sublineage, are reported as 'unclassifiable' rather than Not 7PET."
   )
   if (sublineage_results$n_assigned > 0) {
     findings <- paste0(
       " **Summary:** Of the ", sublineage_results$n_total, " isolates typed, ",
       geno7pet_sublineage_list_text(sublineage_results$counts), "."
     )
+    if (sublineage_results$n_unclassifiable > 0) {
+      findings <- paste0(
+        findings, " Geno7PET could not assign a sublineage to ", sublineage_results$n_unclassifiable,
+        if (sublineage_results$n_unclassifiable == 1) " VC1 isolate, which is" else " VC1 isolates, which are",
+        " reported as unclassifiable."
+      )
+    }
     if (sublineage_results$n_undetermined > 0) {
       findings <- paste0(
-        findings, " The sublineage could not be determined for ", sublineage_results$n_undetermined,
-        if (sublineage_results$n_undetermined == 1) " isolate" else " isolates",
-        " with an uncertain PopPUNK cluster assignment."
+        findings, " ", sublineage_results$n_undetermined,
+        if (sublineage_results$n_undetermined == 1) " isolate with an uncertain PopPUNK cluster assignment is"
+        else " isolates with an uncertain PopPUNK cluster assignment are",
+        " also reported as unclassifiable."
       )
     }
     if (sublineage_results$n_not_7pet > 0) {
@@ -1846,6 +1864,16 @@ if (!is.null(df_typing) && !is.null(find_geno7pet_sublineage_column(df_typing)))
         }
       )
     }
+  } else if (sublineage_results$n_unclassifiable > 0) {
+    # VC1 isolates are present & Geno7PET ran, but couldnt place any of them in a sublineage.
+    findings <- paste0(
+      " **Summary:** Geno7PET could not assign a sublineage to ", sublineage_results$n_unclassifiable,
+      " of the ", sublineage_results$n_vc1,
+      if (sublineage_results$n_vc1 == 1) " isolate" else " isolates",
+      " assigned to PopPUNK cluster VC1 (7PET) in this dataset, so ",
+      if (sublineage_results$n_unclassifiable == 1) "it is" else "these are",
+      " reported as unclassifiable."
+    )
   } else if (sublineage_results$n_vc1 > 0) {
     # VC1 isolates are present but none carry a class - the column is in the upload but empty for them. Report the result as missing from the data rather than as an absence of VC1 isolates.
     findings <- paste0(
@@ -1934,10 +1962,10 @@ htmltools::browsable(
 
 > Vista is a virulence and genotype annotation tool for *V. cholerae*. The Vista tool provides biotype, and serogroup assignments, along with identification of virulence markers and functionally associated clusters of virulence genes.
 >
-> **How it works:** Submitted genomes are searched against a library of representative genes using blastn along with curated E-value and percent identity thresholds. These matches are then used to infer the genotypes and presence of known virulence factors in *V. cholerae*. For more information about how Pathogenwatch calculates virulence, please see here - <a href="https://cgps.gitbook.io/pathogenwatch/technical-descriptions/typing-methods/vista" target="_blank">Pathogenwatch/Vista</a>. 
+> **How it works:** Submitted genomes are searched against a library of representative genes using blastn along with curated E-value and percent identity thresholds. These matches are then used to infer the genotypes and presence of known virulence factors in *V. cholerae*. For more information about how Pathogenwatch calculates virulence, please see here - <a href="https://cgps.gitbook.io/pathogenwatch/technical-descriptions-of-analysis-tools/lineage-and-genotyping/vista" target="_blank">Pathogenwatch/Vista</a>. 
 >
 > The below heatmap and table represent virulence genes/clusters that are either present, incomplete, or not found in the isolates. Present indicates that the virulence gene or gene cluster is present in its entirety. Incomplete indicates that the virulence gene in question may be truncated or interrupted and thus only partly present, or in the case of a virulence gene cluster it may be missing some key genes within that cluster. Not found indicates that the virulence gene or the entirity of the virulence gene cluster has not been found in the isolate.
-Important *V. cholerae* virulence genes/clusters are listed first: **ctxA** and **ctxB**, followed by the **VPI-1 genomic island** (shown as the **TCP cluster** in older Vibriowatch outputs). *ctxA* and *ctxB* each encode the subunits required to produce the cholera toxin. The toxin-coregulated pilus (TCP) gene cluster is carried on the *Vibrio* pathogenicity island VPI-1, so the presence or absence of VPI-1 is an important indicator of virulence potential. TCP is a type IV pilus that allows the bacteria to colonise the intestine, and it is also the receptor for CTXΦ, the bacteriophage that carries the cholera toxin genes. The information presented in the heatmap derives from the table given below (click to expand).
+Important *V. cholerae* virulence genes/clusters are listed first: **ctxA** and **ctxB**, followed by the **VPI-1 genomic island** (shown as the **TCP cluster** in older Pathogenwatch outputs). *ctxA* and *ctxB* each encode the subunits required to produce the cholera toxin. The toxin-coregulated pilus (TCP) gene cluster is carried on the *Vibrio* pathogenicity island VPI-1, so the presence or absence of VPI-1 is an important indicator of virulence potential. TCP is a type IV pilus that allows the bacteria to colonise the intestine, and it is also the receptor for CTXΦ, the bacteriophage that carries the cholera toxin genes. The information presented in the heatmap derives from the table given below (click to expand).
 
 ```{r virulence-heatmap, echo=FALSE, message=FALSE, warning=FALSE, fig.width=9, fig.height=8}
 # virulence heatmap.
@@ -2104,9 +2132,9 @@ if (!is.null(vir)) {
 
 > The predicted antimicrobial resistance (AMR) profile - i.e. the antibiotics for which potential resistance phenotypes inferred from the genotypic information have been identified for each assembly - is shown in this interactive heatmap and table.
 >
-> The heatmap is showing predicted AMR profiles for *V. cholerae* analysis isolates across various antibiotics. Resistance levels are color-coded as seen in the legend, with genomes on the y-axis and antibiotics on the x-axis. Resistant indicates that all components for a particular AMR mechanism known to confer resistance to a known antibiotic are present in the isolate. Intermediate (partial resistance) indicates that some, but not all, components for a particular AMR mechanism known to confer resistance to a known antibiotic are present in the isolate. Not found indicates that no components for a particular AMR mechanism known to confer resistance to a known antibiotic are present in the isolate. Note that both resistant and intermediate values contribute to the AMR status classification displayed on the map. Please find the AMR status classification criteria below. The first 3 antibiotics listed are frontline antibiotics for the treatment of cholera (according to the GTFCC) - **Doxycycline**, **Azithromycin**, and **Ciprofloxacin** [4]. Other antibiotics commonly used to treat cholera include **Tetracycline**. Particular attention should be placed on predicted resistance to these antibiotics specifically. The information shown in the heatmap derives from the table given below (click to expand).
+> The heatmap is showing predicted AMR profiles for *V. cholerae* analysis isolates across various antibiotics. Resistance levels are color-coded as seen in the legend, with genomes on the y-axis and antibiotics on the x-axis. Resistant indicates that all components for a particular AMR mechanism known to confer resistance to a known antibiotic are present in the isolate. Intermediate (partial resistance) indicates that some, but not all, components for a particular AMR mechanism known to confer resistance to a known antibiotic are present in the isolate. Not found indicates that no components for a particular AMR mechanism known to confer resistance to a known antibiotic are present in the isolate. Note that both resistant and intermediate values contribute to the Frontline AMR Scores displayed on the map. Please find the Frontline AMR Score criteria below. The first 3 antibiotics listed are frontline antibiotics for the treatment of cholera (according to the GTFCC) - **Doxycycline**, **Azithromycin**, and **Ciprofloxacin** [4]. Other antibiotics commonly used to treat cholera include **Tetracycline**. Particular attention should be placed on predicted resistance to these antibiotics specifically. The information shown in the heatmap derives from the table given below (click to expand).
 >
-> It is important to highlight that these are predictions based on the genomic data available, and should be confirmed by antimicrobial susceptibility testing protocols in the laboratory. As a genomic report card, VibReport's AMR displays always reflect Vibriowatch's genotypic prediction - if you have already determined the AMR phenotypes for each isolate based on laboratory testing protocols and included them in the private metadata uploaded, this observed data does not replace or override the predicted AMR profile shown here. Instead, it is compared against these genotypic predictions in the phenotype-genotype concordance section, so you can see whether your laboratory-observed results agree with Vibriowatch's genomic predictions. Consolidation between laboratory-proven AMR phenotypes and predicted AMR profiles from genotypic data is highly recommended, if both data are readily available. For more information on the Pathogenwatch AMR prediction mechanism, please see here - <a href="https://cgps.gitbook.io/pathogenwatch/technical-descriptions/antimicrobial-resistance-prediction/pw-amr" target="_blank">Pathogenwatch/AMR-prediction</a>. In addition to this, the code built into the Pathogenwatch AMR library which determines the predicted AMR profiles of *V. cholerae* isolates based on specific gene or SNP presence/absence can be found here - <a href="https://github.com/pathogenwatch/amr-libraries/blob/main/666.toml" target="_blank">github.com/pathogenwatch/amr-libraries/blob/main/666.toml</a>.
+> It is important to highlight that these are predictions based on the genomic data available, and should be confirmed by antimicrobial susceptibility testing protocols in the laboratory. As a genomic report card, VibReport's AMR displays always reflect Pathogenwatch's genomic predictions - if you have already determined the AMR phenotypes for each isolate based on laboratory testing protocols and included them in the private metadata uploaded, this observed data does not replace or override the predicted AMR profile shown here. Instead, it is compared against these genotypic-based predictions in the phenotype-genotype concordance section, so you can see whether your laboratory-observed results agree with Pathogenwatch's genomic predictions. Consolidation between laboratory-proven AMR phenotypes and predicted AMR profiles from genotypic data is highly recommended, if both data are readily available. For more information on the Pathogenwatch AMR prediction mechanism, please see here - <a href="https://cgps.gitbook.io/pathogenwatch/technical-descriptions-of-analysis-tools/antimicrobial-resistance-prediction/pw-amr" target="_blank">Pathogenwatch/AMR-prediction</a>. In addition to this, the code built into the Pathogenwatch AMR library which determines the predicted AMR profiles of *V. cholerae* isolates based on specific gene or SNP presence/absence can be found here - <a href="https://github.com/pathogenwatch/amr-libraries/blob/main/666.toml" target="_blank">github.com/pathogenwatch/amr-libraries/blob/main/666.toml</a>.
 
 ```{r amr-summary, results='asis', echo=FALSE, message=FALSE, warning=FALSE}
 # AMR summary:
@@ -2417,13 +2445,13 @@ if (!is.null(.amr_data) && !is.null(.metadata_df) && !is.null(.found_pheno_col))
 
 ## Contextual Phylogenetic Tree - Closest Relatives
 
-> This tree was generated by Pathogenwatch. Pathogenwatch generates its .nwk (Newick) tree files using a combination of core genome distance calculations and a neighbor-joining algorithm. First, a core genome alignment is created for the selected genomes. Then, a distance matrix is calculated based on the number of differences normalised by the percentage of core genome matched (this is shown in the score matrix above). Finally, the neighbor-joining algorithm is applied to this distance matrix to construct the tree, which is then midpoint rooted. For more information on how this tree was created, please visit <a href="https://cgps.gitbook.io/pathogenwatch/technical-descriptions/core-genome-tree" target="_blank">Pathogenwatch/core-genome-tree</a>. 
+> This tree was generated by Pathogenwatch. Pathogenwatch generates its .nwk (Newick) tree files using a combination of core genome distance calculations and a neighbor-joining algorithm. First, a core genome alignment is created for the selected genomes. Then, a distance matrix is calculated based on the number of differences normalised by the percentage of core genome matched (this is shown in the score matrix above). Finally, the neighbor-joining algorithm is applied to this distance matrix to construct the tree, which is then midpoint rooted. For more information on how this tree was created, please visit <a href="https://cgps.gitbook.io/pathogenwatch/technical-descriptions-of-analysis-tools/trees-clustering-and-context-search/core-genome-tree" target="_blank">Pathogenwatch/core-genome-tree</a>. 
 >
-> To generate this tree, one of two methods was chosen. One of the analysis isolates may have been analysed for its core genome clustering via cgMLST. A suitable clustering threshold was selected by clicking on the chart in the single genome report, including enough isolates to incorporate all of the analysis isolates as well as the isolates' closest relatives within the Vibriowatch database. From here, a collection of genetically similar contextual isolates may have been generated from genome clusters at the chosen threshold. A user may also have chosen the second method and created a custom collection with their own selectively chosen contextual isolates. The resulting tree (.nwk) and metadata table (.csv) for either approach were downloaded from Pathogenwatch for visualisation here. Analysis isolates are presented in yellow tree tips, whereas contextual isolates are presented as blue tips. Branches are coloured per isolation location, and a colour block indicating year of isolation can be seen adjacent to the tree. The scale bar at the base of the tree is based on SNP distance.
+> To generate this tree, one of two methods was chosen. One of the analysis isolates may have been analysed for its core genome clustering via cgMLST. A suitable clustering threshold was selected by clicking on the chart in the single genome report, including enough isolates to incorporate all of the analysis isolates as well as the isolates' closest relatives within the curated Vibriowatch dataset. From here, a collection of genetically similar contextual isolates may have been generated from genome clusters at the chosen threshold. A user may also have chosen the second method and created a custom collection with their own selectively chosen contextual isolates. The resulting tree (.nwk) and metadata table (.csv) for either approach were downloaded from Pathogenwatch for visualisation here. Analysis isolates are presented in yellow tree tips, whereas contextual isolates are presented as blue tips. Branches are coloured per isolation location, and a colour block indicating year of isolation can be seen adjacent to the tree. The scale bar at the base of the tree is based on SNP distance.
 >
 > It is important to note here that clinical isolates are the recommended option for building this tree. As the 7PET lineage is highly clonal, they have a much smaller SNP distance between themselves and other isolates already present in the database, allowing for more accurate sublineage determination. Environmental isolates that are non-7PET can be highly genetically diverse, and so can obscure the relationships between clinical 7PET isolates in a phylogenetic tree which, in turn, results in 7PET isolates being represented as a single vertical line in the tree.
 >
-> **⚠️ Interpreting SNP Distances in 7PET Isolates:** The *V. cholerae* 7PET lineage is highly clonal, with isolates from the same outbreak typically differing by 0-20 SNPs, and isolates from the same transmission chain within a few years differing by 20-50 SNPs (see SNP distance interpretation guidance below the map). **If your 7PET isolates show median pairwise SNP distances ≥ 104 SNPs despite epidemiological links or temporal/geographic proximity, this may indicate sequencing quality issues rather than true genetic divergence.** Please examine the tree carefully: unusually long branches or inconsistencies between the phylogenetic clustering and epidemiological data may potentially suggest systematic sequencing errors. The 7PET lineage SNP matrix table (shown below) incorporates all isolates predicted to be 7PET lineage (PopPUNK cluster 1) - this may include all isolates within the dataset or else may only include a subset. This table displays the pairwise SNP difference between each of the 7PET isolates within the dataset. 7PET isolates with a SNP difference of ≥ 104 between themselves and another 7PET isolate will be flagged in red for easy identification. The SNP matrix table for all isolates, including 7PET and non-7PET isolates, is shown below the map in the Geographic Distribution & Genetic Relatedness section.
+> **⚠️ Interpreting SNP Distances in 7PET Isolates:** The *V. cholerae* 7PET lineage is highly clonal, with isolates recovered from the same outbreak commonly differing by 0-20 SNPs, and isolates separated by a few years of transmission commonly differing by 21-50 SNPs (see SNP distance interpretation guidance below the map). **If your 7PET isolates show median pairwise SNP distances ≥ 104 SNPs despite epidemiological links or temporal/geographic proximity, this may indicate sequencing quality issues rather than true genetic divergence.** Please examine the tree carefully: unusually long branches or inconsistencies between the phylogenetic clustering and epidemiological data may potentially suggest systematic sequencing errors. The 7PET lineage SNP matrix table (shown below) incorporates all isolates predicted to be 7PET lineage (PopPUNK cluster 1) - this may include all isolates within the dataset or else may only include a subset. This table displays the pairwise SNP difference between each of the 7PET isolates within the dataset. 7PET isolates with a SNP difference of ≥ 104 between themselves and another 7PET isolate will be flagged in red for easy identification. The SNP matrix table for all isolates, including 7PET and non-7PET isolates, is shown below the map in the Geographic Distribution & Genetic Relatedness section.
 
 ```{r phylo-helper-functions, echo=FALSE}
 # helper function to find column names (used by multiple phylo chunks):
@@ -2536,16 +2564,16 @@ if (!is.null(params$metadata) && !is.null(params$tree_metadata)) {
         for (i in 1:nrow(trimmed_info)) {
           isolate_name <- trimmed_info[[study_name_col]][i]
           cat('<tr style="border-bottom: 1px solid #dee2e6;">')
-          cat('<td style="padding: 8px;"><strong>', isolate_name, '</strong></td>')
+          cat('<td style="padding: 8px;"><strong>', htmltools::htmlEscape(isolate_name), '</strong></td>')
           if (!is.null(source_col)) {
             source_val <- trimmed_info[[source_col]][i]
             source_val <- ifelse(is.na(source_val) || source_val == "", "Unknown", source_val)
-            cat('<td style="padding: 8px;">', source_val, '</td>')
+            cat('<td style="padding: 8px;">', htmltools::htmlEscape(source_val), '</td>')
           }
           if (!is.null(location_col)) {
             location_val <- trimmed_info[[location_col]][i]
             location_val <- ifelse(is.na(location_val) || location_val == "", "Unknown", location_val)
-            cat('<td style="padding: 8px;">', location_val, '</td>')
+            cat('<td style="padding: 8px;">', htmltools::htmlEscape(location_val), '</td>')
           }
           if (!is.null(typing_info)) {
             vc_col_name <- find_column(typing_info, c("vc", "VC", "Vc"))
@@ -2558,9 +2586,9 @@ if (!is.null(params$metadata) && !is.null(params$tree_metadata)) {
                 # highlighting non-7PET isolates.
                 if (vc_val != "1" && vc_val != "Unknown" && !grepl("^1_", vc_val)) {
                   cat('<td style="padding: 8px;"><span style="color: #d32f2f; font-weight: bold;">VC', 
-                      vc_val, ' (non-7PET)</span></td>')
+                      htmltools::htmlEscape(vc_val), ' (non-7PET)</span></td>')
                 } else {
-                  cat('<td style="padding: 8px;">VC', vc_val, '</td>')
+                  cat('<td style="padding: 8px;">VC', htmltools::htmlEscape(vc_val), '</td>')
                 }
               } else {
                 cat('<td style="padding: 8px;">Unknown</td>')
@@ -2692,7 +2720,7 @@ if (is.null(tree_id_col)) {
   tree_metadata <- tree_metadata %>%
     mutate(date = if_else(!is.na(parsed_date), format(parsed_date, "%Y"), "Unknown"))
   # source:
-  source_col_study <- find_column(df_metadata, c("source", "SOURCE", "Source", "Sample source", "Sample Source", "isolation_source", "ISOLATION_SOURCE"))
+  source_col_study <- find_sample_source_column(df_metadata)
   if (!is.null(source_col_study) && length(target_isolates) > 0) {
     study_src_lookup <- setNames(df_metadata[[source_col_study]], name_to_tip_id[study_names])
     if (!"source_detailed" %in% names(tree_metadata)) tree_metadata$source_detailed <- NA_character_
@@ -2705,8 +2733,24 @@ if (is.null(tree_id_col)) {
         )
       )
   }
-  source_col <- find_column(tree_metadata, c("source_detailed", "source (detailed)", "SOURCE", "source", "Sample source", "isolation_source"))
-  amr_col    <- find_column(tree_metadata, c("amr_phenotype", "amr", "resistance"))
+  # the 2 study-only panel fields each live in their own column, read directly by the tooltip below rather than through
+  # find_column() - whose substring fallback resolved Source to LibrarySource ("GENOMIC"), & the AMR phenotype to the
+  # contextual Metadata.csv's own amr phenotype column, which is empty for every study isolate.
+  if (!"source_detailed" %in% names(tree_metadata))     tree_metadata$source_detailed     <- NA_character_
+  if (!"amr_phenotype_study" %in% names(tree_metadata)) tree_metadata$amr_phenotype_study <- NA_character_
+  # AMR phenotype for the study isolates, carried over from the private metadata the same way the date & source are.
+  amr_col_study <- find_amr_phenotype_column(df_metadata)
+  if (!is.null(amr_col_study) && length(target_isolates) > 0) {
+    study_amr_lookup <- setNames(as.character(df_metadata[[amr_col_study]]), name_to_tip_id[study_names])
+    tree_metadata <- tree_metadata %>%
+      mutate(
+        amr_phenotype_study = case_when(
+          tree_tip_id %in% target_isolates &
+            !is.na(study_amr_lookup[tree_tip_id]) ~ study_amr_lookup[tree_tip_id],
+          TRUE ~ amr_phenotype_study
+        )
+      )
+  }
   # PopPUNK lineage + Geno7PET sublineage for the tooltip: tart from whatever the contextual Metadata.csv carried, then overwrite for the study isolates from the uploaded typing file. Both are formatted by the shared utils.R helpers, so a cluster or class displays identically wherever it appears.
   tree_metadata$poppunk_lineage_display     <- "Not available"
   tree_metadata$geno7pet_sublineage_display <- "Not available"
@@ -2760,16 +2804,26 @@ if (is.null(tree_id_col)) {
           .data[["genome_name"]],
           label
         ),
-        tooltip = paste0(
-          "Isolate: ",  display_name, "<br>",
-          "Location: ", isolation,    "<br>",
-          "Year: ",     date,         "<br>",
-          "PopPUNK lineage: ", poppunk_lineage_display, "<br>",
-          "Geno7PET sublineage: ", geno7pet_sublineage_display, "<br>",
-          if (!is.null(source_col) && source_col %in% names(.))
-            paste0("Source: ", .data[[source_col]], "<br>") else "",
-          if (!is.null(amr_col) && amr_col %in% names(.))
-            paste0("AMR Phenotype: ", .data[[amr_col]]) else ""
+        # a study isolate gets the full annotation; a contextual isolate gets only what the contextual Metadata.csv
+        # actually holds for it - name, location & year. an empty field is left out rather than printed as NA.
+        tooltip = if_else(
+          label %in% target_isolates,
+          paste0(
+            "Isolate: ",  htmltools::htmlEscape(display_name), "<br>",
+            "Location: ", htmltools::htmlEscape(.or_unknown(isolation)), "<br>",
+            "Year: ",     htmltools::htmlEscape(.or_unknown(date)), "<br>",
+            "PopPUNK lineage: ", htmltools::htmlEscape(poppunk_lineage_display), "<br>",
+            "Geno7PET sublineage: ", htmltools::htmlEscape(geno7pet_sublineage_display),
+            if_else(is.na(source_detailed) | trimws(source_detailed) == "", "",
+                    paste0("<br>Source: ", htmltools::htmlEscape(source_detailed))),
+            if_else(is.na(amr_phenotype_study) | trimws(amr_phenotype_study) == "", "",
+                    paste0("<br>AMR phenotype: ", htmltools::htmlEscape(amr_phenotype_study)))
+          ),
+          paste0(
+            "Isolate: ",  htmltools::htmlEscape(display_name), "<br>",
+            "Location: ", htmltools::htmlEscape(.or_unknown(isolation)), "<br>",
+            "Year: ",     htmltools::htmlEscape(.or_unknown(date))
+          )
         ),
         date      = as.factor(ifelse(is.na(date)      | date      == "", "Unknown", date)),
         isolation = as.factor(ifelse(is.na(isolation) | isolation == "", "Unknown", isolation))
@@ -3032,19 +3086,19 @@ if (!is.null(tree_metadata)) {
 
 ## Geographic Distribution & Genetic Relatedness
 
-> This interactive map visualises the geographic distribution of isolates alongside their pairwise genetic relatedness (toggle on/off), based on SNP distances. Each point represents a sequenced isolate, coloured by its antimicrobial resistance (AMR) status (full description below). Dashed lines connect pairs of isolates that are deemed closely-related (SNP distance ≤ 20), with line colour intensity reflecting the degree of similarity - darker coloured lines indicate closer relationships whereas lighter coloured lines indicate more distant relationships. Pathogenwatch creates SNP difference matrices by first defining a species-specific core genome using curated gene libraries, then identifying these core genes in each isolate using BLAST searches. The system compares variant positions from all pairs of core gene sets between assemblies, counting SNPs to generate a downloadable pairwise difference matrix that is normalised by the relative proportion of the core present. For more information on how the SNP distances were calculated, please refer to the following documentation: <a href="https://cgps.gitbook.io/pathogenwatch/technical-descriptions/core-genome-tree" target="_blank">Pathogenwatch/core-genome-tree</a>.  
+> This interactive map visualises the geographic distribution of isolates alongside their pairwise genetic relatedness (toggle on/off), based on SNP distances. Each point represents a sequenced isolate, coloured by its frontline antimicrobial resistance (AMR) score (full description below). Dashed lines connect pairs of isolates that are deemed closely-related (SNP distance ≤ 20), with line colour intensity reflecting the degree of similarity - darker coloured lines indicate closer relationships whereas lighter coloured lines indicate more distant relationships. Pathogenwatch creates SNP difference matrices by first defining a species-specific core genome using curated gene libraries, then identifying these core genes in each isolate using BLAST searches. The system compares variant positions from all pairs of core gene sets between assemblies, counting SNPs to generate a downloadable pairwise difference matrix that is normalised by the relative proportion of the core present. For more information on how the SNP distances were calculated, please refer to the following documentation: <a href="https://cgps.gitbook.io/pathogenwatch/technical-descriptions-of-analysis-tools/trees-clustering-and-context-search/core-genome-tree" target="_blank">Pathogenwatch/core-genome-tree</a>.  
 >
-> **AMR classification on this map:** isolates are coloured by the **Frontline AMR Score**, an objective 0-3 value calculated solely from predicted (genotype) resistance to the 3 GTFCC frontline antibiotics (doxycycline, azithromycin, ciprofloxacin), from the uploaded Antibiotics.csv data - this is a genomic report card, so the map uses the genotypic predictions from Vibriowatch. Any AMR phenotype data provided is compared against these genotypic predictions in the separate phenotype-genotype concordance section, so you can check whether your laboratory results agree with Vibriowatch's genomic predictions.
+> **AMR classification on this map:** isolates are coloured by the **Frontline AMR Score**, an objective 0-3 value calculated solely from predicted resistance to the 3 GTFCC frontline antibiotics (doxycycline, azithromycin, ciprofloxacin), from the uploaded Antibiotics.csv data - this is a genomic report card, so the map does not use laboratory-observed phenotype data, or any other antibiotic, for this score, even where phenotype data has been supplied in the private metadata. Any phenotype data provided is instead compared against these genomic predictions in the separate phenotype-genotype concordance section, so you can check whether your laboratory results agree with Pathogenwatch's genomic predictions.
 >
 > Please refer to the AMR heatmap for predicted AMR information and the AMR resistance criteria described below the map. Additionally, isolates with identical geocoordinates have had jittering applied to separate overlapping points.
 >
 > **Interpretation of SNP distances in *V. cholerae* 7PET outbreak isolates:** The *V. cholerae* 7PET lineage evolves clonally with an estimated molecular clock. Numerous studies have estimated the substitution rate to be approximately 5.7-8.3 x 10^-7 substitutions per site per year, corresponding to an accumulation of roughly 1–4 SNPs per core genome per year [5-7].
 >
-> Interpretation of pairwise SNP distances between isolates provides insight into the likely timing of transmission events. Pairs of isolates differing by 0–2 SNPs may be suggestive of recent transmission. Distances of 3–5 SNPs could be suggestive of transmission within approximately one year. 5–10 SNPs may represent older transmission events, while distances of > 10–20 SNPs generally imply unrelated transmission chains or divergence over many years. Distances > 50 SNPs may reflect distinct sub-lineages or unrelated introductions [5-7].
+> Interpretation of pairwise SNP distances between isolates may provide insight into the likely timing of divergence between them. Pairs of isolates differing by 0–2 SNPs may be suggestive of recent transmission. Distances of 3–5 SNPs could be suggestive of transmission within approximately one year. Distances of 6–10 SNPs may represent older transmission events. Distances of 11–20 SNPs may be consistent with divergence over several years. Distances of 21–50 SNPs may reflect divergence over a longer period, or separate introductions of related strains. Distances greater than 50 SNPs may reflect distinct sub-lineages or unrelated introductions [5-7]. These ranges describe what a given genetic distance may be consistent with; they cannot on their own establish whether two isolates are epidemiologically linked, which requires case and exposure data.
 >
 > These thresholds should be viewed as guidelines rather than strict cutoffs, as natural variation, recombination, and sequencing noise may affect SNP distances. In this analysis, these benchmarks are used to contextualise observed genomic relationships and support epidemiological interpretations.
 >
-> **Important Viewing Instructions:** If multiple isolates are collected from the same location, they may appear as overlapping points on the map. Please zoom in sufficiently on each geographic cluster to visualise all individual isolates and their respective AMR status classifications.
+> **Important Viewing Instructions:** If multiple isolates are collected from the same location, they may appear as overlapping points on the map. Please zoom in sufficiently on each geographic cluster to visualise all individual isolates and their respective Frontline AMR Scores.
 
 ```{r isolate-map, echo=FALSE, message=FALSE, warning=FALSE, fig.width=9, fig.height=8}
 if (!is.null(params$sample_data$value$snp_matrix) && 
@@ -3194,8 +3248,8 @@ if (!is.null(params$sample_data$value$snp_matrix) &&
         layerId = paste0("snp_link_", seq_len(nrow(edges_filtered))),
         popup = paste0(
           "<strong>SNP Link</strong><br>",
-          "<strong>Isolate 1:</strong> ", edges_filtered$Isolate1, "<br>",
-          "<strong>Isolate 2:</strong> ", edges_filtered$Isolate2, "<br>",
+          "<strong>Isolate 1:</strong> ", htmltools::htmlEscape(edges_filtered$Isolate1), "<br>",
+          "<strong>Isolate 2:</strong> ", htmltools::htmlEscape(edges_filtered$Isolate2), "<br>",
           "<strong>SNP Distance:</strong> ", edges_filtered$SNP_Distance, "<br>",
           "<strong>Relationship:</strong> ", snp_link_relationship
         )
@@ -3217,12 +3271,12 @@ if (!is.null(params$sample_data$value$snp_matrix) &&
         lat = ~latitude_adj,
         layerId = ~df_metadata_jittered[[name_col]],
         popup = ~paste0(
-          "<strong>Isolate:</strong> ", df_metadata_jittered[[name_col]], "<br>",
-          "<strong>Date:</strong> ", df_metadata_jittered$date, "<br>",
-          "<strong>PopPUNK lineage:</strong> ", df_metadata_jittered$poppunk_lineage_display, "<br>",
-          "<strong>Geno7PET sublineage:</strong> ", df_metadata_jittered$geno7pet_sublineage_display, "<br>",
-          "<strong>Frontline AMR Score:</strong> ", amr_popup_text, "<br>",
-          "<strong>Source:</strong> ", df_metadata_jittered$source_display
+          "<strong>Isolate:</strong> ", htmltools::htmlEscape(df_metadata_jittered[[name_col]]), "<br>",
+          "<strong>Date:</strong> ", htmltools::htmlEscape(df_metadata_jittered$date), "<br>",
+          "<strong>PopPUNK lineage:</strong> ", htmltools::htmlEscape(df_metadata_jittered$poppunk_lineage_display), "<br>",
+          "<strong>Geno7PET sublineage:</strong> ", htmltools::htmlEscape(df_metadata_jittered$geno7pet_sublineage_display), "<br>",
+          "<strong>Frontline AMR Score:</strong> ", htmltools::htmlEscape(amr_popup_text), "<br>",
+          "<strong>Source:</strong> ", htmltools::htmlEscape(df_metadata_jittered$source_display)
         ),
         color = ~amr_resistance_colour(AMR_RESISTANCE_SCORE),
         radius = 5,
@@ -3657,11 +3711,11 @@ if (!is.null(params$sample_data$value$snp_matrix) &&
         lng = ~longitude_adj,
         lat = ~latitude_adj,
         popup = ~paste0(
-          "<strong>Isolate:</strong> ", df_metadata_jittered$name, "<br>",
-          if ("date" %in% names(df_metadata_jittered)) paste0("<strong>Date:</strong> ", df_metadata_jittered$date, "<br>") else "",
-          "<strong>PopPUNK lineage:</strong> ", df_metadata_jittered$poppunk_lineage_display, "<br>",
-          "<strong>Geno7PET sublineage:</strong> ", df_metadata_jittered$geno7pet_sublineage_display, "<br>",
-          "<strong>Frontline AMR Score:</strong> ", amr_popup_text
+          "<strong>Isolate:</strong> ", htmltools::htmlEscape(df_metadata_jittered$name), "<br>",
+          if ("date" %in% names(df_metadata_jittered)) paste0("<strong>Date:</strong> ", htmltools::htmlEscape(df_metadata_jittered$date), "<br>") else "",
+          "<strong>PopPUNK lineage:</strong> ", htmltools::htmlEscape(df_metadata_jittered$poppunk_lineage_display), "<br>",
+          "<strong>Geno7PET sublineage:</strong> ", htmltools::htmlEscape(df_metadata_jittered$geno7pet_sublineage_display), "<br>",
+          "<strong>Frontline AMR Score:</strong> ", htmltools::htmlEscape(amr_popup_text)
         ),
         color = ~amr_resistance_colour(AMR_RESISTANCE_SCORE),
         radius = 5,
@@ -3714,7 +3768,7 @@ if (!is.null(params$sample_data$value$snp_matrix)) {
 
 ```{r amr-resistance-stratification-criteria, results='asis', echo=FALSE, warning=FALSE, message=FALSE}
 # AMR resistance description:
-cat('> **What is the Frontline AMR Score?** It is an objective, 0-3 score calculated solely from Vibriowatch\'s genomic phenotypic predictions and solely from predicted resistance to these 3 GTFCC-recommended frontline antibiotics for cholera treatment. No other antibiotic tested in the uploaded Antibiotics.csv contributes to this score:\n')
+cat('> **What is the Frontline AMR Score?** It is an objective, 0-3 score calculated solely from Pathogenwatch\'s genomic predictions and solely from predicted resistance to these 3 GTFCC-recommended frontline antibiotics for cholera treatment. No other antibiotic tested in the uploaded Antibiotics.csv contributes to this score:\n')
 cat('> \n')
 cat('> • **Doxycycline (DOX)** - frontline antibiotic treatment for adults\n')
 cat('> \n')
@@ -3740,7 +3794,7 @@ cat('> **Score of 0/3, no frontline resistance detected** (<span style="color:#4
 cat('> \n')
 cat('> **No AMR data available** (grey): shown when no genotype (Antibiotics.csv) data was available to calculate a score for an isolate.\n')
 cat('> \n')
-cat('> As a genomic report card, this score always reflects Vibriowatch\'s predicted phenotypic resistance calls only - it does not incorporate laboratory-observed (AST or MIC testing) results, even where these have been supplied in the private metadata. Any laboratory-observed phenotypic data supplied is instead compared against Vibriowatch\'s predictions in the separate phenotype-genotype concordance section, so you can check whether your laboratory results agree with Vibriowatch\'s genomic predictions.\n')
+cat('> As a genomic report card, this score always reflects Pathogenwatch\'s predicted resistance calls only - it does not incorporate laboratory-observed (AST or MIC testing) results, even where these have been supplied in the private metadata. Any laboratory-observed phenotypic data supplied is instead compared against Pathogenwatch\'s predictions in the separate phenotype-genotype concordance section, so you can check whether your laboratory results agree with Pathogenwatch\'s genomic predictions.\n')
 cat('> \n')
 cat('> All isolates, regardless of score, warrant ongoing surveillance to detect the emergence of additional resistance over time. This resistance framework aligns with recommendations from the World Health Organization (WHO) and Global Task Force on Cholera Control (GTFCC) for cholera case management and antimicrobial surveillance [4][8]. In their 2022 Interim Technical Note titled "Use of antibiotics for the treatment and control of cholera", The GTFCC states that \'given that all antibiotics used against cholera have had documented resistance, the choice of empiric antibiotic should be guided by sensitivity to the local *V. cholerae* strain. When documented to be susceptible, doxycycline is the first choice of treatment for all patients: adults, including pregnant women, and children. Ciprofloxacin or azithromycin can be used as alternatives in situations where there is doxycycline resistance. Erythromycin and tetracycline are less preferred options [4].\'\n')
 cat('> \n')
@@ -3749,7 +3803,7 @@ cat('**Partial Resistance (intermediate genotype):** Partial resistance indicate
 
 **Per-isolate Frontline AMR Score breakdown**
 
-> The table below shows, for every isolate, its predicted (genotypic) resistance to each of the 3 GTFCC frontline antibiotics individually, alongside the resulting combined Frontline AMR Score - so you can see exactly which antibiotic(s) are driving each isolate's score, not just the final number. Cells are coloured on the same viridis gradient used for the score throughout this report: dark purple/blue = little to no predicted frontline resistance, green = predicted partial (intermediate) resistance, yellow = full predicted resistance. Click a column header to sort.
+> The table below shows, for every isolate, its predicted resistance to each of the 3 GTFCC frontline antibiotics individually, alongside the resulting combined Frontline AMR Score - so you can see exactly which antibiotic(s) are driving each isolate's score, not just the final number. Cells are coloured on the same viridis gradient used for the score throughout this report: dark purple/blue = little to no predicted frontline resistance, green = predicted partial (intermediate) resistance, yellow = full predicted resistance. Click a column header to sort.
 
 ```{r frontline-amr-breakdown-table, echo=FALSE, message=FALSE, warning=FALSE}
 if (!is.null(params$sample_data$value$amr) && !is.null(df_metadata)) {
@@ -3873,7 +3927,7 @@ tryCatch({
   cat('<strong>Two-Phase Assessment Process:</strong>')
   cat('</p>')
   cat('<p style="margin-left: 20px; margin-bottom: 10px;">')
-  cat('<strong>Phase 1 - Data Quality Filtering:</strong> All submitted isolates are first evaluated using four genomic quality metrics (N50 contiguity, assembly fragmentation, genome length, GC content). Isolates with ≥ 3 suboptimal metrics are excluded from GTFCC assessment as their genomic findings may be unreliable. Only isolates passing quality thresholds proceed to Phase 2.')
+  cat('<strong>Phase 1 - Data Quality Filtering:</strong> All submitted isolates are first evaluated using four genomic quality metrics (N50 contiguity, assembly fragmentation, genome length, GC content). Isolates with ≥ 3 suboptimal metrics are excluded from GTFCC assessment as their genomic findings may be unreliable. Only isolates passing quality thresholds proceed to Phase 2. This filtering depends on the Pathogenwatch assembly statistics file: where that file was not uploaded, genome quality cannot be assessed, no isolate is filtered out, and every submitted isolate proceeds to Phase 2 - the assessment below should be read with that in mind.')
   cat('</p>')
   cat('<p style="margin-left: 20px; margin-bottom: 15px;">')
   cat('<strong>Phase 2 - GTFCC Lineage Assessment:</strong> The GTFCC definition has two halves - a toxigenic isolate, and the 7PET lineage - and they are tested separately before being combined. The toxin test is simple: both <em>ctxA</em> and <em>ctxB</em> must be reported present. The lineage test places each quality-passing isolate in one of four categories, using its PopPUNK cluster together with three supporting 7PET markers (a complete <em>ctxAB</em> profile, an ST69/ST515 sequence type, and an O1/O139 serogroup):')
@@ -3881,8 +3935,8 @@ tryCatch({
   cat('<ul style="margin-left: 40px; margin-bottom: 15px;">')
   cat('<li style="margin-bottom: 8px;"><strong>Definitive:</strong> a clean PopPUNK cluster VC1 assignment - the canonical 7PET lineage marker.</li>')
   cat('<li style="margin-bottom: 8px;"><strong>Probable:</strong> the cluster assignment is compromised, but the supporting evidence still points to 7PET - either a merged cluster containing 1 (e.g. 1_823_923) whose confidence score reaches at least &quot;Moderate&quot;, which a complete toxin profile on its own is sufficient to achieve, or a novel cluster (e.g. VC1870) carrying all three supporting markers.</li>')
-  cat('<li style="margin-bottom: 8px;"><strong>Possible:</strong> a merged or novel cluster with weaker supporting evidence than the above.</li>')
-  cat('<li style="margin-bottom: 8px;"><strong>Non-7PET:</strong> any other cluster assignment.</li>')
+  cat('<li style="margin-bottom: 8px;"><strong>Possible:</strong> a merged cluster containing 1 whose confidence score falls below &quot;Moderate&quot;, or a novel cluster carrying two of the three supporting markers.</li>')
+  cat('<li style="margin-bottom: 8px;"><strong>Non-7PET:</strong> any other cluster assignment - including a novel cluster carrying no more than one supporting marker, and an isolate with no PopPUNK cluster assignment at all.</li>')
   cat('</ul>')
   cat('<p style="margin-bottom: 0; font-style: italic;">')
   cat('An isolate is counted toward the GTFCC total <strong>only when it carries both toxin genes and its lineage category is definitive or probable</strong>. Exhaustively, that means a clean VC1 isolate with <em>ctxAB</em>; a merged-with-1 isolate with <em>ctxAB</em>; or a novel-cluster isolate carrying <em>ctxAB</em>, an ST69/ST515 sequence type and an O1/O139 serogroup together. Isolates in the possible category are not counted - the confidence attainable from a compromised cluster assignment with partial supporting evidence does not reach the level inclusion requires. Because the lineage category is decided independently of the toxin test, a definitive VC1 isolate lacking complete toxin genes is likewise not counted; it is reported as a potential isolate of concern instead. Every quality-passing isolate is then reported in the Implications of Findings section as an isolate of concern, a potential isolate of concern, an isolate of interest, or an isolate with no epidemic/pandemic potential. (Note that the Level 3 report additionally withholds the assessment entirely where the dataset&rsquo;s overall quality score falls below 1.5/3, so the two reports can differ on a low-quality dataset.)')
@@ -3974,7 +4028,7 @@ tryCatch({
               "merged PopPUNK cluster"
             }
             cluster_id <- if (!is.null(concern$cluster_assignment)) concern$cluster_assignment else "unknown"
-            quality_impacted_details <- c(quality_impacted_details, paste0(isolate_name, " (", issue_type, " ", cluster_id, ")"))
+            quality_impacted_details <- c(quality_impacted_details, paste0(htmltools::htmlEscape(isolate_name), " (", issue_type, " ", htmltools::htmlEscape(cluster_id), ")"))
           }
         }
           # a "possible" isolate NEVER meets the definition - three supporting markers promote a novel cluster to probable, and two top out at a confidence score of 55 against the 60 needed for "High"....
@@ -4022,10 +4076,11 @@ tryCatch({
         gtfcc_sublineage_sentence <- paste0(
           " Within the 7PET lineage, Geno7PET sublineage typing of these isolates found that ",
           geno7pet_sublineage_list_text(gtfcc_sublineages$counts),
-          if (gtfcc_sublineages$n_undetermined > 0) {
-            paste0(", with the sublineage undetermined for ", gtfcc_sublineages$n_undetermined,
-                   if (gtfcc_sublineages$n_undetermined == 1) " isolate" else " isolates",
-                   " whose PopPUNK cluster assignment is uncertain")
+          if (gtfcc_sublineages$n_undetermined + gtfcc_sublineages$n_unclassifiable > 0) {
+            n_unclassifiable_gtfcc <- gtfcc_sublineages$n_undetermined + gtfcc_sublineages$n_unclassifiable
+            paste0(", with ", n_unclassifiable_gtfcc,
+                   if (n_unclassifiable_gtfcc == 1) " isolate" else " isolates",
+                   " unclassifiable at sublineage level")
           } else "",
           "."
         )
@@ -4076,7 +4131,7 @@ tryCatch({
             "merged PopPUNK cluster"
           }
           cluster_id <- if (!is.null(concern$cluster_assignment)) concern$cluster_assignment else "unknown"
-          possible_7pet_details <- c(possible_7pet_details, paste0(isolate_name, " (", issue_type, " ", cluster_id, ")"))
+          possible_7pet_details <- c(possible_7pet_details, paste0(htmltools::htmlEscape(isolate_name), " (", issue_type, " ", htmltools::htmlEscape(cluster_id), ")"))
         }
       } else if (!has_7pet_evidence && !has_complete_toxigenic) {
         # NO evidence for either criterion.
@@ -4185,7 +4240,7 @@ tryCatch({
     azithro_intermediate <- 0
     cipro_resistant <- 0
     cipro_intermediate <- 0
-    # genotype (Vibriowatch-predicted) only, from the Antibiotics.csv data, consistent with the Frontline AMR Score used everywhere else in this report. 
+    # genotype (Pathogenwatch-predicted) only, from the Antibiotics.csv data, consistent with the Frontline AMR Score used everywhere else in this report. 
     data_source <- "genotypic data"
     if (!is.null(params$sample_data$value$amr)) {
       # use the amr.csv genotype file.
@@ -4255,8 +4310,8 @@ tryCatch({
     score_breakdown <- describe_amr_score_breakdown(frontline_gtfcc$scores)
     no_data_count <- frontline_gtfcc$n_unscored
     # build AMR text, leading with the per-antibiotic breakdown rather than the score distribution...
-    amr_text <- paste0("**Predicted Frontline AMR within Isolates of Concern (genotypic):** ",
-                      "Of the ", gtfcc_count, " isolates meeting the GTFCC definition for cholera, predicted (genotypic) resistance to the 3 GTFCC-recommended frontline antibiotics for cholera treatment (doxycycline, azithromycin, and ciprofloxacin [4][8]) - using Vibriowatch's genomic predictions - was as follows: ")
+    amr_text <- paste0("**Predicted Frontline AMR Scores within Isolates of Concern:** ",
+                      "Of the ", gtfcc_count, " isolates meeting the GTFCC definition for cholera, predicted resistance to the 3 GTFCC-recommended frontline antibiotics for cholera treatment (doxycycline, azithromycin, and ciprofloxacin [4][8]) - using Pathogenwatch's genomic predictions - was as follows: ")
     # adding specific antibiotic resistance details (per-antibiotic).
     resistance_verb <- "have predicted"
     # doxy.
@@ -4496,7 +4551,7 @@ tryCatch({
             relationship_summary <- paste0("Of the ", total_isolates_in_analysis, " isolates meeting the GTFCC definition for cholera, no isolates show close genetic relationships (0-5 SNPs apart). ")
           }
           # adding diversity information w/ IQR.
-          diversity_summary <- paste0("Overall genetic diversity is ", diversity_level, ", with typical SNP differences of ", q25, "-", q75, " SNPs (IQR; median: ", median_snp, " SNPs). ")
+          diversity_summary <- paste0("Overall genetic diversity is ", diversity_level, ", with typical SNP differences of ", format_snp_count(q25), "-", format_snp_count(q75), " SNPs (IQR; median: ", format_snp_count(median_snp), " SNPs). ")
           # adding public health context.
           context <- "Identical isolates and/or isolates differing by few SNPs can indicate recent transmission and/or potential common sources."
           implications$genomic_relationships <- paste0("**Genomic Relationships:** ", 
@@ -4632,9 +4687,9 @@ for (i in 1:length(references)) {
 cat('</div>')
 cat('<div class="references-section">')
 cat('<h3>Analysis Platform</h3>')
-cat('> **Pathogenwatch Platform:** All genomic analyses were performed using the Pathogenwatch platform (https://pathogen.watch) (last tested on v92), a web-based tool for microbial genomic epidemiology developed by the Centre for Genomic Pathogen Surveillance.\n')
+cat('> **Pathogenwatch Platform:** All genomic analyses were performed using the Pathogenwatch platform (https://pathogen.watch) (last tested on v96), a web-based tool for microbial genomic epidemiology developed by the Centre for Genomic Pathogen Surveillance.\n')
 cat('> \n')
-cat('> **Vibriowatch Database:** Species-specific analysis utilised the Vibriowatch database within Pathogenwatch, optimised for *Vibrio cholerae* genomic characterisation including MLST typing, antimicrobial resistance prediction, virulence factor detection, and phylogenetic analysis.\n')
+cat('> **Vibriowatch Dataset:** *Vibrio cholerae* genomic characterisation, including MLST typing, antimicrobial resistance prediction, virulence factor detection, and phylogenetic analysis, was carried out using Pathogenwatch\'s species-specific analysis tools. Isolates were placed in their genomic context using the curated Vibriowatch dataset of 6,014 *V. cholerae* genomes and their associated metadata.\n')
 cat('</div>')
 cat('<div class="references-section">')
 cat('<h3>Report Information</h3>')
