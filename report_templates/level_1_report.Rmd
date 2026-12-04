@@ -1673,16 +1673,16 @@ if (!is.null(params$metadata) && !is.null(params$tree_metadata)) {
         for (i in 1:nrow(trimmed_info)) {
           isolate_name <- trimmed_info[[study_name_col]][i]
           cat('<tr style="border-bottom: 1px solid #dee2e6;">')
-          cat('<td style="padding: 8px;"><strong>', isolate_name, '</strong></td>')
+          cat('<td style="padding: 8px;"><strong>', htmltools::htmlEscape(isolate_name), '</strong></td>')
           if (!is.null(source_col)) {
             source_val <- trimmed_info[[source_col]][i]
             source_val <- ifelse(is.na(source_val) || source_val == "", "Unknown", source_val)
-            cat('<td style="padding: 8px;">', source_val, '</td>')
+            cat('<td style="padding: 8px;">', htmltools::htmlEscape(source_val), '</td>')
           }
           if (!is.null(location_col)) {
             location_val <- trimmed_info[[location_col]][i]
             location_val <- ifelse(is.na(location_val) || location_val == "", "Unknown", location_val)
-            cat('<td style="padding: 8px;">', location_val, '</td>')
+            cat('<td style="padding: 8px;">', htmltools::htmlEscape(location_val), '</td>')
           }
           if (!is.null(typing_info)) {
             vc_col_name <- find_column(typing_info, c("vc", "VC", "Vc"))
@@ -1695,9 +1695,9 @@ if (!is.null(params$metadata) && !is.null(params$tree_metadata)) {
                 # highlighting non-7PET isolates.
                 if (vc_val != "1" && vc_val != "Unknown" && !grepl("^1_", vc_val)) {
                   cat('<td style="padding: 8px;"><span style="color: #d32f2f; font-weight: bold;">VC', 
-                      vc_val, ' (non-7PET)</span></td>')
+                      htmltools::htmlEscape(vc_val), ' (non-7PET)</span></td>')
                 } else {
-                  cat('<td style="padding: 8px;">VC', vc_val, '</td>')
+                  cat('<td style="padding: 8px;">VC', htmltools::htmlEscape(vc_val), '</td>')
                 }
               } else {
                 cat('<td style="padding: 8px;">Unknown</td>')
@@ -1943,20 +1943,20 @@ if (is.null(tree_id_col)) {
         tooltip = if_else(
           label %in% target_isolates,
           paste0(
-            "Isolate: ",  display_name, "<br>",
-            "Location: ", .or_unknown(isolation), "<br>",
-            "Year: ",     .or_unknown(date), "<br>",
-            "PopPUNK lineage: ", poppunk_lineage_display, "<br>",
-            "Geno7PET sublineage: ", geno7pet_sublineage_display,
+            "Isolate: ",  htmltools::htmlEscape(display_name), "<br>",
+            "Location: ", htmltools::htmlEscape(.or_unknown(isolation)), "<br>",
+            "Year: ",     htmltools::htmlEscape(.or_unknown(date)), "<br>",
+            "PopPUNK lineage: ", htmltools::htmlEscape(poppunk_lineage_display), "<br>",
+            "Geno7PET sublineage: ", htmltools::htmlEscape(geno7pet_sublineage_display),
             if_else(is.na(source_detailed) | trimws(source_detailed) == "", "",
-                    paste0("<br>Source: ", source_detailed)),
+                    paste0("<br>Source: ", htmltools::htmlEscape(source_detailed))),
             if_else(is.na(amr_phenotype_study) | trimws(amr_phenotype_study) == "", "",
-                    paste0("<br>AMR phenotype: ", amr_phenotype_study))
+                    paste0("<br>AMR phenotype: ", htmltools::htmlEscape(amr_phenotype_study)))
           ),
           paste0(
-            "Isolate: ",  display_name, "<br>",
-            "Location: ", .or_unknown(isolation), "<br>",
-            "Year: ",     .or_unknown(date)
+            "Isolate: ",  htmltools::htmlEscape(display_name), "<br>",
+            "Location: ", htmltools::htmlEscape(.or_unknown(isolation)), "<br>",
+            "Year: ",     htmltools::htmlEscape(.or_unknown(date))
           )
         ),
         date      = as.factor(ifelse(is.na(date)      | date      == "", "Unknown", date)),
@@ -2351,8 +2351,8 @@ if (!is.null(params$sample_data$value$snp_matrix) &&
         layerId = paste0("snp_link_", seq_len(nrow(edges_filtered))),
         popup = paste0(
           "<strong>SNP Link</strong><br>",
-          "<strong>Isolate 1:</strong> ", edges_filtered$Isolate1, "<br>",
-          "<strong>Isolate 2:</strong> ", edges_filtered$Isolate2, "<br>",
+          "<strong>Isolate 1:</strong> ", htmltools::htmlEscape(edges_filtered$Isolate1), "<br>",
+          "<strong>Isolate 2:</strong> ", htmltools::htmlEscape(edges_filtered$Isolate2), "<br>",
           "<strong>SNP Distance:</strong> ", edges_filtered$SNP_Distance, "<br>",
           "<strong>Relationship:</strong> ", snp_link_relationship
         )
@@ -2374,12 +2374,12 @@ if (!is.null(params$sample_data$value$snp_matrix) &&
         lat = ~latitude_adj,
         layerId = ~df_metadata_jittered[[name_col]],
         popup = ~paste0(
-          "<strong>Isolate:</strong> ", df_metadata_jittered[[name_col]], "<br>",
-          "<strong>Date:</strong> ", df_metadata_jittered$date, "<br>",
-          "<strong>PopPUNK lineage:</strong> ", df_metadata_jittered$poppunk_lineage_display, "<br>",
-          "<strong>Geno7PET sublineage:</strong> ", df_metadata_jittered$geno7pet_sublineage_display, "<br>",
-          "<strong>Frontline AMR Score:</strong> ", amr_popup_text, "<br>",
-          "<strong>Source:</strong> ", df_metadata_jittered$source_display
+          "<strong>Isolate:</strong> ", htmltools::htmlEscape(df_metadata_jittered[[name_col]]), "<br>",
+          "<strong>Date:</strong> ", htmltools::htmlEscape(df_metadata_jittered$date), "<br>",
+          "<strong>PopPUNK lineage:</strong> ", htmltools::htmlEscape(df_metadata_jittered$poppunk_lineage_display), "<br>",
+          "<strong>Geno7PET sublineage:</strong> ", htmltools::htmlEscape(df_metadata_jittered$geno7pet_sublineage_display), "<br>",
+          "<strong>Frontline AMR Score:</strong> ", htmltools::htmlEscape(amr_popup_text), "<br>",
+          "<strong>Source:</strong> ", htmltools::htmlEscape(df_metadata_jittered$source_display)
         ),
         color = ~amr_resistance_colour(AMR_RESISTANCE_SCORE),
         radius = 5,
@@ -2813,11 +2813,11 @@ if (!is.null(params$sample_data$value$snp_matrix) &&
         lng = ~longitude_adj,
         lat = ~latitude_adj,
         popup = ~paste0(
-          "<strong>Isolate:</strong> ", df_metadata_jittered$name, "<br>",
-          if ("date" %in% names(df_metadata_jittered)) paste0("<strong>Date:</strong> ", df_metadata_jittered$date, "<br>") else "",
-          "<strong>PopPUNK lineage:</strong> ", df_metadata_jittered$poppunk_lineage_display, "<br>",
-          "<strong>Geno7PET sublineage:</strong> ", df_metadata_jittered$geno7pet_sublineage_display, "<br>",
-          "<strong>Frontline AMR Score:</strong> ", amr_popup_text
+          "<strong>Isolate:</strong> ", htmltools::htmlEscape(df_metadata_jittered$name), "<br>",
+          if ("date" %in% names(df_metadata_jittered)) paste0("<strong>Date:</strong> ", htmltools::htmlEscape(df_metadata_jittered$date), "<br>") else "",
+          "<strong>PopPUNK lineage:</strong> ", htmltools::htmlEscape(df_metadata_jittered$poppunk_lineage_display), "<br>",
+          "<strong>Geno7PET sublineage:</strong> ", htmltools::htmlEscape(df_metadata_jittered$geno7pet_sublineage_display), "<br>",
+          "<strong>Frontline AMR Score:</strong> ", htmltools::htmlEscape(amr_popup_text)
         ),
         color = ~amr_resistance_colour(AMR_RESISTANCE_SCORE),
         radius = 5,

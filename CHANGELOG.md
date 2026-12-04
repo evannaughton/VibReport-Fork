@@ -20,11 +20,8 @@ All notable changes to VibReport are documented here. This project follows [Sema
 
 ---
 
-## [1.0.0] - 2026-06-22
+## 2026-06-22
 
 Initial public release.
 
 ---
-
-[Unreleased]: https://github.com/evannaughton/VibReport/compare/v1.0.0...HEAD
-[1.0.0]: https://github.com/evannaughton/VibReport/releases/tag/v1.0.0

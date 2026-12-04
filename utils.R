@@ -2499,8 +2499,8 @@ generate_quality_concerns_report <- function(quality_concerns) {
       TRUE ~ "#666666"  # grey fallback.
     )
     report_html <- paste0(report_html, 
-                          '<li><strong>', isolate_name, '</strong>: ', 
-                          cluster_description, ' - ', evidence_text, 
+                          '<li><strong>', htmltools::htmlEscape(isolate_name), '</strong>: ', 
+                          htmltools::htmlEscape(cluster_description), ' - ', evidence_text, 
                           '<br><em style="color: ', likelihood_colour, ';">→ ', 
                           likelihood_result$likelihood, '</em> - ', 
                           likelihood_result$reason, '</li>')

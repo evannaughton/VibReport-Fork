@@ -1,5 +1,5 @@
 ---
-title: "`r params$report_title`"
+title: "`r gsub('[\\\\\"]', '', params$report_title)`"
 date: "`r format(as.Date(params$report_date), '%B %d, %Y')`"
 output: 
   pdf_document:
@@ -1147,15 +1147,15 @@ if (!is.null(params$custom_header_image) && params$custom_header_image != "") {
 
 \begin{center}
 
-{\LARGE\bfseries `r params$report_title`}
+{\LARGE\bfseries `r .latex_escape(params$report_title)`}
 
 \vspace{0.3cm}
 
-\textbf{\Large `r params$organisation_name`}
+\textbf{\Large `r .latex_escape(params$organisation_name)`}
 
 \vspace{0.1cm}
 
-\textbf{\Large `r params$country_name`}
+\textbf{\Large `r .latex_escape(params$country_name)`}
 
 \vspace{0.3cm}
 
@@ -1165,7 +1165,7 @@ if (!is.null(params$custom_header_image) && params$custom_header_image != "") {
 
 \textit{Isolate Collection Period: `r date_range`}
 
-\textit{Analysis carried out by: `r params$advisor_name`}
+\textit{Analysis carried out by: `r .latex_escape(params$advisor_name)`}
 
 \end{center}
 
@@ -1739,14 +1739,8 @@ cat(" (*See level 1 or level 2 reports for an interactive map of isolates, and s
 # custom background section.
 if (params$add_background_section && !is.null(params$background_content) && 
     nchar(trimws(params$background_content)) > 0) {
-  cat("\\section{", toupper(params$background_title), "}\n\n")
-  background_text <- trimws(params$background_content)
-  # basic text processing for LaTeX.
-  background_text <- gsub("&", "\\\\&", background_text)
-  background_text <- gsub("%", "\\\\%", background_text)
-  background_text <- gsub("\\$", "\\\\$", background_text)
-  background_text <- gsub("#", "\\\\#", background_text)
-  background_text <- gsub("_", "\\\\_", background_text)
+  cat("\\section{", .latex_escape(toupper(params$background_title)), "}\n\n")
+  background_text <- .latex_escape(trimws(params$background_content))
   background_text <- gsub("\n\n+", "\n\n", background_text)
   background_text <- gsub("\n", "\n\n", background_text)
   cat(background_text)
@@ -2905,13 +2899,8 @@ tryCatch({
 # custom conclusions section.
 if (params$add_conclusions_section && !is.null(params$conclusions_content) && 
     nchar(trimws(params$conclusions_content)) > 0) {
-  cat("\\section{", toupper(params$conclusions_title), "}\n\n")
-  conclusions_text <- trimws(params$conclusions_content)
-  conclusions_text <- gsub("&", "\\\\&", conclusions_text)
-  conclusions_text <- gsub("%", "\\\\%", conclusions_text)
-  conclusions_text <- gsub("\\$", "\\\\$", conclusions_text)
-  conclusions_text <- gsub("#", "\\\\#", conclusions_text)
-  conclusions_text <- gsub("_", "\\\\_", conclusions_text)
+  cat("\\section{", .latex_escape(toupper(params$conclusions_title)), "}\n\n")
+  conclusions_text <- .latex_escape(trimws(params$conclusions_content))
   conclusions_text <- gsub("\n\n+", "\n\n", conclusions_text)
   conclusions_text <- gsub("\n", "\n\n", conclusions_text)
   cat(conclusions_text)

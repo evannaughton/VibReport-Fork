@@ -2,25 +2,8 @@ cff-version: 1.2.0
 message: "If you use VibReport in your work, please cite it using the metadata below."
 title: "Automated genomic surveillance report cards to enable pathogen control and elimination exemplified by cholera"
 abstract: >-
-  Falling sequencing costs have made pathogen genomic surveillance increasingly attainable, but its
-  true value depends on whether genomic data reach decision-makers in formats that inform actionable
-  decisions. Several vaccine-preventable diseases, including cholera, are targeted for elimination by
-  2030. Meeting such targets requires genomic evidence to be interpretable by public health teams and
-  decision-makers, not by bioinformaticians alone. Genomic definitions have been incorporated into
-  international cholera control guidelines by the Global Task Force on Cholera Control (GTFCC),
-  offering an opportunity to use genomic reporting to support data-driven public health
-  decision-making. Here, we use cholera as the exemplar for genomic reporting in support of pathogen
-  elimination by presenting VibReport, an open-source application that converts the output of a
-  routine Vibrio cholerae analysis on the Pathogenwatch platform, which places isolates in the
-  context of the curated Vibriowatch dataset of 6,014 genomes and their metadata, into
-  four ‘genomic surveillance report cards’, tailored to distinct audiences, from one-page Executive
-  Summaries to exhaustive reports. Crucially, our reports assess V. cholerae genomes against the GTFCC
-  definition for epidemic cholera, with direct implications for a country’s cholera-free status.
-  Together, Pathogenwatch and VibReport lower the barrier to using genomics to inform and report on
-  cholera outbreaks, with VibReport’s reporting framework being applicable to any pathogen for which a
-  genomic case definition exists.
+  Falling sequencing costs have made pathogen genomic surveillance increasingly attainable, but its true value depends on whether genomic data reach decision-makers in formats that inform actionable decisions. Several vaccine-preventable diseases, including cholera, are targeted for elimination by 2030. Meeting such targets requires genomic evidence to be interpretable by public health teams and decision-makers, not by bioinformaticians alone. Genomic definitions have been incorporated into international cholera control guidelines by the Global Task Force on Cholera Control (GTFCC), offering an opportunity to use genomic reporting to support data-driven public health decision-making. Here, we use cholera as the exemplar for genomic reporting in support of pathogen elimination by presenting VibReport, an open-source application that converts the output of a routine analysis in the Pathogenwatch platform, into four ‘genomic surveillance report cards’, tailored to distinct audiences, from one-page Executive Summaries to exhaustive reports. Crucially, our reports assess V. cholerae genomes against the GTFCC definition for epidemic cholera, with direct implications for a country’s cholera-free status. Together, Pathogenwatch and VibReport lower the barrier to using genomics to inform and report on cholera outbreaks, with VibReport’s reporting framework being applicable to any pathogen for which a genomic case definition exists.
 type: software
-version: 1.0.0
 date-released: 2026-10-23
 license: MIT
 repository-code: "https://github.com/sanger-pathogens/VibReport"
