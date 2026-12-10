@@ -237,11 +237,11 @@ A fully pinned dependency manifest is available in `renv.lock`.
 
 If you use VibReport in your work, please cite the accompanying manuscript:
 
-> Evan P. Naughton, Mpanga Kasonde, Avril Coghlan, Jolynne Mokaya, Guus van de Steeg, Florent Lassalle, Kevin Pepper, Lia Bote, David Murphy, Harriet Ng’ombe, Charlie C. Luchen, Caroline Chisenga, Nicholas R. Thomson, Matthew J. Dorman (2026). Automated genomic surveillance report cards to enable pathogen control and elimination exemplified by cholera. _Preprint forthcoming._
+> Evan P. Naughton, Mpanga Kasonde, Avril Coghlan, Jolynne Mokaya, Guus van de Steeg, Florent Lassalle, Kevin Pepper, Lia Bote, David Murphy, Harriet Ng’ombe, Charlie C. Luchen, Caroline Chisenga, Nicholas R. Thomson, Matthew J. Dorman (2026). Automated genomic surveillance report cards to enable pathogen control and elimination exemplified by cholera. _medRxiv_ (preprint). [https://doi.org/10.64898/2026.12.07.26369863](https://doi.org/10.64898/2026.12.07.26369863)
 
 To cite the software itself, please refer to the tagged release you used: https://github.com/sanger-pathogens/VibReport
 
-This entry will be updated with the preprint DOI once available. Citation metadata is also provided in [`CITATION.cff`](CITATION.cff).
+Citation metadata is also provided in [`CITATION.cff`](CITATION.cff).
 
 ## License
 
@@ -266,3 +266,4 @@ GitHub: [@evannaughton](https://github.com/evannaughton) (maintains a personal f
 **Matthew J. Dorman**
 Department of Microbiology, Trinity College Dublin
 [dormanmj@tcd.ie](mailto:dormanmj@tcd.ie)
+ORCID: [0000-0001-7064-6163](https://orcid.org/0000-0001-7064-6163)
