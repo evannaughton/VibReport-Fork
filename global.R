@@ -4,21 +4,6 @@
 ###                                                                 ###
 #######################################################################
 #
-# this is the standard 3-file Shiny layout: global.R (this file - shared setup, sourced first),
-# ui.R (the interface) and server.R (the reactive logic). shiny::runApp() and RStudios
-# "Run App" button both pick this up automatically, same as they would a single app.R.
-#
-# this application is hosted on Wellcome Sanger Institute servers and can be run by copying and pasting this link into your browser: LINK.
-#
-# the other way in which this application can be run is via Docker. Users can pull the Docker image and run VibReport on a local host. Instructions on how to do this are in the GitHub README.
-# 
-# Lastly, if you would prefer to run this app in the RStudio IDE, you will need to install all of the packages listed below and in each of the other files in the app directory. 
-# you could do this manually, however this takes quite a lot of time and patience - system-level dependencies also need to be installed which can make this process taxing.
-# the easiest way to do this is to run the two install scripts in the VibReport GitHub repository - tools/install_system_dependencies.sh and then tools/install_R_dependencies.R.
-# HOWEVER, a caveat of this approach is the chances of dependencies clashing with current package versions already installed in your R environment.
-# this method works best if you run the installation scripts in a vanilla (fresh) R environment. This minimises the chances of dependency clashes.
-# one way in which you could create a vanilla R environment whilst maintaining your current R working environment is to spin up a VirtualBox Virtual Machine, install R and RStudio, clone the VibReport GitHub repository, and then run the installation scripts.
-# this approach would ensure that all VibReport package dependencies do not clash with existing packages in your working R environment.
 #
 #
 ##############################
@@ -96,8 +81,8 @@ IDLE_TIMEOUT_MINS <- 120
 IDLE_WARNING_MINS <- 5
 
 
-# link to the VibReport manuscript, shown in the Important Information box on start-up. Leaving as NA until the manuscript is published/preprinted.
-MANUSCRIPT_URL <- NA_character_
+# link to the VibReport manuscript (medRxiv preprint), shown in the Important Information box on start-up.
+MANUSCRIPT_URL <- "https://doi.org/10.64898/2026.12.07.26369863"
 
 
 # defining my theme for dashboard colour system.

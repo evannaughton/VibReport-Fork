@@ -18,9 +18,9 @@ library(lubridate)
 # PATHOGENWATCH FORMAT NORMALISATION FUNCTIONS
 #
 # Pathogenwatch updated its export format (06/05/2026) and now uses namespaced column headers. These functions below
-# translate the new column names back to the internal names that the rest of the app expects, so nothing downstream needs to change.
+# translate the new column names back to the internal names that the rest of the app expects.
 #
-# Each mapping entry lists ALL known aliases for that column across Pathogenwatch versions. 
+# Each mapping entry lists ALL known aliases for that column across Pathogenwatch versions until present. 
 # To handle a future rename, just add the new name to the relevant alias list.
 #
 # Helper function that does the actual renaming work: takes a dataframe, a target internal column name, and a vector of known aliases to search for.
@@ -252,7 +252,7 @@ normalise_amr_variants <- function(df) {
 
 # Filter private metadata down to only isolates that Pathogenwatch actually analysed.
 #
-# Pathogenwatch silently excludes assemblies that exceed its internal QC thresholds (e.g. >1000 contigs) from its analysis outputs (as of 06/05/2026). Those isolates still appear in
+# Pathogenwatch silently excludes assemblies that exceed its internal QC thresholds (e.g. >1500 contigs) from its analysis outputs (as of 06/05/2026). Those isolates still appear in
 # the users private metadata file, but are absent from every analysis export (Typing, Assembly stats, Antibiotics, Virulence, etc.). If we leave them in
 # df_metadata they produce NA rows throughout the report and inflate the isolate count in the executive summary.
 #
@@ -2848,10 +2848,11 @@ summarise_isolates_of_interest <- function(enhanced_results, typing_data = NULL)
 
 # escape LaTeX special characters in a DATA value before it goes into one of the banner functions. the banners emit raw LaTeX which pandoc passes straight through, so anything interpolated has to be escaped here - a merged cluster like 9_12 otherwise hits LaTeX as a subscript outside math mode & kills the whole PDF.
 .latex_escape <- function(x) {
-  x <- gsub("\\\\", "\\\\textbackslash{}", x)
+  x <- gsub("\\\\", "\001", x)
   x <- gsub("([&%$#_{}])", "\\\\\\1", x)
   x <- gsub("~", "\\\\textasciitilde{}", x)
-  gsub("\\^", "\\\\textasciicircum{}", x)
+  x <- gsub("\\^", "\\\\textasciicircum{}", x)
+  gsub("\001", "\\textbackslash{}", x, fixed = TRUE)
 }
 
 

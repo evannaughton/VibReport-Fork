@@ -1,5 +1,5 @@
 ---
-title: "`r params$report_title`"
+title: "`r htmltools::htmlEscape(gsub('[\\\\\"]', '', params$report_title))`"
 date: "`r params$report_date`"
 output: 
   html_document:

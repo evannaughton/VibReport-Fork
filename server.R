@@ -16,7 +16,7 @@ server <- function(input, output, session) {
     p("The portal relates to the manuscript: ",
       "Evan P. Naughton, Mpanga Kasonde, Avril Coghlan, Jolynne Mokaya, Guus van de Steeg, Florent Lassalle, Kevin Pepper, Lia Bote, David Murphy, Harriet Ng’ombe, Charlie C. Luchen, Caroline Chisenga, Nicholas R. Thomson, Matthew J. Dorman (2026). ",
       "Automated genomic surveillance report cards to enable pathogen control and elimination exemplified by cholera. ",
-      if (is.na(MANUSCRIPT_URL)) em("Preprint forthcoming.") else tags$a(href = MANUSCRIPT_URL, target = "_blank", MANUSCRIPT_URL)),
+      if (is.na(MANUSCRIPT_URL)) em("Preprint forthcoming.") else tagList(em("medRxiv"), " (preprint). ", tags$a(href = MANUSCRIPT_URL, target = "_blank", MANUSCRIPT_URL))),
     p("VibReport is designed to produce reports using analyses generated from bacterial genome sequencing data. No potentially-identifiable or identifiable personal data are stored or required by VibReport."),
     footer = tagList(
       p(class = "terms-confirm", HTML("By using this web portal you confirm that you <strong>understand the limitations of this research tool</strong>.")),

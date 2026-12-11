@@ -62,7 +62,7 @@ If you would rather host VibReport yourself, the cleanest approach is via Docker
 
 #### 2a. Pull the pre-built image from Docker Hub
 
-Once the image is published, this will be the fastest route - no local build required.
+This is the fastest route - no local build required. The image is published on Docker Hub at [evannaughton/vibreport](https://hub.docker.com/r/evannaughton/vibreport).
 
 1. Pull the image:
 
@@ -76,6 +76,8 @@ Once the image is published, this will be the fastest route - no local build req
    docker run -d -p 80:3838 --name vibreport evannaughton/vibreport:latest
    ```
 
+   > **Apple Silicon (M-series) Macs:** the image is built for Intel/AMD (`linux/amd64`) processors. Add `--platform linux/amd64` to the `docker pull` and `docker run` commands above; Docker will run it under emulation, which works but is slower.
+
 3. Open a browser and navigate to:
    ```
    http://localhost:80
@@ -83,7 +85,7 @@ Once the image is published, this will be the fastest route - no local build req
 
 #### 2b. Build the image from source
 
-If you would prefer to build the image yourself, or the Docker Hub image is not yet live, follow these steps:
+If you would prefer to build the image yourself, follow these steps:
 
 > **Note:** The building of the Docker image from scratch may take up to 40 minutes.
 
@@ -94,7 +96,7 @@ If you would prefer to build the image yourself, or the Docker Hub image is not 
    cd VibReport
    ```
 
-2. Build the Docker image (this will take a few minutes the first time):
+2. Build the Docker image:
 
    ```bash
    docker build -t vibreport .
@@ -237,11 +239,11 @@ A fully pinned dependency manifest is available in `renv.lock`.
 
 If you use VibReport in your work, please cite the accompanying manuscript:
 
-> Evan P. Naughton, Mpanga Kasonde, Avril Coghlan, Jolynne Mokaya, Guus van de Steeg, Florent Lassalle, Kevin Pepper, Lia Bote, David Murphy, Harriet Ng’ombe, Charlie C. Luchen, Caroline Chisenga, Nicholas R. Thomson, Matthew J. Dorman (2026). Automated genomic surveillance report cards to enable pathogen control and elimination exemplified by cholera. _Preprint forthcoming._
+> Evan P. Naughton, Mpanga Kasonde, Avril Coghlan, Jolynne Mokaya, Guus van de Steeg, Florent Lassalle, Kevin Pepper, Lia Bote, David Murphy, Harriet Ng’ombe, Charlie C. Luchen, Caroline Chisenga, Nicholas R. Thomson, Matthew J. Dorman (2026). Automated genomic surveillance report cards to enable pathogen control and elimination exemplified by cholera. _medRxiv_ (preprint). [https://doi.org/10.64898/2026.12.07.26369863](https://doi.org/10.64898/2026.12.07.26369863)
 
 To cite the software itself, please refer to the tagged release you used: https://github.com/sanger-pathogens/VibReport
 
-This entry will be updated with the preprint DOI once available. Citation metadata is also provided in [`CITATION.cff`](CITATION.cff).
+Citation metadata is also provided in [`CITATION.cff`](CITATION.cff).
 
 ## License
 
@@ -266,3 +268,4 @@ GitHub: [@evannaughton](https://github.com/evannaughton) (maintains a personal f
 **Matthew J. Dorman**
 Department of Microbiology, Trinity College Dublin
 [dormanmj@tcd.ie](mailto:dormanmj@tcd.ie)
+ORCID: [0000-0001-7064-6163](https://orcid.org/0000-0001-7064-6163)
