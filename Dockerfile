@@ -20,8 +20,20 @@ RUN echo "options(renv.config.pak.enabled = FALSE, repos = c(CRAN = 'https://cra
 RUN R -e 'install.packages("renv")'
 COPY renv.lock renv.lock
 RUN --mount=type=cache,id=renv-cache,target=${RENV_PATHS_CACHE} R -e 'renv::restore()'
+ARG UID=10001
+ARG GID=10001
+RUN groupadd -r -g "$GID" vibreport && \
+    useradd -r -m -u "$UID" -g vibreport -d /home/vibreport -s /bin/false vibreport
 WORKDIR /srv/shiny-server/
 COPY . /srv/shiny-server/
+RUN chmod -R go-w /srv/shiny-server
+USER vibreport
+RUN mkdir -p /tmp/textest && cd /tmp/textest && \
+    printf '%s\n' '\documentclass{article}' '\usepackage{emoji}' '\usepackage{hyperref}' '\begin{document}' 'test \emoji{joy}' '\end{document}' > lua.tex && \
+    printf '%s\n' '\documentclass{article}' '\begin{document}' 'test' '\end{document}' > pdf.tex && \
+    lualatex -interaction=nonstopmode -halt-on-error lua.tex && \
+    pdflatex -interaction=nonstopmode -halt-on-error pdf.tex && \
+    cd / && rm -rf /tmp/textest
 EXPOSE 3838
-CMD R -e 'shiny::runApp("/srv/shiny-server",host="0.0.0.0",port=3838)'
+CMD ["R", "-e", "shiny::runApp('/srv/shiny-server', host='0.0.0.0', port=3838)"]
 ##################
